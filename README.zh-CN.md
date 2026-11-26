@@ -22,7 +22,13 @@ chmod 600 .env.local
 
 当前模型客户端使用 DeepSeek 的 chat-completions API；通过环境变量或 `.env.local` 配置 `DEEPSEEK_API_KEY`、`DEEPSEEK_BASE_URL` 和 `DEEPSEEK_MODEL`。示例不含凭据，实际模型调用产生供应商用量。
 
-直接输入中文或英文请求。`/tasks` 查看任务，`/resume task1` 继续任务，`/quit` 退出。规划时 Agent 可以在同一窗口提问。完整请求示例见 [examples/request.txt](examples/request.txt)。
+直接输入中文或英文请求，Planner 会提取设置并填入参数表，遇到歧义时可以在同一窗口提问。`/tasks` 查看任务，`/resume task1` 继续任务，`/quit` 退出。完整请求示例见 [examples/request.txt](examples/request.txt)。
+
+也可以直接用 `/params` 从表单开始。`/list` 查看常用参数及来源，`/all` 查看完整表单，`/ufo cHW` 在当前模型中查询系数和默认值。用 `/set process p p > z h` 或 `/set nevents 2000` 修改字段，数组和对象用 JSON，例如 `/set coefficients {"cHW":1}`。`/text <补充说明>` 交给 Planner 提取文字中的设置。遇到冲突可用 `/keep <字段>` 保留手填值，或用 `/use <字段>` 采用文字。补齐待选项后，用 `/confirm` 查看完整配置并输入 `yes` 开始制卡。`/back` 保存草稿，之后可用 `/resume taskN` 继续。
+
+标准双粒子不变质量谱由固定程序直接从 LHE 生成。逐箱权重和统计误差保存在数值表，读数页单独列出 LHE 中各子过程的截面与积分误差。其他观测量、配对规则、分析切选或归一化要求可填写在 `analysis.plot_request`，由制图 Agent 完成。交付后直接输入问题即可讨论这份样本，输入 `/back` 返回任务窗口，`/quit` 退出。也可以用 `/resume taskN` 重新打开已完成任务并提问。
+
+生成事例前会再次暂停，显示原始要求和实际卡片中的硬散射初态、别名、过程与衰变、束流、PDF、尺度、切选和模型参数。打开 Markdown 清单可以看全部原卡和切选钩子。用 `/run` 放行当前版本，`/revise <物理设定>` 退回规划，`/recard <卡片问题>` 退回制卡，或用 `/back` 保存并稍后审阅。使用 JSON 任务时可将对应命令写入 `user_decisions[card_review.topic]` 后恢复。无人值守实验可以显式设置 `runtime.require_card_review=false`。
 
 ```bash
 ./run.sh inspect
@@ -61,3 +67,17 @@ Python 依赖由 `uv.lock` 锁定。Agent 使用 Python 3.12.12，MadGraph 2.9.2
 [实验索引](experiments/README.zh-CN.md)区分历史试验结果与当前可迁移性检查；[进度](docs/PROGRESS.zh-CN.md)记录本次发布改动。
 
 本项目未指定许可证。第三方声明只适用于列明的上游材料与依赖，见[来源说明](docs/THIRD_PARTY_NOTICES.zh-CN.md)。
+
+## 粒子级交付
+
+新装环境可从项目根目录启动 `./scripts/mg5.sh`，在 MadGraph 提示符执行 `install pythia8`。若需单独安装接口，执行 `install mg5amc_py8_interface`。本项目验证的组合是 Pythia 8.317 与 MG5aMC_PY8_interface 1.3。
+
+在参数表中将 `simulation.stage` 设为 `particle`。完成 MadGraph 硬事件检查后，工作流调用 Pythia 8.317 和 MG5aMC_PY8_interface 1.3，再把未过滤的 HepMC2 交给绘图阶段。公共 shower 使用项目约定的 12 条调谐命令。可用 `simulation.shower.seed` 指定独立的随机种子，用 `simulation.shower.decays` 按执行顺序列出逐粒子衰变设置。
+
+任务工作区的 `shower/` 保存实际运行卡、日志、压缩 HepMC 和关联到原始 LHE 的 SHA-256 指纹。交付中的 `events` 为硬事件路径，`hepmc` 为粒子级事件路径。
+
+对于带权单变量谱，可在任务 JSON 中附上 `{"particle_spectrum":{"edges":[0,20,40,60],"units":"GeV","counters":[]}}`。绘图 Agent 编写物理选择函数，工作流逐事件运行它、记录上下溢，并用硬截面和名义权重绘制带统计误差的每箱截面。可用项目 Python 重放：
+
+```bash
+python -m nsbi_agent.workflow.particle_analysis /path/to/analysis_config.json /path/to/selector.py
+```

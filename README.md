@@ -22,7 +22,13 @@ chmod 600 .env.local
 
 The current model client targets DeepSeek's chat-completions API; configure `DEEPSEEK_API_KEY`, `DEEPSEEK_BASE_URL` and `DEEPSEEK_MODEL` through the environment or `.env.local`. The example contains no credential. New model calls incur provider usage.
 
-Enter a request in English or Chinese. `/tasks` lists saved tasks, `/resume task1` resumes one, and `/quit` exits. During planning the Agent can ask a question in the same window. For a fully specified starting request, see [examples/request.txt](examples/request.txt).
+Enter a request in English or Chinese. The Planner extracts the settings into an editable form and can ask clarification questions in the same window. `/tasks` lists saved tasks, `/resume task1` resumes one, and `/quit` exits. For a fully specified starting request, see [examples/request.txt](examples/request.txt).
+
+Use `/params` to open the form directly. Use `/list` or `/all` to view settings and their sources, and `/ufo cHW` to look up a selected UFO input. Edit with commands such as `/set process p p > z h`, `/set nevents 2000`, or `/set coefficients {"cHW":1}`. Use `/text <supplement>` to extract settings from prose. Resolve conflicts with `/keep <field>` or `/use <field>`. After resolving pending choices, use `/confirm` and enter `yes` to start card preparation. Use `/back` to leave a draft and `/resume taskN` to reopen it.
+
+The standard two-particle invariant-mass plot runs directly on the LHE with no model call. The numerical table records the nominal bin weights and their statistical errors. The readout quotes each generator cross section and its integration error from the LHE init block. A plot with a different observable, pairing, analysis selection or normalization can use the confirmed `analysis.plot_request` field and the plotting agent. After delivery, type a question to discuss this sample, `/back` to return to the task list, or `/quit` to exit. Reopen a completed task with `/resume taskN` to ask later.
+
+Before generating events the workflow pauses with the original request, actual incoming partons and aliases, channels and decay chains, beam/PDF/scale settings, cuts and model parameters. The linked Markdown checklist includes the complete native cards and cut hook. Use `/run` to release this version, `/revise <physics correction>` to reopen planning, `/recard <card correction>` to return to card preparation, or `/back` to leave the job paused. A JSON task can resume with the same command under `user_decisions[card_review.topic]`. For unattended experiments set `runtime.require_card_review` to `false` explicitly.
 
 ```bash
 ./run.sh inspect
@@ -61,3 +67,7 @@ Python dependencies are locked in `uv.lock`. Agent Python is 3.12.12; MadGraph 2
 The [experiment index](experiments/README.md) separates historical pilot results from current portability checks. [Progress](docs/PROGRESS.md) records the latest release changes.
 
 No project license is specified. Third-party notices apply to the named upstream material and dependencies; see [attribution](docs/THIRD_PARTY_NOTICES.md).
+
+## Particle-level delivery
+
+Set `simulation.stage` to `particle` to shower checked hard events with Pythia 8.317 before analysis. The task may set `simulation.shower.seed` and ordered `simulation.shower.decays`. The workflow records the actual card, log, event counts and file hashes beside the compressed HepMC. The delivery retains both hard and showered events. A one-dimensional measurement may supply a `particle_spectrum` object with finite ordered `edges`, `units` and optional cutflow `counters`. The plotting agent writes the physics selection and the workflow renders the spectrum with statistical errors.

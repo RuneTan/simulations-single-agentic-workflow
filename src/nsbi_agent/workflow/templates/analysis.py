@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Analysis program template for the NSBI single-Agent workflow.
 
-The task Agent copies this file into its task workspace and writes a small
+The workflow copies this file into its task workspace and writes a small
 ``analysis_config.json`` next to it.  The program is deliberately independent
 of the workflow code so that the sample analysis can be checked by a separate
 program. It computes the invariant mass of a requested final-state particle pair:
@@ -11,11 +11,11 @@ program. It computes the invariant mass of a requested final-state particle pair
   half-open on the right (m < lo underflow, m >= hi overflow),
 * per-bin sumw / sumw2 / sqrt(sumw2) of the stored nominal XWGTUP weights,
 * the init-reported cross section in pb,
-* analysis.json and plot.png (error bars, units, sample identification).
+* analysis.json, a labeled vector figure and its PNG preview.
 
 Required config keys: event_file; optional: task_id, sample_label, nevents,
-seed, pair_pdg_ids, observable (default m_ee), bins (default 10), range_GeV (default
-[66.0, 116.0]).  Audit F4: the analysis settings are never hard-coded.
+seed, pair_pdg_ids, observable, bins and range_GeV. The legacy dielectron
+configuration defaults to 10 bins over [66.0, 116.0] GeV.
 
 Usage:  .venv/bin/python analysis.py        (reads ./analysis_config.json)
 """
@@ -23,33 +23,69 @@ import gzip
 import hashlib
 import json
 import math
+import re
+import shutil
+import subprocess
+import textwrap
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-import matplotlib
-matplotlib.use('Agg')
-import matplotlib.pyplot as plt
 
-DEFAULT_BINS = 10
-DEFAULT_LO, DEFAULT_HI = 66.0, 116.0
+def mass_observable(name):
+    """Accept a mass expression or a descriptive invariant-mass label."""
+    particle = r'(?:mu|tau|nu|gamma|[eℓlμτjbctudsγawzhg])(?:bar|[+~-])?'
+    pair = rf'(?:pair|{particle}\s*{particle})'
+    return isinstance(name, str) and bool(re.fullmatch(
+        rf'm(?:ass|({particle})\1(?:bar)?|_{pair}|\s*\({pair}\)|_?\{{{pair}\}})?'
+        r'|(?:dressed[\s_-]+)?(?:(?:pair|dilepton|dijet)[\s_-]+)?(?:invariant[\s_-]+)?mass'
+        r'|不变质量', name.strip(), re.I))
+
+
+def mass_settings(analysis):
+    observable = analysis.get('observable')
+    pair = analysis.get('pair_pdg_ids')
+    if pair is None and (observable is None or isinstance(observable, str) and observable.casefold() in ('m_ee', 'mee')):
+        pair = [11, -11]
+    electrons = pair in ([11, -11], [-11, 11])
+    return {'pair_pdg_ids': pair, 'observable': observable or ('m_ee' if electrons else 'm_pair'),
+            'bins': analysis.get('bins', 10),
+            'range_GeV': analysis.get('range_GeV', [66.0, 116.0] if electrons else None)}
 
 
 def tag(element):
     return element.tag.rsplit('}', 1)[-1]
 
 
-def read_events(path, pair_pdg_ids=(11, -11)):
-    """Return (events, init_cross_sections, digest); each event is (m_ll, weight)."""
+def init_processes(init, decay=False):
+    rows = [line.split() for line in (init.text or '').splitlines() if line.split() and not line.lstrip().startswith('#')]
+    nprocess = int(rows[0][9])
+    if nprocess < 1 or len(rows) <= nprocess:
+        raise ValueError('Incomplete LHE init process list')
+    def number(value):
+        return float(value.lower().replace('d', 'e'))
+    value, error = ('partial_width_GeV', 'error_GeV') if decay else ('cross_section_pb', 'error_pb')
+    return [{'process_id': int(row[3]), value: number(row[0]), error: number(row[1])}
+            for row in rows[1:1 + nprocess]]
+
+
+def read_init(path, decay=False):
+    opener = gzip.open if str(path).lower().endswith('.gz') else open
+    with opener(path, 'rb') as stream:
+        for _, element in ET.iterparse(stream, events=('end',)):
+            if tag(element) == 'init':
+                return init_processes(element, decay)
+    raise ValueError('LHE init block missing')
+
+
+def _read_events(path, pair_pdg_ids, decay=False):
     raw = Path(path).read_bytes()
     digest = hashlib.sha256(raw).hexdigest()
-    stream = gzip.decompress(raw) if path.lower().endswith('.gz') else raw
+    stream = gzip.decompress(raw) if str(path).lower().endswith('.gz') else raw
     root = ET.fromstring(stream)
     init = root.find('.//init')
     if init is None:
-        raise SystemExit('LHE init block missing')
-    rows = [line.split() for line in (init.text or '').splitlines() if line.split()]
-    nprocess = int(rows[0][9])
-    cross_sections = [float(row[0]) for row in rows[1:1 + nprocess]]
+        raise ValueError('LHE init block missing')
+    processes = init_processes(init, decay)
     events = []
     for element in root.iter('event'):
         lines = [line.split() for line in (element.text or '').splitlines() if line.split()]
@@ -69,7 +105,12 @@ def read_events(path, pair_pdg_ids=(11, -11)):
             mass2 = total[0] ** 2 - total[1] ** 2 - total[2] ** 2 - total[3] ** 2
             mass = math.sqrt(max(mass2, 0.0))
         events.append((mass, weight))
-    return events, cross_sections, digest
+    return events, processes, digest
+
+
+def read_events(path, pair_pdg_ids=(11, -11)):
+    events, processes, digest = _read_events(path, pair_pdg_ids)
+    return events, [p['cross_section_pb'] for p in processes], digest
 
 
 def histogram(events, lo, hi, bins):
@@ -98,33 +139,46 @@ def histogram(events, lo, hi, bins):
 
 
 def main():
+    import matplotlib
+    matplotlib.use('Agg')
+    import matplotlib.pyplot as plt
+
     config = json.loads(Path('analysis_config.json').read_text())
     event_file = config['event_file']
-    observable = config.get('observable') or 'm_ee'
-    pair_pdg_ids = config.get('pair_pdg_ids') or [11, -11]
-    if (len(pair_pdg_ids) != 2 or any(type(pid) is not int for pid in pair_pdg_ids)
+    settings = mass_settings(config)
+    pair_pdg_ids = settings['pair_pdg_ids']
+    if (not isinstance(pair_pdg_ids, list) or len(pair_pdg_ids) != 2 or any(type(pid) is not int for pid in pair_pdg_ids)
             or pair_pdg_ids[0] == pair_pdg_ids[1]):
         raise SystemExit('analysis_config: pair_pdg_ids requires two distinct integer PDG IDs')
-    bins = int(config.get('bins') or DEFAULT_BINS)
-    lo, hi = (config.get('range_GeV') or [DEFAULT_LO, DEFAULT_HI])[:2]
+    observable = settings['observable']
+    if not mass_observable(observable):
+        raise SystemExit('analysis_config: expected a pair invariant-mass observable, e.g. m(pair)')
+    sample = config.get('sample_label') or config.get('task_id') or 'Unspecified hard process'
+    bins = int(settings['bins'])
+    if settings['range_GeV'] is None:
+        raise SystemExit('analysis_config: specify range_GeV for the selected pair')
+    lo, hi = settings['range_GeV']
     lo, hi = float(lo), float(hi)
     if bins < 1 or lo >= hi:
         raise SystemExit('analysis_config: bins must be positive and range_GeV ordered')
-    events, cross_sections, digest = read_events(event_file, pair_pdg_ids)
+    decay = config.get('standalone_decay', False)
+    events, processes, digest = _read_events(event_file, pair_pdg_ids, decay)
+    quantity = 'partial_width_GeV' if decay else 'cross_section_pb'
+    rates = [row[quantity] for row in processes]
     edges, sumw, sumw2, underflow, overflow = histogram(events, lo, hi, bins)
     sqrt_sumw2 = [math.sqrt(value) for value in sumw2]
     total_sumw = sum(weight for _, weight in events)
     total_sumw2 = sum(weight * weight for _, weight in events)
     paired = sum(1 for mass, _ in events if mass is not None)
-    selection = ('final-state PDG %d + PDG %d, status 1; invariant mass of the pair'
+    selection = ('final-state PDG %d + PDG %d, status 1; exactly one particle of each ID; invariant mass of the pair'
                  % tuple(pair_pdg_ids))
     table = {
         'task_id': config.get('task_id'),
-        'sample_label': config.get('sample_label', config.get('task_id')),
+        'sample_label': sample,
         'event_file': str(Path(event_file).resolve()),
         'file_sha256': digest,
         'events': len(events),
-        'dilepton_pairs': paired if set(pair_pdg_ids) == {11, -11} else 0,
+        'dilepton_pairs': paired if all(abs(pid) in (11, 13, 15) for pid in pair_pdg_ids) else 0,
         'selected_pairs': paired,
         'pair_pdg_ids': pair_pdg_ids,
         'observable': observable,
@@ -139,9 +193,11 @@ def main():
         'sumw': total_sumw,
         'sumw2': total_sumw2,
         'sqrt_sumw2': math.sqrt(total_sumw2),
-        'init_reported_cross_section_pb': cross_sections,
+        'init_reported_' + quantity: rates,
         'normalization': 'per-bin sum of stored nominal XWGTUP weights',
-        'selection': selection,
+        'selection': selection, 'observable_unit': 'GeV',
+        'bin_uncertainty': 'sqrt(sum of squared stored nominal weights in each bin)',
+        'init_processes': processes,
     }
     Path('analysis.json').write_text(json.dumps(table, indent=2) + '\n', encoding='utf-8')
 
@@ -150,24 +206,27 @@ def main():
     errors = [value if value > 0 else float('nan') for value in sqrt_sumw2]
     fig, ax = plt.subplots(figsize=(7, 5))
     ax.errorbar(centers, sumw, yerr=errors, fmt='o', capsize=3, color='tab:blue',
-                ecolor='tab:blue', label=config.get('sample_label', 'sample'))
-    ax.set_xlabel('%s [GeV]' % observable)
+                ecolor='tab:blue', label='%s events, seed %s' % (len(events), config.get('seed', 'n/a')))
+    ax.set_xlabel('%s [GeV]' % observable, parse_math=False).set_gid('observable-axis')
     ax.set_ylabel('Sum of nominal weights / bin (width %g GeV)' % width)
-    title = '%s\n%s, %s events, seed %s' % (
-        config.get('task_id', 'NSBI task'),
-        config.get('sample_label', 'pp collisions'),
-        config.get('nevents', len(events)),
-        config.get('seed', 'n/a'))
-    ax.set_title(title, fontsize=10)
+    title = textwrap.fill(sample, width=75, break_long_words=False, break_on_hyphens=False)
+    ax.set_title(title, fontsize=10, parse_math=False).set_gid('sample-title')
     ax.grid(alpha=0.3)
     ax.legend(loc='upper right', fontsize=8)
     fig.tight_layout()
-    fig.savefig('plot.png', dpi=130)
+    with matplotlib.rc_context({'svg.fonttype': 'none'}):
+        fig.savefig('plot.svg')
+    renderer = shutil.which('gdk-pixbuf-thumbnailer')
+    if renderer:
+        subprocess.run([renderer, '-s', '910', 'plot.svg', 'plot.png'], check=True)
+    else:
+        fig.savefig('plot.png', dpi=130)
+    plt.close(fig)
 
     print(json.dumps({key: table[key] for key in
-                      ('events', 'dilepton_pairs', 'sumw', 'sumw2', 'bins',
+                      ('events', 'selected_pairs', 'sumw', 'sumw2', 'bins',
                        'range_GeV')}, indent=2))
-    print('cross section (pb):', cross_sections)
+    print(quantity, rates)
 
 
 if __name__ == '__main__':

@@ -102,6 +102,12 @@ def read_run_card(text):
             # reads as a tuple; the template type is a list.
             if type(default) is list and type(decoded) is tuple:
                 decoded = list(decoded)
+            if key == 'me_frame' and type(decoded) is int:
+                # A one-leg frame is serialized by MadGraph as a bare scalar.
+                decoded = [decoded]
+            elif (key == 'me_frame' and type(decoded) is str
+                  and re.fullmatch(r'[+-]?\d+(?:\s+[+-]?\d+)+', value)):
+                decoded = [int(leg) for leg in value.split()]
             valid = type(decoded) is type(default)
             if type(default) is float:
                 valid = type(decoded) in (int, float) and math.isfinite(decoded)

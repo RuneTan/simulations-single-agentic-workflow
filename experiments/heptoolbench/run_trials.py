@@ -31,7 +31,7 @@ def main():
             raise ValueError(f'Request hash differs from the upstream snapshot: {case}')
         first_gate = index % 2 == 0
         for gates in (first_gate, not first_gate):
-            task = create_task(request, runtime={'gates_enabled': gates})
+            task = create_task(request, runtime={'gates_enabled': gates, 'require_card_review': False})
             row = dict(case=case, gates_enabled=gates, task_id=task.parent.name,
                        task_file=str(task), request_sha256=request_hash)
             rows.append(row)
@@ -45,6 +45,8 @@ def main():
             row['result'] = result
             save()
             print('RESULT', task.parent.name, result['status'], result.get('message'), flush=True)
+            if result['exit_code'] == 5:
+                raise RuntimeError(f'Unattended trial {task.parent.name} paused for user input')
 
 
 if __name__ == '__main__':

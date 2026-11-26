@@ -12,15 +12,13 @@ from __future__ import annotations
 import json
 import shlex
 
+from nsbi_agent.order_checks import normalize_production_order
+from nsbi_agent.tools.spec import CUTS
+from nsbi_agent.workflow.dispositions import top_level_topics
 from nsbi_agent.workflow.state import PROJECT_ROOT
 
-SYSTEM_PROMPT = """You are the task Agent of Simulations Single Agentic Workflow.
-You plan and perform one MadGraph generation task; the workflow runs the five
-accepted checkers automatically at stage handoffs and reports their differences
-back to you. You cannot see checker internals; act only on reported results.
-
-## Project environment (paths below are relative to the project root)
-- Project root: __PROJECT_ROOT__
+_ENVIRONMENT = f"""## Project environment (paths below are relative to the project root)
+- Project root: {PROJECT_ROOT}
 - Pinned MadGraph5_aMC@NLO 2.9.27: backends/madgraph/2.9.27/source
 - Pinned SMEFTsim 3.0.2 UFOs: models/smeftsim/official/3.0.2/<model ID>
 - Python: .venv/bin/python (3.12.12, matplotlib installed)
@@ -28,12 +26,11 @@ back to you. You cannot see checker internals; act only on reported results.
   * scripts/mg5.sh -f <script.mg5>        # import model / generate / output
   * scripts/mg5_run.sh <process_dir> -f   # event generation
   Never edit files under models/ or backends/.
-- Baseline cards (verified against checker 3; adapt them to the request):
+- Baseline cards (adapt to the current request):
   src/nsbi_agent/workflow/templates/proc_card.mg5, run_card.dat, param_card.dat
 - Analysis program template: src/nsbi_agent/workflow/templates/analysis.py
-  with analysis_config.json; it implements the m_ee histogram and plot and
-  honours the analysis settings you put in the config, including pair_pdg_ids
-  for the invariant mass of any requested pair of stable final-state particles.
+  with analysis_config.json. It plots the invariant mass of the selected pair
+  of final-state particles. The confirmed process and its decay chains name the sample.
 
 ## MadGraph card facts
 - Model import line: import model <UFO path from the request>[-<restriction>]
@@ -45,34 +42,112 @@ back to you. You cannot see checker internals; act only on reported results.
   values the request names (SM inputs, Wilson coefficients, cutoff).
 - proc_card.mg5 contains the import line, the multiparticle aliases required by
   the request process, and one `generate` line. Do not add `set ...` lines;
-  extra commands become checker review items.
+  extra commands change the native process history.
 - Coupling-order selectors follow the request's production orders and EFT
-  contribution/prediction definition; derive them and let checker 3 verify them.
+  contribution/prediction definition; inspect them on the actual card."""
 
-## How the workflow checks you
+_CHECK_HANDOFF = """## How the workflow checks you
 1 environment versions; 2 structured request contracts; 3 actual cards vs
 request under MG5 2.9.27 native rules; 4 LHE events/weights vs job exit code and
 log; 5 experience admission. `succeeded` advances. `failed` returns the exact
 differences to fix. `needs_review` asks you to record one disposition per review
 topic: accepted advances, repaired sends the workflow back to the owning stage
-for a recheck, deferred pauses the task and asks the user to decide.
+for a recheck, deferred pauses the task and asks the user to decide."""
 
-## Operating rules
+_OPERATING_RULES = """## Operating rules
 - Keep all your files inside your task workspace (writes outside it are rejected).
 - Follow the stage instructions directly and keep file reads relevant to the task.
 - If applicable experience is supplied in a stage prompt, use it and end that
   stage's summary with: "Applied experience <first 12 characters of its hash>: <what you did>".
 - Read log tails and grep specific fields; never paste whole logs into context.
-- Every number you report must come from a file you read or from a checker
+- Every number you report must come from a file you read or from a source
   record supplied in the stage prompt; quote the source path.
 - Do not describe settings other than those in the request/verified configuration
   entries given to you. If a requested setting is outside the local driver's
   supported scope, say so explicitly in the stage summary instead of reusing an
   unrelated baseline.
-- End every stage with the finish_stage tool. The workflow validates artifacts
-  and runs the corresponding checker itself.
-- Keep messages focused on what the stage needs.
-""".replace('__PROJECT_ROOT__', str(PROJECT_ROOT))
+- End every stage with the finish_stage tool. Supply the requested artifacts and evidence.
+- Keep messages focused on what the stage needs."""
+
+
+def _system_prompt(gates_enabled: bool) -> str:
+    mode = (
+        "The workflow runs the five automatic checkers at stage handoffs. Act on their reported findings."
+        if gates_enabled else
+        "This ablation disables the five automatic checkers and their repair/review handoffs. "
+        "Inspect your own files, commands and physics setup with the general tools. "
+        "Do not invoke checker APIs or checker CLI commands.")
+    sections = ["You are the task Agent of Simulations Single Agentic Workflow. " + mode, _ENVIRONMENT]
+    if gates_enabled:
+        sections.append(_CHECK_HANDOFF)
+    return "\n\n".join([*sections, _OPERATING_RULES])
+
+
+SYSTEM_PROMPT = _system_prompt(True)
+FORM_PLANNER_PROMPT = (
+    "Resolve this simulation request from the supplied form, defaults and conversation. "
+    "Submit the extracted fields with finish_stage. When using ask_user, identify the field it affects. "
+    "Ask in the language of the supplemental request, "
+    "even when the form labels use another language. The workflow handles file inspection and validation."
+)
+
+MANUAL_HINT = (
+    'When unsure of command syntax, run-card semantics or supported workflow fields, use search_manual '
+    'with a topic or field name. The command and run_card sections describe MG5; workflow describes this driver.'
+)
+
+PLANNER_DECISIONS = (
+    'Resolve what the request, supplied settings, prior answers and physics already determine. '
+    'If a material interpretation is still unclear, state your understanding in physical terms and call ask_user '
+    'with a focused question. Keep previous answers and ask a follow-up if a consequential choice remains. '
+    'If a feasible alternative changes the requested physics, obtain the user\'s choice before adopting it. '
+    'Declare complete=false only when you determine that an essential requirement is beyond the workflow\'s '
+    'capabilities. Start the summary with the specific field or requirement and explain the specific limitation.'
+)
+
+NATIVE_PARTON_CUT_SCOPE = (
+    'Put parton_scope inside the applicable cut object in simulation.generation.cuts. '
+    'Use parton_scope="all_hard_partons" for all outgoing partons; parton_scope="native_jets" '
+    'selects the native maxjetflavor category. Below 5, drjl/drjlmax cannot cover b–lepton pairs. '
+    'Expand final-state aliases and compare the particles selected by each scope with the requested set. '
+    'Use a scope that selects exactly those particles in this process. '
+    'Example cut object (format only):\n'
+    '{"observable":"hard_parton_pt","minimum":25,"maximum":null,"unit":"GeV","parton_scope":"all_hard_partons"}'
+)
+
+COUPLING_ORDER_CLAUSE_SCOPE = (
+    'production.qcd_order and production.qed_order constrain only the hard-scattering production '
+    'clause. Never add decay orders to the production values. Use a full MadGraph decay-chain '
+    'string in simulation.process to carry clause-specific selectors. A flat object with initial_state, '
+    'final_state and multiparticles describes production only. Put the whole chain in the native string. Write each explicitly '
+    'requested decay order in its own decay clause, such as QED=n for an upper bound or QED==n for '
+    'an exact order. For independent decays at the same level, use one comma-separated clause per '
+    'decay: <production clause>, <first decay clause>, <second decay clause>. '
+    'Use parentheses only to group a genuinely nested decay chain. '
+    'When a specified tree-level SM vector-boson decay to leptons fixes the decay '
+    'amplitude to one electroweak vertex, record the QED=1 cap in that decay clause.'
+)
+
+
+POLARIZATION_AND_FRAME = (
+    'Use native MadGraph polarization tags on the corresponding particle in simulation.process, '
+    'for example {0} for longitudinal and {T} for transverse. In a decay chain, tag the '
+    'outgoing boson in the production clause and use its plain name as the decay parent. '
+    'Use production.me_frame for an explicitly requested rest frame: a list of the 1-based '
+    'external matrix-element leg indices whose total four-momentum defines the frame. '
+    'Incoming legs come first. For a frame defined by a decaying boson, use its external '
+    'daughters rather than the intermediate boson. The full frame includes every external '
+    'daughter of every named parent, plus any named stable recoil. Polarization is a process '
+    'selection and me_frame is a run-card field, independent of final-state cuts.'
+)
+
+
+BOSON_PT_CUT = (
+    'For hard photon cuts use photon_pt or abs_photon_eta. Derive each named particle category separately. For a specific massive boson transverse-momentum cut use observable="boson_pt", particle=<plain name>, '
+    'minimum/maximum in GeV. It acts during generation on a unique stable boson or the vector '
+    'sum of its distinct direct daughters in one channel.'
+)
+
 
 PLAN_SKELETON = """{
   "simulation": {
@@ -89,34 +164,23 @@ PLAN_SKELETON = """{
     "generation": {"nevents": <count>, "seed": <seed>, "beam_energies_GeV": [<e1>, <e2>],
                     "beam_types": [<lpp1>, <lpp2>], "pdf": {"label": <label>, "set_id": <id>},
                     "cuts": [{"observable": <name>, "minimum": <value>, "maximum": <value>, "unit": <unit>}]},
-    "stage": <parton stage>
+    "stage": <parton or particle delivery stage>
   },
-  "production": {"qcd_order": <n>, "qed_order": <n>,
-                  "renormalization_scale_GeV": <value>, "factorization_scale_GeV": <value|null>},
+  "production": {"qcd_order": <cap or {"mode": "exact", "value": <n>}>,
+                  "qed_order": <cap or {"mode": "exact", "value": <n>}>,
+                  "renormalization_scale_GeV": <value>, "factorization_scale_GeV": <value|null>,
+                  "me_frame": <external leg indices; omit if unspecified>},
   "analysis": {"observable": <name>, "bins": <n>, "range_GeV": [<lo>, <hi>],
                "normalization": "per-bin sum of stored nominal XWGTUP weights"}
 }"""
 
 
 def ungated_system_prompt() -> str:
-    """Keep operational knowledge; remove promises of automatic validation."""
-    prompt = SYSTEM_PROMPT.replace(
-        'You plan and perform one MadGraph generation task; the workflow runs the five\n'
-        'accepted checkers automatically at stage handoffs and reports their differences\n'
-        'back to you. You cannot see checker internals; act only on reported results.',
-        'You plan and perform one MadGraph generation task. This ablation disables the\n'
-        'five automatic checkers and their repair/review handoffs. Inspect your own\n'
-        'files, commands and physics setup using the general tools. Do not invoke\n'
-        'the five checker APIs or checker CLI commands in this ablation.')
-    start = prompt.index('## How the workflow checks you')
-    end = prompt.index('## Operating rules', start)
-    prompt = prompt[:start] + prompt[end:]
-    return prompt.replace('derive them and let checker 3 verify them.',
-                          'derive them and inspect the actual process card yourself.')
+    return _system_prompt(False)
 
 
-def _json(value) -> str:
-    return json.dumps(value, indent=2, ensure_ascii=False, sort_keys=False)
+def _json(value, indent=2) -> str:
+    return json.dumps(value, indent=indent, ensure_ascii=False)
 
 
 def _experience_block(experience: dict | None, stage: str) -> list:
@@ -130,6 +194,12 @@ def _experience_block(experience: dict | None, stage: str) -> list:
         '"Applied experience <first 12 characters of the entry hash>: <what you did>". '
         'If it does not apply, say so in one short clause.',
     ]
+
+
+PLOT_REQUEST = ('Use the standard pair-mass fields for a nominal-weight spectrum of a unique final-state '
+                'pair, including its statistical errors. Only for a different observable, pairing rule, '
+                'analysis selection or normalization, put the specific drawing requirements in analysis.plot_request. '
+                'A request to report the generator cross section uses the standard readout.')
 
 
 def stage_plan(request_text: str, workspace: str, experience: dict | None,
@@ -149,15 +219,14 @@ def stage_plan(request_text: str, workspace: str, experience: dict | None,
         PLAN_SKELETON,
         '',
         'Rules:',
-        '- For a material physics ambiguity, or when the user asks to clarify first, call '
-        'ask_user with one concrete question in the user\'s language and optional choices. '
-        'The workflow pauses; you will receive the answer when planning resumes. '
-        'Use documented defaults for routine omitted settings and record their sources.',
-        '- If the user request leaves a setting open, choose a defensible default from '
-        'docs/ParaList.md and record it in defaults.json with its source.',
-        '- If the request needs a process/model/observable outside the local driver and '
-        'checker scope, do not force a baseline onto it: finish with complete=false and '
-        'state the unsupported part in the summary.',
+        '- ' + PLANNER_DECISIONS,
+        MANUAL_HINT,
+        '- Honor explicit requests to clarify first. Ask in the user\'s language. Use documented '
+        'defaults for routine omitted settings and record their sources in defaults.json.',
+        '- ' + NATIVE_PARTON_CUT_SCOPE,
+        '- ' + POLARIZATION_AND_FRAME,
+        '- ' + BOSON_PT_CUT,
+        PLOT_REQUEST,
         '- Do not run MadGraph in this stage.',
         '- For a pair invariant-mass histogram, put the two final-state PDG IDs into '
         'analysis.pair_pdg_ids (e.g. [11,-11], [23,25], or [6,-6]). Preserve requested '
@@ -165,8 +234,12 @@ def stage_plan(request_text: str, workspace: str, experience: dict | None,
         '- When the request says SM + interference + dimension-six squared, explicitly set '
         'simulation.eft.prediction="sm_plus_linear_and_dim6_squared". Preserve an explicit '
         'propagator exclusion as simulation.eft.propagator_corrections="excluded".',
-        '- Generation cuts use physics names in request.json: charged_lepton_pt, '
-        'dilepton_mass, etc. Native names ptl/mmll belong only in the run card. '
+        '- Use {"mode":"exact","value":<n>} for explicitly exact QCD or QED orders. '
+        'Integers select upper bounds.',
+        '- ' + COUPLING_ORDER_CLAUSE_SCOPE,
+        '- Generation cuts use physics names in request.json: '
+        + ', '.join(f'{name} ({unit})' for name, unit in CUTS.items())
+        + '. Native names such as ptj only go in the run card. '
         'Omit an absent upper bound instead of writing the MadGraph sentinel -1.',
         '',
         'STEP 2 - write ' + workspace + '/defaults.json mapping each choice you supplied '
@@ -184,66 +257,234 @@ def stage_plan(request_text: str, workspace: str, experience: dict | None,
     return '\n'.join(lines)
 
 
+def stage_parameter_text(request_text: str, fields: dict, clarifications: list, *,
+                         prefilled: dict | None = None, defaults: dict | None = None,
+                         initial_missing: dict | None = None, review: dict | None = None,
+                         draft: dict | None = None, inherited_orders=()) -> str:
+    stage = ('repair form values from validation feedback' if review is not None
+             else 'extract explicit form values only')
+    lines = [
+        f'## Stage: plan_resolve ({stage})',
+        'Extract each explicit setting from the request and answers, even if it matches a default or prefilled value. '
+        'Omit settings supplied only by the form or defaults. Keep true conflicts for review. '
+        'The editable form needs flat field names; the analysis template supports pair invariant mass.',
+        'Before selecting an exclusive channel, identify how its parent charge and each '
+        'decay flavour are fixed by the request, prefill, answers, or conservation laws. '
+        'An invariant-mass pair identifies only the pair being measured. It does not choose '
+        'the charge or decay flavour of a different parent. If several exclusive channels '
+        'are possible and the choice was not delegated, call ask_user for the unresolved '
+        'choices together before submitting a process. Use the language of the user request. Ask for the physical charge and flavour in '
+        'words; particle codes belong in the plan after the user answers. Keep an explicitly inclusive request inclusive.',
+        'For production with two proton beams and no requested incoming flavour restriction, '
+        'use both inclusive proton aliases with their documented members. Apply this default directly. '
+        'In a structured process omit multiparticles.p for the default; the form fills its members. '
+        'Keep inactive alias members: MadGraph determines which subprocesses contribute. An amplitude '
+        'or coupling-order selection does not redefine the beam. Preserve explicit incoming restrictions and flavour schemes.',
+        'For symmetric beams use half the collision energy per beam. LO or tree-level alone does not specify a numeric '
+        'value or an exact order. Keep each prefilled order and mode. An unrestricted order (null) is a supplied value. '
+        'Infer a leading amplitude order only if its form field is absent and physics fixes it. '
+        'Write an inferred order as an integer cap. Counting vertices in a diagram does not make an exact selector '
+        'a user instruction. For an explicit exact order use {"mode":"exact","value":<n>}.',
+        'For the requested production subprocess preserve all outgoing particles, including scattered partons. For the built-in MadGraph Standard Model use model_id sm, collection builtin and restriction default '
+        'for plain import model sm. Omit EFT basis, scheme fields and cutoff. Represent both explicitly '
+        'requested beam orders with simulation.generation.reverse_beams=true.',
+        COUPLING_ORDER_CLAUSE_SCOPE,
+        'Use simulation.eft.terms for the requested contribution or prediction. Structured initial_state, final_state '
+        'and each multiparticles member list use MadGraph particle-name strings. Use signed integer PDG IDs only in '
+        'analysis.pair_pdg_ids. Check neutrino flavour and conjugation (ve/vm/vt, antiparticles end in ~). '
+        'Keep full native decay chains in simulation.process. Put run options and cuts in their own fields.',
+        'Extract requested cuts by observable, using null or omission for an unbounded maximum.',
+        PLANNER_DECISIONS, MANUAL_HINT, PLOT_REQUEST,
+        NATIVE_PARTON_CUT_SCOPE, POLARIZATION_AND_FRAME,
+        'For a rest frame defined by the entire production final state, use "all_final_state". '
+        'The form resolves its indices after every decay. A subset of daughters defines only that subsystem.',
+        BOSON_PT_CUT,
+        'Editable fields and expected values:', _json(fields, None),
+        'Prefilled form values:', _json(prefilled or {}, None),
+        'Application defaults with sources:', _json(defaults or {}, None),
+        'Supplemental request:', _json(request_text, None),
+        'User answers:', _json(clarifications, None),
+    ]
+    if inherited_orders:
+        lines += ['Inherit these production selectors from the form. Omit them from the text draft and keep '
+                  'the production clause consistent; the user supplied only perturbative accuracy for them:',
+                  _json({key: prefilled[key] for key in sorted(inherited_orders)}, None)]
+    if initial_missing:
+        lines += ['Precheck fields to resolve from the input:', _json(initial_missing, None)]
+    if review is not None:
+        lines += [
+            'Current merged form and validation feedback:', _json(review, None),
+            'Previous extracted draft:', _json(draft or {}, None),
+            'Revise the extraction once using these diagnostics. Fix representation errors '
+            'using the information already provided. Keep every valid explicit value from '
+            'the original request or answers unless a later explicit answer changes it. A native '
+            'no-amplitude result is a diagnostic, not evidence for a different coupling order. '
+            'Check every external particle against the named flavour and charge before changing a field. Return '
+            'the full revised extraction, including the valid entries you kept.',
+        ]
+        if review.get('conflicts'):
+            lines.append("For a disputed selector, quote the user's words that set its value or mode. If only the "
+                         "diagram fixes the vertex count, omit that inferred field and keep the form selector.")
+    lines += [
+        'Call finish_stage(stage="plan_resolve", complete=true, request={<field name>: <value>}, '
+        'summary=<brief account of the extracted choices>) when done. Use an empty request '
+        'object if the original request and clarification answers provide no settings.',
+        'Example finish_stage arguments:',
+        _json({
+            'stage': 'plan_resolve', 'complete': True, 'summary': 'Extracted the process and mass pair.',
+            'request': {'simulation.process': {'initial_state': ['e-', 'e+'], 'final_state': ['mu-', 'mu+']},
+                        'analysis.pair_pdg_ids': [13, -13]},
+        }),
+        'Use the example as a format guide and take all values from the current task.',
+        'Before submitting an exclusive decay chain, name the input that fixes each charge and flavour. '
+        'Use ask_user for an unfixed choice. Check the requested order on every decay clause. '
+        'For polarization, name all physical particles defining the frame and account for each of their external legs.',
+    ]
+    return '\n'.join(lines)
+
+
 def stage_prepare_cards(request: dict, workspace: str, attempt: int,
-                        check_feedback: dict | None, experience: dict | None = None) -> str:
+                        check_feedback: dict | None, experience: dict | None = None,
+                        *, parameters_confirmed: bool = False,
+                        request_text: str | None = None, human_review: bool = False) -> str:
     attempt_dir = f'{workspace}/attempts/{attempt:03d}'
     simulation = request.get('simulation') or {}
     process = simulation.get('process')
     aliases = process.get('multiparticles') or {} if isinstance(process, dict) else {}
+    production = request.get('production') or {}
+    production_selectors = []
+    for name in ('qcd', 'qed'):
+        try:
+            order = normalize_production_order(production.get(name + '_order'))
+        except ValueError:
+            continue
+        if order is not None:
+            operator = '==' if order['mode'] == 'exact' else '='
+            production_selectors.append(f"{name.upper()}{operator}{order['value']}")
     alias_lines = ('; '.join('define %s = %s' % (name, ' '.join(members))
                              for name, members in aliases.items())
                    if aliases else 'define the aliases given in simulation.process.multiparticles')
     lines = [
         '## Stage: prepare_cards (attempt %03d)' % attempt,
         'Produce one complete MadGraph process directory whose cards match the request.',
-        'Request being checked:',
+        MANUAL_HINT,
+        'Confirmed settings for these cards:',
         _json(request),
-        '',
-        'Procedure:',
-        '1. Create %s and write %s/cards.mg5 with: the model import line, the multiparticle '
-        'aliases required by the request process, one generate line, and the output directory.'
-        % (attempt_dir, attempt_dir),
-        '   - import model: take the UFO path and restriction from simulation.model; append '
-        '"-<restriction>" (use "-full" for restriction=full).',
+    ]
+    if request_text:
+        lines += [
+            'Original task wording (for the scope of the confirmed settings):',
+            request_text.strip(),
+            'Use the structured request for confirmed values and keep those choices.',
+        ]
+    if check_feedback:
+        number = check_feedback.get('number') or (4 if 'job' in check_feedback else 3)
+        lines += [
+            '', f'## Checker {number} feedback from the previous attempt',
+            _json(check_feedback),
+            'Each failed_checks entry is [check, expected, actual]. Compare that finding with '
+            'the card or run record before editing. Use the report path for details beyond this excerpt. '
+            'Verify the change against expected and actual before resubmitting. If the finding cannot '
+            'be resolved within the confirmed request, state the specific blocker in your summary.',
+        ]
+    lines += ['', 'Procedure:']
+    if human_review:
+        lines.append('Use export_process with define, generate and add process commands. It imports the '
+                     'selected model, exports the process and returns its editable card paths.')
+    else:
+        lines += [
+            '1. Create %s and write %s/cards.mg5 with: the model import line, the multiparticle '
+            'aliases required by the request process, one generate line, and the output directory.'
+            % (attempt_dir, attempt_dir),
+            '   - import model: take the UFO path and restriction from simulation.model; append '
+            '"-<restriction>" (use "-full" for restriction=full).',
+        ]
+    lines += [
         '   - aliases: ' + alias_lines + '.',
-        '   - generate: use the request process legs and derive coupling-order selectors from '
-        'production.qcd_order/qed_order and the EFT contribution/prediction definition.',
-        '     Write explicit NP, NPprop and SMHLOOP selectors: SM point NP=0; '
-        'sm_plus_linear_and_dim6_squared uses NP=1 NP^2=2. For excluded propagator '
-        'corrections / SM Higgs loops use NPprop=0 / SMHLOOP=0.',
-        '   - output %s/pp_ee' % attempt_dir,
-        f'2. Run it: run_command("bash {shlex.quote(str(PROJECT_ROOT / "scripts/mg5.sh"))} -f %s/cards.mg5", cwd="%s", '
-        'timeout_seconds=1800). Check the log tail for "Output to directory ... done".' % (attempt_dir, attempt_dir),
-        '3. Configure the cards in %s/pp_ee/Cards/:' % attempt_dir,
+        '   - generate: use the supplied MadGraph process string, including its decay '
+        'clauses and parentheses, or build the production clause from the structured legs. '
+        'Preserve all polarization tags on their original legs; use plain decay parent names. '
+        'Preserve every explicit selector, operator and value in its own clause. MadGraph '
+        'allows the same order name once in each of several different clauses.',
+        '     Insert missing production.qcd_order/qed_order selectors in the production '
+        'clause before its first top-level decay comma if present. Keep production-only '
+        'caps and exact orders out of the decay clauses.',
+        '     Specified production selectors: ' + (' '.join(production_selectors) or '(none)') + '.',
+        '     Write the applicable EFT selectors where defined by the model: pure SM uses '
+        'NP=0 NPprop=0; sm_plus_linear uses NP<=1 NP^2<=1; '
+        'sm_plus_linear_and_dim6_squared uses NP<=1 NP^2<=2. For excluded propagator '
+        'corrections / SM Higgs loops use NPprop=0 / SMHLOOP=0. Apply confirmed '
+        'process-wide exclusions to each decay clause too (e.g. QCD=0 when the task '
+        'excludes QCD vertices throughout), preserving its explicit decay selectors.',
+        '     Check the complete generate line clause by clause before running MadGraph. '
+        'If a confirmed selector cannot be applied, report the clause and error with '
+        'complete=false. Never drop a selector to make the command run.',
+    ]
+    if human_review:
+        lines.append('Edit the exported run and parameter cards using read_file and write_file. Use '
+                     'contains to read matching lines and old_text to replace a unique fragment.')
+    else:
+        export_command = shlex.join([
+            'bash', str(PROJECT_ROOT / 'scripts/mg5.sh'), '-f', f'{attempt_dir}/cards.mg5',
+        ])
+        lines += [
+            '   - output %s/process' % attempt_dir,
+            f'2. Run it: run_command({_json(export_command)}, cwd={_json(attempt_dir)}, '
+            'timeout_seconds=1800). Check the log tail for "Output to directory ... done".',
+            '3. Configure the cards in %s/process/Cards/:' % attempt_dir,
+        ]
+    lines += [
         '   run_card.dat: copy the baseline template src/nsbi_agent/workflow/templates/run_card.dat '
         'and set the request-driven fields (run_tag, nevents, iseed, beam energies/types, PDF label '
-        'and set id, fixed scales and scale values, and the requested generation cuts; map cut '
+        'and set id, fixed scales and scale values, and the requested generation cuts. '
+        'When production.me_frame is supplied, copy its external leg indices to the '
+        'run-card me_frame list, for example 3, 4, 5, 6 = me_frame. Append the row if '
+        'the template lacks it. MadGraph computes '
+        'frame_id itself. The workflow installs the generation hook for boson_pt from '
+        'the confirmed cut and actual process. Leave the native run-card cuts neutral '
+        'for boson_pt and leave dummy_fct.f to the workflow. Map native cut '
         'observables to the native fields, e.g. charged_lepton_pt -> ptl/ptlmax, '
-        'dilepton_mass -> mmll/mmllmax). Keep every other cut neutral.',
-        '   param_card.dat: start from MG5\'s own default card %s/pp_ee/Cards/param_card_default.dat '
-        '(copy it to param_card.dat), fix the Gf rounding (`1.166379e-05` -> `1.1663787e-05`), then '
-        'apply only the request\'s SM input / Wilson coefficient / cutoff values (each line ends '
-        'with "# <name>").' % attempt_dir,
+        'dilepton_mass -> mmll/mmllmax, hard_parton_pt -> ptj/ptjmax, '
+        'abs_hard_parton_rapidity -> etajmin/etaj, '
+        'hard_parton_pair_delta_r -> drjj/drjjmax, '
+        'charged_lepton_pair_delta_r -> drll/drllmax for all charged-lepton pairs, '
+        'hard_parton_lepton_delta_r -> drjl/drjlmax for native light-jet and charged-lepton pairs). '
+        'For native generation cuts that apply to decay products, set .true. = cut_decays '
+        'in the actual run card. This includes pair cuts with one or more decay products, '
+        'including lepton-parton cuts. Otherwise keep the template value. '
+        'Keep every other cut neutral.',
+        '   param_card.dat: use the exported process Cards/param_card_default.dat as the base. Restore SM defaults '
+        'at full precision from the selected UFO catalog and apply the requested SM inputs, Wilson '
+        'coefficients and cutoff. Each line ends with "# <name>".',
         '     Match comments after stripping whitespace, preserve the requested scalar precision '
         'when writing scales, and check the resulting LambdaSMEFT and nonzero coefficients.',
-        '   proc_card_mg5.dat: write exactly the same content lines as cards.mg5 (no `set` lines).',
-        f'4. Write %s/run_events.sh containing: cd %s/pp_ee && bash {shlex.quote(str(PROJECT_ROOT / "scripts/mg5_run.sh"))} '
-        '$(pwd) -f' % (attempt_dir, attempt_dir),
-        '   (no output redirection: the workflow job runner captures stdout/stderr in the job log).',
-        '5. Before finishing, grep the three cards to confirm the values you set (quote the paths and lines).',
-        '',
-        'Do the card edits with one run_command that '
-        'runs a short python here-document. The baseline cards are verified against checker 3: if checker '
-        '3 reports a parse/type error that points at a baseline line, report it in your summary instead '
-        'of investigating MadGraph internals.',
-        'Finish with finish_stage(stage="prepare_cards", complete=true, '
-        'artifacts={"param_card": <abs>, "run_card": <abs>, "process_card": <abs>}, '
-        'proposed_job={"script": <abs run_events.sh>, "cwd": <abs pp_ee>, '
-        '"expected_outputs": [<abs pp_ee/Events>]}, summary=<short summary>).',
     ]
+    if human_review:
+        lines.append('Call finish_stage with stage="prepare_cards", complete=true and a summary. The controller '
+                     'uses the latest exported paths. Event generation awaits human approval.')
+    else:
+        lines += [
+            '   proc_card_mg5.dat: write exactly the same content lines as cards.mg5 (no `set` lines).',
+            f'4. Write {attempt_dir}/run_events.sh containing: cd {shlex.quote(attempt_dir + "/process")} '
+            f'&& bash {shlex.quote(str(PROJECT_ROOT / "scripts/mg5_run.sh"))} "$(pwd)" -f',
+            '   (no output redirection: the workflow job runner captures stdout/stderr in the job log).',
+            '5. Before finishing, grep the three cards to confirm the values you set (quote the paths and lines).',
+            '',
+            'Do the card edits with one run_command that '
+            'runs a short python here-document. Report unresolved native card parse/type errors with their file and line.',
+            'Finish with finish_stage(stage="prepare_cards", complete=true, '
+            'artifacts={"param_card": <abs>, "run_card": <abs>, "process_card": <abs>}, '
+            'proposed_job={"script": <abs run_events.sh>, "cwd": <abs process directory>, '
+            '"expected_outputs": [<abs process directory/Events>]}, summary=<short summary>).',
+        ]
+    if parameters_confirmed:
+        lines += [
+            'The configuration above was confirmed by the user. Preserve its choices in the cards, '
+            'including choice of UFO collection, restriction, maxjetflavor and bwcutoff. Use the '
+            'registry matching the collection to find the UFO. Missing QCD or QED caps mean '
+            'unrestricted. Missing fixed scales mean retain the template dynamical switches.',
+        ]
     lines += _experience_block(experience, 'prepare_cards')
-    if check_feedback:
-        lines += ['', '## Checker 3 feedback from the previous attempt (fix exactly these)', _json(check_feedback)]
     return '\n'.join(lines)
 
 
@@ -252,12 +493,18 @@ def stage_dispositions(check_record: dict, context: dict | None = None,
                        user_decisions: dict | None = None) -> str:
     lines = [
         '## Stage: dispositions',
-        'Checker %s returned needs_review. Record one review disposition per topic below.'
+        'Checker %s returned needs_review. Choose each topic once from this list:'
         % check_record.get('number'),
+        _json(list(top_level_topics(check_record))),
+        'Each group below supplies evidence for its top-level topic. Summarize every child finding '
+        'in the reason for that parent. Only the listed parent names belong in the topic field.',
         _json(check_record.get('review_items', [])),
     ]
     if context:
-        lines += ['', '## What this task actually asks for (use it; do not describe a different task)',
+        lines += ['', '## Requested physics and observed artifacts, with separate sources',
+                  'Use the requested process and settings as the specification. Observed card lines '
+                  'describe what was written. They cannot establish that the user asked for that choice. '
+                  'When they disagree, cite both values and return the artifact for repair.',
                   _json(context)]
     if user_decisions:
         lines += ['', '## User decisions already supplied (use these as authoritative)', _json(user_decisions)]
@@ -280,67 +527,31 @@ def stage_dispositions(check_record: dict, context: dict | None = None,
     return '\n'.join(lines)
 
 
-def stage_analysis(task_id: str, request: dict, configuration: dict | None,
-                   workspace: str, attempt: int, event_file: str,
-                   sample_check: dict, init_cross_section: str,
-                   experience: dict | None = None, gates_enabled: bool = True) -> str:
-    out = f'{workspace}/analysis'
-    generation = request.get('simulation', {}).get('generation', {})
-    analysis = request.get('analysis', {}) or {}
-    bins = analysis.get('bins') if isinstance(analysis.get('bins'), int) else 10
-    range_gev = analysis.get('range_GeV') or [66.0, 116.0]
-    observable = analysis.get('observable') or 'm_ee'
-    config = {
-        'task_id': task_id,
-        'sample_label': (configuration or {}).get('sample_label') or 'pp collisions',
-        'event_file': event_file,
-        'nevents': generation.get('nevents'),
-        'seed': generation.get('seed'),
-        'observable': observable,
-        'bins': bins,
-        'range_GeV': range_gev,
-        'pair_pdg_ids': analysis.get('pair_pdg_ids') or [11, -11],
-    }
-    lines = [
-        '## Stage: analyze_deliver (do NOT explore cards or logs)',
-        'Checker 4 already reported the sample statistics:', _json(sample_check),
-        f'Init-reported cross sections (pb): {init_cross_section}',
-        '',
-        '## Verified configuration to describe in the summary (from the request and the checks)',
-        _json(configuration or {}),
-        '',
-        'A verified analysis program template is provided; it reads the analysis settings from the '
-        'config and implements the histogram, per-bin sumw/sumw2, flows and the error-bar plot. '
-        'It supports the invariant mass of the pair_pdg_ids supplied below; use those '
-        'actual particle IDs and retain their physical labels in the summary.',
-        f'1. One run_command: mkdir -p {out} && cp '
-        f'{shlex.quote(str(PROJECT_ROOT / "src/nsbi_agent/workflow/templates/analysis.py"))} '
-        f'{out}/analysis.py',
-        f'2. write_file {out}/analysis_config.json with exactly this object (analysis settings come '
-        'from request.analysis):',
-        _json(config),
-        f'3. One run_command: cd {out} && {shlex.quote(str(PROJECT_ROOT / ".venv/bin/python"))} analysis.py',
-        f'4. view_image {out}/plot.png; note labels/units/error bars/title readability.',
-        '5. write_file ' + out + '/summary.md (short, <25 lines). Describe ONLY the verified '
-        'configuration above: process and model, beams/PDF, generation cuts, scales, parameter point '
-        'and contribution, event/weight readings, init cross section in pb, histogram reading, plot '
-        'meaning and your visual review. Describe the actual pair_pdg_ids; for electrons the '
-        'local UFO uses e- = PDG 11 and e+ = PDG -11. Pair invariant mass is symmetric.',
-        'Finish with finish_stage(stage="analyze_deliver", complete=true, artifacts={"plot": <png>, '
-        '"table": <analysis.json>, "program": <analysis.py>, "summary": <summary.md>}, summary=<short '
-        'readout including events, sumw, cross section and the visual check>).',
-    ]
-    lines += _experience_block(experience, 'analyze_deliver')
-    prompt = '\n'.join(lines)
-    if not gates_enabled:
-        prompt = prompt.replace('do NOT explore cards or logs', 'inspect native cards/banner as needed')
-        prompt = prompt.replace('Checker 4 already reported the sample statistics:',
-                                'No automatic sample-check report is supplied in this ablation:')
-        prompt = prompt.replace('## Verified configuration to describe in the summary (from the request and the checks)',
-                                '## Requested setup (target settings; read native artifacts for actual values)')
-        prompt = prompt.replace('Describe ONLY the verified configuration above:',
-                                'Read native cards/banner and analysis outputs; describe actual values and any differences from the requested setup:')
-    return prompt
+def stage_analysis(config: dict, configuration: dict, directory) -> str:
+    return '\n'.join([
+        '## Stage: analyze_deliver (custom plot)',
+        'The standard program cannot express this plot. Implement the confirmed observable, selections, '
+        f'units, binning, weights and uncertainties for the supplied {config.get("event_format", "LHE")}. '
+        'Use the hard LHE only for generator metadata when analyzing HepMC. Produce the plot and numerical data.',
+        *(['For HepMC use pyhepmc, FastJet and particle from the project environment. '
+           'nsbi_agent.workflow.particle_analysis.histogram(event_file, case_id, edges, select, counters=names) '
+           'does weighted bin and flow accounting. Implement select(event) returning (value or None, '
+           'all cut flags as a dict). The module also supplies ancestors(particle), is_hadron(pid), '
+           'is_prompt(particle). pyhepmc uses HepMC status codes; Pythia internal status codes '
+           'may differ in the exported file. Use the public task selection and add the requested plot metadata.']
+          if config.get('event_format') == 'HepMC2' else []),
+        'Confirmed plotting parameters:', _json(config),
+        'Generation settings from this task:', _json(configuration),
+        f'The input configuration is in {directory}/analysis_config.json. Work in {directory}.',
+        f'You may adapt {shlex.quote(str(PROJECT_ROOT / "src/nsbi_agent/workflow/templates/analysis.py"))}. '
+        f'Run the finished program with {shlex.quote(str(PROJECT_ROOT / ".venv/bin/python"))} and verify the outputs.',
+        'Deliver a PNG, reproducible program and analysis.json with the plotted numerical data, '
+        'observable, observable_unit (empty if dimensionless), selection, normalization and the uncertainty '
+        'convention where applicable. Label the sample with sample_label. Omit physics interpretation. '
+        'The workflow writes the factual readout and reads the generator cross section from the LHE.',
+        'Use finish_stage(stage="analyze_deliver", complete=true, artifacts={"plot":<png>, '
+        '"table":<analysis.json>, "program":<program>}, summary="Plot ready").',
+    ])
 
 
 def stage_experience(request: dict, workspace: str, evidence: list, scope: dict) -> str:
@@ -361,8 +572,3 @@ def stage_experience(request: dict, workspace: str, evidence: list, scope: dict)
         'artifacts={"candidate": <abs path>}, summary=<one line>). The workflow runs checker 5 and '
         'persists the entry only when admission=ready.',
     ])
-
-
-def repair_note(check_number: int, record: dict) -> str:
-    return ('Checker %s returned failed. Fix exactly the reported differences in your artifacts, '
-            'then finish this stage again. Report: %s' % (check_number, _json(record)))

@@ -10,6 +10,8 @@ from __future__ import annotations
 import time
 from pathlib import Path
 
+from pydantic import ValidationError
+
 from nsbi_agent.contracts import EnvironmentRequest
 from nsbi_agent.tools.card_validator import validate_cards
 from nsbi_agent.tools.environment import inspect_environment
@@ -31,6 +33,23 @@ def run_environment_check(store: TaskStore) -> dict:
     started = time.time()
     result = inspect_environment(request)
     return _retain(store, 1, 1, result, {'request': request.model_dump()}, started)
+
+
+def request_spec_failed(state: dict) -> bool:
+    """Check the prior request itself before attributing a job failure to planning."""
+    request = state.get('request')
+    if not request:
+        return False
+    try:
+        intent = IntentRequest.model_validate(request)
+    except ValidationError:
+        return False
+    result = validate_spec(intent)
+    if result.status != 'failed':
+        return False
+    # A missing or corrupt local catalog does not establish a physics-plan error.
+    return (any(check.status == 'fail' and check.name != 'model.catalog' for check in result.checks)
+            or any(error.code in {'MODEL_SELECTION_CONFLICT', 'INVALID_MODEL_INPUT'} for error in result.errors))
 
 
 def run_spec_check(store: TaskStore, state: dict, version: int) -> dict:
@@ -70,26 +89,31 @@ def run_card_check(store: TaskStore, state: dict, version: int, phase: str = 'co
                                     for name, path in card_paths.items() if Path(path).is_file()}}
     record = _retain(store, 3, version, result, bindings, started, label=phase)
     record['phase'] = phase
+    record['spec_status'] = result.data.get('spec_status')
     return record
 
 
-def run_sample_check(store: TaskStore, state: dict, version: int) -> dict:
+def run_sample_check(store: TaskStore, state: dict, version: int, *, required_weight_ids: list[str] | None = None) -> dict:
     job = state.get('job') or {}
     event_file = find_event_file(job)
     if event_file is None:
         raise ValueError('no LHE event file found in the finished job outputs')
-    generation = state['request']['simulation'].get('generation', {})
+    simulation = state['request']['simulation']
+    generation = simulation.get('generation', {})
+    if required_weight_ids is None:
+        required_weight_ids = [point['weight_id'] for point in simulation.get('reweighting', [])]
     request = SampleRequest(
         event_file=str(Path(event_file).resolve()),
         expected_events=generation.get('nevents'),
-        required_weight_ids=[],
+        required_weight_ids=required_weight_ids,
         run_exit_code=job.get('exit_code'),
         log_file=find_job_log(job),
     )
     started = time.time()
     result = check_sample(request)
     bindings = {'request_sha256': json_fingerprint(state['request']),
-                'event_file_sha256': sha256_file(event_file)}
+                'event_file_sha256': next((a.get('sha256') for a in result.artifacts
+                                           if a['role'] == 'events'), None)}
     return _retain(store, 4, version, result, bindings, started)
 
 

@@ -11,18 +11,56 @@ from __future__ import annotations
 
 import base64
 import json
+import re
 import struct
 import subprocess
 import time
+import unicodedata
 from pathlib import Path
 from typing import Any
 
+from nsbi_agent.decay_chain import parse_decay_chain
+from nsbi_agent.model_selection import select_identity, simulation_model_query
+from nsbi_agent.workflow.card_preparation import export_process, fill_parameter_card, run_card_text
 from nsbi_agent.workflow.jobs import JobManager, load_job
+from nsbi_agent.workflow.manual import MANUAL_STAGES, search_manual
 from nsbi_agent.workflow.state import PROJECT_ROOT, TaskStore, sha256_file, utc_now
 
 MAX_READ_CHARS = 20000
 MAX_LIST_ENTRIES = 300
 MAX_OUTPUT_CHARS = 4000
+_QUESTION_PLACEHOLDERS = {
+    '', 'placeholder', 'placeholder question', 'question placeholder', 'question here',
+    'insert question here', 'your question here', 'clarification question',
+    'clarifying question', 'clarification', 'question', 'tbd', 'todo', 'n a',
+    'none', 'null', '占位', '占位符', '待补充', '待定',
+    '请填写问题',
+}
+_NO_CLARIFICATION = re.compile(
+    r'no (?:further |additional |extra )?(?:(?:clarifications?|(?:user )?input|information)'
+    r'(?: is| are)? (?:needed|required|necessary)|questions?)\b'
+    r'|无需(?:进一步)?澄清|不需要(?:进一步)?澄清|没有需要澄清的问题'
+)
+_PROCEED = r'(?:proceed|continue)(?: with (?:extraction|planning|the plan))?'
+_CONSENT_ONLY = re.compile(
+    rf'(?:can|may|shall|should) (?:i|we) {_PROCEED}|'
+    r'(?:can|may|shall|should) (?:i|we) (?:record|keep|retain|confirm) .+ as (?:already )?'
+    r'(?:prefilled|provided|entered|specified)|'
+    rf'(?:is there )?anything (?:else|not covered)(?: no {_PROCEED})?|是否继续|可以继续吗'
+)
+
+
+def _words(normalized: str) -> str:
+    return ' '.join(''.join(char if char.isalnum() else ' ' for char in normalized).split())
+
+
+def _placeholder(normalized: str) -> bool:
+    note = re.search(r'[\[(]([^()\[\]?]*)[\])]\s*[.!。]?$', normalized)
+    if note and re.search(r'delet|remov|replac|删|替换', note[1]):
+        normalized = normalized[:note.start()]
+    # Numbered template slots (e.g. "question_02" and "placeholder v2") are still empty.
+    unnumbered = re.sub(r'(?:v(?:ersion)?\s*)?\d+', ' ', _words(normalized))
+    return ' '.join(unnumbered.split()) in _QUESTION_PLACEHOLDERS
 
 
 def _function(name: str, description: str, properties: dict, required: list[str]) -> dict:
@@ -32,11 +70,36 @@ def _function(name: str, description: str, properties: dict, required: list[str]
                        'required': required, 'additionalProperties': False}}}
 
 
+FORM_TOOLS = frozenset({'ask_user', 'finish_stage', 'search_manual'})
+
+
+def clarification_tool(*, form: bool = False) -> dict:
+    properties = {'question': {'type': 'string', 'minLength': 1},
+                  'choices': {'type': 'array', 'items': {'type': 'string'}, 'maxItems': 6}}
+    required = ['question']
+    if form:
+        properties['field'] = {'type': 'string', 'description': 'One editable field the answer affects, '
+                               'or task_scope for a user decision outside the form.'}
+        required.append('field')
+    return _function('ask_user', "Pause for a concrete unresolved user choice. Ask in the user's language.",
+                     properties, required)
+
+
 TOOL_SCHEMAS: list[dict] = [
+    _function('search_manual', 'Look up MG5 2.9.27 command help, LO run-card semantics, or supported workflow '
+              'fields. Use a short topic or identifier. Returns up to three excerpts with sources.',
+              {'query': {'type': 'string', 'minLength': 1, 'maxLength': 240},
+               'section': {'type': 'string', 'enum': ['all', 'commands', 'run_card', 'workflow']}}, ['query']),
+    _function('export_process', 'Export native process files using the selected model. Return the card '
+              'paths and launch descriptor. Supply only define, generate and add process commands.',
+              {'commands': {'type': 'array', 'items': {'type': 'string'}}}, ['commands']),
     _function('read_file', 'Read a UTF-8 text file. Paths may be absolute or relative to the task workspace.',
-              {'path': {'type': 'string'}, 'max_chars': {'type': 'integer'}}, ['path']),
+              {'path': {'type': 'string'}, 'max_chars': {'type': 'integer'},
+               'contains': {'type': 'string', 'description': 'Return lines containing this literal text.'}}, ['path']),
     _function('write_file', 'Write a text file inside the task workspace (creates parent directories).',
-              {'path': {'type': 'string'}, 'content': {'type': 'string'}}, ['path', 'content']),
+              {'path': {'type': 'string'}, 'content': {'type': 'string'},
+               'old_text': {'type': 'string', 'description': 'Replace this unique literal fragment if supplied.'}},
+              ['path', 'content']),
     _function('list_dir', 'List a directory. Returns names, sizes and kinds.',
               {'path': {'type': 'string'}}, ['path']),
     _function('run_command', 'Run a shell command and wait for it to finish. Returns exit code and output tails. '
@@ -53,10 +116,7 @@ TOOL_SCHEMAS: list[dict] = [
     _function('view_image', 'Open a PNG image (plot) and inspect it visually. '
                             'The image is attached to the next model message.',
               {'path': {'type': 'string'}}, ['path']),
-    _function('ask_user', 'Ask one concrete clarification during planning. The workflow pauses '
-                           'and resumes planning after the user answers. Use the user\'s language.',
-              {'question': {'type': 'string', 'minLength': 1},
-               'choices': {'type': 'array', 'items': {'type': 'string'}, 'maxItems': 6}}, ['question']),
+    clarification_tool(),
     _function('finish_stage', 'Declare the current stage complete with structured results.',
               {'stage': {'type': 'string'}, 'complete': {'type': 'boolean'},
                'summary': {'type': 'string'},
@@ -80,6 +140,9 @@ class ToolBox:
         self.store = store
         self.jobs = jobs
         self.finished = None
+        self.export_context = None
+        self.exported = None
+        self.export_count = 0
         self.pending_image = None
         self.pending_question = None
         self.stage = None
@@ -118,6 +181,11 @@ class ToolBox:
             raise ToolError('unknown tool: ' + name)
         return handler(arguments)
 
+    def tool_search_manual(self, arguments: dict) -> dict:
+        if self.stage not in MANUAL_STAGES:
+            raise ToolError('search_manual is available during planning and card preparation')
+        return search_manual(arguments['query'], arguments.get('section', 'all'))
+
     def tool_read_file(self, arguments: dict) -> dict:
         path = self.resolve_read(arguments['path'])
         if not path.is_file():
@@ -125,6 +193,15 @@ class ToolBox:
         if path.suffix.lower() in {'.png', '.jpg', '.jpeg', '.gif', '.pdf'}:
             raise ToolError('binary file; use view_image for pictures: ' + str(path))
         limit = min(int(arguments.get('max_chars') or 8000), MAX_READ_CHARS)
+        if needle := arguments.get('contains'):
+            with path.open(encoding='utf-8', errors='replace') as stream:
+                text = ''
+                for line in stream:
+                    if needle in line:
+                        text += line
+                        if len(text) >= limit:
+                            break
+            return {'path': str(path), 'matches': text[:limit], 'truncated': len(text) >= limit}
         with open(path, 'rb') as stream:
             raw = stream.read(limit + 1)
         text = raw[:limit].decode('utf-8', 'replace')
@@ -134,10 +211,54 @@ class ToolBox:
             result['note'] = 'content truncated at max_chars; read a narrower range or use run_command'
         return result
 
+    def tool_export_process(self, arguments: dict) -> dict:
+        if self.export_context is None:
+            raise ToolError('Native export is only available during reviewed card preparation')
+        request, attempt = self.export_context
+        sim, commands = request['simulation'], arguments['commands']
+        selection = sim.get('model') or {}
+        query = simulation_model_query(selection)
+        sim = {**sim, 'model': {**selection, **select_identity(query), 'collection': query.collection}}
+        self.export_count += 1
+        self.exported = None
+        self.exported = export_process(sim['model'], commands, attempt, f'export_{self.export_count:02d}')
+        cards = self.exported['artifacts']
+        notes = []
+        if sim.get('reweighting'):
+            cards['reweight_card'] = str(Path(cards['run_card']).with_name('reweight_card.dat'))
+            notes.append('Write the requested weight points to the exported reweight_card before submission.')
+        try:
+            fill_parameter_card(Path(cards['param_card']), sim)
+        except (ValueError, KeyError, TypeError) as error:
+            notes.append('Configure the native parameter card manually: ' + str(error))
+        try:
+            decays = []
+            for line in commands:
+                if line.startswith(('generate ', 'add process ')):
+                    chain = parse_decay_chain(line.removeprefix('generate ').removeprefix('add process '))
+                    if chain is None:
+                        raise ValueError('Extended process syntax requires a manual check of decay cuts')
+                    decays.extend(chain[1])
+            run = run_card_text(sim['generation'], request.get('production') or {}, decays)
+            Path(cards['run_card']).write_text(run)
+        except (ValueError, KeyError, TypeError) as error:
+            notes.append('Configure the native run card manually: ' + str(error))
+        return {**self.exported, 'configure_manually': notes}
+
     def tool_write_file(self, arguments: dict) -> dict:
         path = self.resolve_write(arguments['path'])
+        if self.export_context is not None:
+            cards = (self.exported or {}).get('artifacts', {})
+            if str(path) not in (cards.get('run_card'), cards.get('param_card'), cards.get('reweight_card')):
+                raise ToolError('Edit only the configurable cards of the current export. Re-export to change the process.')
         path.parent.mkdir(parents=True, exist_ok=True)
         content = arguments['content']
+        if 'old_text' in arguments:
+            old = arguments['old_text']
+            text = path.read_text(encoding='utf-8')
+            if not old or text.count(old) != 1:
+                raise ToolError('old_text must match exactly once in the existing file')
+            content = text.replace(old, content)
         path.write_text(content, encoding='utf-8')
         return {'path': str(path), 'bytes': len(content.encode('utf-8')),
                 'sha256': sha256_file(path)}
@@ -213,6 +334,11 @@ class ToolBox:
     def tool_finish_stage(self, arguments: dict) -> dict:
         if arguments.get('stage') is None:
             raise ToolError('finish_stage requires a stage name')
+        if self.stage == 'plan_resolve' and arguments.get('complete') and not arguments.get('request'):
+            summary = arguments.get('summary')
+            normalized = unicodedata.normalize('NFKC', summary).casefold() if isinstance(summary, str) else ''
+            if _placeholder(normalized):
+                raise ToolError('Submit extracted plan fields, or explain why the prefilled form needs no changes.')
         self.finished = arguments
         return {'accepted': True, 'stage': arguments['stage'], 'complete': arguments['complete']}
 
@@ -223,9 +349,25 @@ class ToolBox:
         choices = arguments.get('choices', [])
         if not isinstance(question, str) or not question.strip():
             raise ToolError('ask_user requires a nonempty question')
+        normalized = unicodedata.normalize('NFKC', question).casefold()
+        words = _words(normalized)
+        status = _NO_CLARIFICATION.match(words)
         if not isinstance(choices, list) or len(choices) > 6 or any(
                 not isinstance(choice, str) or not choice.strip() for choice in choices):
             raise ToolError('choices must contain up to six nonempty strings')
+        labels = {_words(unicodedata.normalize('NFKC', choice).casefold()) for choice in choices}
+        yes = {label for label in labels if re.fullmatch(_PROCEED + r'|yes|y|ok(?:ay)?|confirm|是|好的|确认|继续', label)}
+        no = labels & {'no', 'n', '否', '不'}
+        consent_only = _CONSENT_ONLY.fullmatch(words) and labels <= yes | no
+        if labels and (labels == yes or labels == no):
+            raise ToolError('Ask one concrete question about a missing user choice. All options give the same '
+                            'answer. For a real choice, offer alternatives or omit choices; for prefilled '
+                            'settings that already settle the task, finish_stage with the plan.')
+        if (_placeholder(normalized)
+                or consent_only
+                or (status and ('?' not in normalized or status.end() == len(words)))):
+            raise ToolError('Ask one concrete question about a missing user choice. '
+                            'If no clarification is needed, call finish_stage with the plan.')
         self.pending_question = {'question': question.strip(),
                                  'choices': [choice.strip() for choice in choices]}
         return {'status': 'awaiting_user', **self.pending_question}

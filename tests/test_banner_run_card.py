@@ -63,3 +63,8 @@ def test_genuinely_wrong_type_still_rejected():
 def test_invalid_assignment_still_rejected():
     with pytest.raises(ValueError, match='Invalid or duplicate run-card assignment'):
         read_run_card('<![CDATA[\n 1 = nevents\n')
+
+
+@pytest.mark.parametrize(('value', 'expected'), [('3', [3]), ('3 4 5 6', [3, 4, 5, 6])])
+def test_native_me_frame_list_forms(value, expected):
+    assert read_run_card(f'{value} = me_frame\n')['me_frame'] == expected

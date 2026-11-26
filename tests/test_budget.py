@@ -9,7 +9,7 @@ from nsbi_agent.workflow.state import PROJECT_ROOT, TaskStore
 
 
 @pytest.mark.parametrize('runtime,step_multiplier,token_multiplier', [
-    ({}, 3, 1),
+    ({}, 3, 3),
     ({'agent_budget_multiplier': 1}, 1, 1),
     ({'agent_budget_multiplier': 2}, 2, 2),
 ])
@@ -27,7 +27,7 @@ def test_stage_budget_controls_and_trace(tmp_path, monkeypatch, runtime, step_mu
     monkeypatch.setattr(graph, 'run_stage', fake_run)
     path = tmp_path / 'task.json'
     path.write_text(json.dumps({'task_id': 'budget-test', 'user_request': 'test',
-        'workspace': str(PROJECT_ROOT / 'workspace/budget-test'), 'runtime': runtime}))
+        'workspace': str(PROJECT_ROOT / 'workspace/budget-test'), 'runtime': {**runtime, 'require_card_review': False}}))
     store = TaskStore(tmp_path / 'store').create()
     controller = graph.TaskController(store, None, runner.load_task_file(path))
     controller._run_agent_stage({}, stage, 'same prompt')
@@ -57,7 +57,7 @@ def test_task_api_preserves_requested_budget(tmp_path):
 
 def test_unlimited_task_budget(tmp_path, monkeypatch):
     path = create_task('same physics', root=tmp_path,
-                       runtime={'agent_budget_multiplier': None, 'max_repairs': None})
+                       runtime={'agent_budget_multiplier': None, 'max_repairs': None, 'require_card_review': False})
     # Task loading also enforces workspace confinement, so use an allowed path.
     task = json.loads(path.read_text())
     task['workspace'] = str(PROJECT_ROOT / 'workspace/budget-test')
@@ -106,3 +106,40 @@ def test_unlimited_model_payload_uses_provider_default(monkeypatch):
     assert 'max_tokens' not in captured[-1]
     client.chat([{'role': 'user', 'content': 'test'}], max_tokens=500)
     assert captured[-1]['max_tokens'] == 500
+
+
+@pytest.mark.parametrize('first_message,expected_feedback', [
+    ({'reasoning_content': 'spent the response budget'}, 'one short tool call'),
+    ({'tool_calls': [{'id': 'truncated', 'type': 'function', 'function': {
+        'name': 'write_file', 'arguments': '{"path":'
+    }}]}, 'tool call arguments are not complete JSON'),
+])
+def test_output_limit_keeps_next_tool_request_valid(tmp_path, monkeypatch, first_message,
+                                                     expected_feedback):
+    from nsbi_agent.workflow.agent import run_stage
+    from nsbi_agent.workflow.jobs import JobManager
+    from nsbi_agent.workflow.model_client import ModelClient, ModelConfig
+    from nsbi_agent.workflow.tools import ToolBox
+
+    store = TaskStore(tmp_path).create()
+    client = ModelClient(ModelConfig())
+    attempts = []
+
+    def post(payload):
+        attempts.append(payload['max_tokens'])
+        if len(attempts) == 1:
+            return {'choices': [{'message': first_message, 'finish_reason': 'length'}]}
+        assert all(m.get('content') or m.get('tool_calls') for m in payload['messages']
+                   if m['role'] == 'assistant')
+        assert expected_feedback in payload['messages'][-1]['content']
+        return {'choices': [{'message': {'tool_calls': [{
+            'id': 'done', 'type': 'function', 'function': {
+                'name': 'finish_stage',
+                'arguments': json.dumps({'stage': 'prepare_cards', 'complete': True, 'summary': 'done'}),
+            },
+        }]}, 'finish_reason': 'tool_calls'}]}
+
+    monkeypatch.setattr(client, '_post', post)
+    finished = run_stage(store, client, 'prepare_cards', 'test', ToolBox(store, JobManager(store)),
+                         max_steps=4, max_tokens=6600)
+    assert finished['complete'] and attempts == [6600, 6600]

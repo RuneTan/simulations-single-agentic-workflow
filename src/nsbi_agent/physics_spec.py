@@ -11,7 +11,7 @@ class ModelQuery(StrictModel):
     basis: str | None = None
     flavour_scheme: str | None = None
     ew_input_scheme: str | None = None
-    collection: Literal['official', 'tutorial'] = 'official'
+    collection: Literal['official', 'tutorial', 'builtin'] = 'official'
 
     @model_validator(mode='after')
     def reject_null_selection(self):

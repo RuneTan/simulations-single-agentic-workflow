@@ -34,6 +34,18 @@ def owned_path(base: Path, relative: str) -> Path:
 def inspect_local_model(model_id: str, version: str, catalog_sources: dict | None = None,
                         *, registry_name: str = 'registry.json') -> dict:
     try:
+        if (model_id, version) == ('sm', '2.9.27'):
+            manifest = Path(__file__).parent / 'data/mg5-sm-2.9.27.json'
+            raw = manifest.read_bytes()
+            files = json.loads(raw)
+            ufo = STORE_ROOT.parent / 'backends/madgraph/2.9.27/source/models/sm'
+            for name, expected in files.items():
+                if hashlib.sha256(owned_path(ufo, name).read_bytes()).hexdigest() != expected:
+                    raise ModelStoreError('MODEL_SOURCE_MISMATCH', name)
+            return {'model': {'model_id': model_id, 'version': version}, 'ufo_path': str(ufo),
+                    'manifest_path': str(manifest), 'manifest_sha256': hashlib.sha256(raw).hexdigest(),
+                    'verified_files': len(files), 'files': sorted(files),
+                    'provenance': {'collection': 'builtin', 'generator': 'MadGraph 2.9.27'}}
         if STORE_ROOT.is_symlink():
             raise ModelStoreError('UNSAFE_MODEL_PATH', str(STORE_ROOT))
         registry = json.loads(owned_path(STORE_ROOT, registry_name).read_text())

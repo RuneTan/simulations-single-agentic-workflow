@@ -17,7 +17,7 @@
 
 | 字段 | 格式、单位与含义 |
 |---|---|
-| simulation.process | 平坦过程字符串，或 initial_state／final_state／multiparticles／kind 对象；别名显式给出 |
+| simulation.process | 平坦 MadGraph 过程字符串（也可包含衰变链），或 initial_state／final_state／multiparticles／kind 对象。初末态和别名成员用 MadGraph 粒子名的非空列表，如 `["z", "h"]`。极化直接用原生粒子标记，例如 `w+{0}` 为纵向、`w-{T}` 为横向。衰变母粒子在衰变子句中用普通粒子名。整数 PDG ID（如 `[23, 25]`）填在 analysis.pair_pdg_ids。 |
 | simulation.model | collection、model_id、version、basis、flavour_scheme、ew_input_scheme、restriction |
 | model 前提 | Warsaw；general/U35/MFV/top/topU3l；MwScheme/alphaScheme；版本 3.0.2 |
 | model.restriction | 实际附加卡名或 full；默认由 Agent 选择，卡片检查对照该选择 |
@@ -31,14 +31,17 @@
 | eft.varying_coefficients | 需要独立变化的 Wilson 名列表 |
 | eft.width_policy／sm_higgs_loop_vertices | fixed_ufo_defaults／excluded |
 | generation.nevents／seed | 正整数：基线事件数与随机种子 |
-| generation.beam_energies_GeV／beam_types | 两个正能量；两个 MG lpp 整数，0 为粒子束、1 为质子束 |
-| generation.pdf | {label,set_id}；label 为非空字符串，set_id 为非负整数；衰变可给 null |
-| generation.cuts | {observable,minimum,maximum,unit} 列表；[] 为明确的空选择 |
-| cut.observable | charged_lepton_pt、abs_charged_lepton_eta、abs_charged_lepton_rapidity、dilepton_mass |
-| cut 范围／单位 | 非负上下界，可单边；pt／质量用 GeV，η／y 无量纲 |
+| generation.beam_energies_GeV／beam_types | 两个正能量；两个 MG lpp 整数，0 为固定能量粒子束、+1 为质子束、−1 为反质子束 |
+| generation.pdf | {label,set_id}；label 为非空字符串，set_id 为非负整数；衰变可给 null。校验器核对显式入射粒子和可解析的别名是否与束流及已知内置 PDF 相容。无法确认的分布可进入审阅。 |
+| generation.cuts | {observable,minimum,maximum,unit,parton_scope?,particle?} 列表；[] 为明确的空选择 |
+| cut.particle | `boson_pt` 的目标玻色子名，例如 `z`。只支持单生产子道中可唯一识别的稳定玻色子或直接二体衰变。若目标衰变，在生成阶段按相应外部子粒子的横向动量矢量和施加切选。 |
+| cut.parton_scope | 仅用于硬 parton 切选。`native_jets` 表示只切 MadGraph 喷注类别，`all_hard_partons` 要求完整覆盖。如果 `maxjetflavor` 将出射夸克排除在喷注类别之外，必须明确范围，完整覆盖需要其他切选实现。 |
+| cut.observable | charged_lepton_pt、abs_charged_lepton_eta、abs_charged_lepton_rapidity、dilepton_mass、hard_parton_pt、abs_hard_parton_rapidity、hard_parton_pair_delta_r、charged_lepton_pair_delta_r、hard_parton_lepton_delta_r、boson_pt |
+| cut 范围／单位 | 非负上下界，可单边。pT／质量用 GeV，η／y／ΔR 无量纲。硬 parton 切选作用于当前 MadGraph 版本的轻喷注类别中的出射 parton，ΔR 采用快度。所有带电轻子对用 drll/drllmax，包括同号或不同味的轻子对。硬 parton 与带电轻子的配对用 drjl/drjlmax。 |
 | simulation.reweighting | {weight_id,contribution?,coefficients?} 列表；每点分别归零 |
 | simulation.stage | 任务阶段标签，默认 parton；完整值随原请求保留 |
-| production.qcd_order／qed_order | 非负整数，振幅耦合次数上界 |
+| production.qcd_order／qed_order | 非负整数表示振幅耦合次数上界。{"mode":"exact","value":6} 表示恰好是 6，{"mode":"max","value":6} 表示至多是 6。 |
+| production.me_frame | 可选的正整数索引列表，对应 MadGraph 运行卡的 `me_frame`。索引从 1 开始，入射腿在前。参考系由所选外部腿的总四动量定义，衰变链的中间共振粒子改用其外部子粒子。 若指定全部末态粒子的质心系，可填 `all_final_state`。对可解析的过程，参数表在确认前将其换算成外部腿编号。 |
 | production.renormalization_scale_GeV／factorization_scale_GeV | 正数，固定 μR／μF；μF 可给 null |
 | production.maxjetflavor／bwcutoff | 非负整数 jet flavour 上限／正数共振区宽度倍数 |
 
@@ -155,7 +158,7 @@ finish_stage 无效或缺少某类事项的处理结论时阶段失败；运行�
 
 ## 分析与运行安排
 
-analysis 独立保存样本／对象、观测量、单位、配对、分析选择、权重 ID、归一化、分箱、sumw/sumw2、相关性、坐标与导出格式。Agent 根据任务执行画图和调试；生成 cut 决定采样相空间，分析选择处理已有事件。
+analysis 独立保存样本／对象、观测量、单位、配对、分析选择、权重 ID、归一化、分箱、sumw/sumw2、相关性、坐标与导出格式。标准双粒子不变质量谱由固定程序直接生成。用 `analysis.plot_request` 描述超出模板的制图要求，由 Agent 制图。交付后用户在交互窗口提问时才进入只读分析问答。生成 cut 决定采样相空间，分析选择处理已有事件。
 
 任务执行记录 CPU 分配和作业时限，管理目录、日志、重试与缓存；内存限制由主机或批处理分配提供。模型与卡片指纹用于记录来源；本地官方模型位于 models/smeftsim/official/3.0.2/。
 
@@ -165,13 +168,15 @@ analysis 独立保存样本／对象、观测量、单位、配对、分析选�
 
 | 阶段 | 默认模型调用轮数上限 | 默认单次输出 token 上限 |
 |---|---|---|
-| plan_resolve（规划） | 30 | 1800 |
-| prepare_cards（配卡） | 48 | 2200 |
-| dispositions（审阅处置） | 18 | 1400 |
-| analyze_deliver（分析交付） | 42 | 3000 |
-| experience（经验整理） | 18 | 1600 |
+| plan_resolve（规划） | 30 | 5400 |
+| prepare_cards（配卡） | 48 | 6600 |
+| dispositions（审阅处置） | 18 | 4200 |
+| analyze_deliver（分析交付） | 42 | 9000 |
+| experience（经验整理） | 18 | 4800 |
 
-省略 `runtime.agent_budget_multiplier` 即使用上表默认值。显式填写正整数会同时缩放原有的阶段调用上限（按表中顺序为 10、16、6、14、6）和单次输出 token 上限。例如，`1` 使用原有上限，`2` 允许配卡阶段调用 32 轮，单轮最多输出 4,400 token。显式填写 `null` 会取消阶段调用上限，并省略 `max_tokens`，由服务商应用对应模型的输出与上下文限制。
+省略 `runtime.agent_budget_multiplier` 即使用上表默认值。显式填写正整数会同时缩放原有的阶段调用上限（按表中顺序为 10、16、6、14、6）和原有的单次输出 token 上限（1,800、2,200、1,400、3,000、1,600）。例如，`1` 使用原有上限，`2` 允许配卡阶段调用 32 轮，单轮最多输出 4,400 token。显式填写 `null` 会取消阶段调用上限，并省略 `max_tokens`，由服务商应用对应模型的输出与上下文限制。
+
+若模型在调用工具前耗尽输出上限，下一轮会提示它先发起一次简短的工具调用。空的助手消息会从后续 API 请求中省略。
 
 `runtime.max_repairs` 默认为 2，设为 `null` 可取消自动修复次数上限。总 token 按每次 API 返回的输入和输出累加，缓存命中仍计入输入 token。总量没有单独上限。实际生效的限制记录在轨迹的 `stage_budget` 中。测得用量见[审阅说明](REVIEW.zh-CN.md)。
 

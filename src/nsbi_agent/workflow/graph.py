@@ -9,27 +9,45 @@ saved stage, so a foreground exit after ``launch`` does not re-run anything.
 """
 from __future__ import annotations
 
+import hashlib
 import json
+from secrets import randbelow
+from subprocess import TimeoutExpired
 import sys
 import time
 from pathlib import Path
 
 from langgraph.graph import END, START, StateGraph
 
+from nsbi_agent.artifact_readers import banner_sections, parse_lha, read_file, read_run_card
+from nsbi_agent.boson_cuts import BOSON_PT, install_boson_pt_hook
+from nsbi_agent.card_checks import CUT_FIELDS
+from nsbi_agent.catalog import load_catalog, reference_sm_inputs
+from nsbi_agent.model_selection import select_identity, simulation_model_query
 from nsbi_agent.workflow import checks, experience
+from nsbi_agent.workflow.analysis import (analysis_config, check_custom_plot, is_standalone_decay, per_bin_spectrum, plot_standard,
+                                          sample_label, standard_plot, write_readout)
+from nsbi_agent.workflow.templates.analysis import read_init
+from nsbi_agent.workflow.card_review import checklist
+from nsbi_agent.workflow.card_preparation import NoDiagrams, prepare_confirmed
+from nsbi_agent.workflow.dispositions import top_level_topics
 from nsbi_agent.workflow.agent import StageError, UserInputRequested, run_stage
-from nsbi_agent.workflow.jobs import JobManager, load_job
+from nsbi_agent.workflow.jobs import JobManager, cold_launch_signature, load_job
 from nsbi_agent.workflow.model_client import ModelClient
+from nsbi_agent.workflow.parameters import (FIELDS, MODEL_DEFAULT, ORDER_FIELDS, build_review, check_values,
+                                            inherited_production_orders)
 from nsbi_agent.workflow.prompts import (stage_analysis, stage_dispositions, stage_experience,
-                                         stage_plan, stage_prepare_cards)
+                                         stage_parameter_text, stage_plan, stage_prepare_cards)
+from nsbi_agent.workflow import shower
 from nsbi_agent.workflow.state import (PROJECT_ROOT, TaskState, TaskStore, json_fingerprint,
                                        read_json, sha256_file, utc_now)
-from nsbi_agent.workflow.tools import ToolBox
+from nsbi_agent.workflow.tools import FORM_TOOLS, ToolBox
 
 NODE_NAMES = ('allocate', 'check_environment', 'plan_resolve', 'check_spec',
               'prepare_cards', 'inject_fixture', 'check_cards', 'dispositions',
-              'launch', 'await_job', 'check_sample', 'analyze_deliver',
+              'launch', 'await_job', 'check_sample', 'shower', 'analyze_deliver',
               'experience', 'done', 'failed', 'awaiting_user')
+PARAMETER_EXTRACTION_SCHEMA_VERSION = 2
 
 
 class TaskController:
@@ -82,30 +100,50 @@ class TaskController:
             raise StageError('artifact does not exist: ' + str(resolved))
         return resolved
 
-    def _run_agent_stage(self, state: TaskState, stage: str, prompt: str) -> dict:
+    def _run_agent_stage(self, state: TaskState, stage: str, prompt: str, *,
+                         allowed_tools: frozenset[str] | None = None, review_topics: tuple | None = None) -> dict:
         toolbox = ToolBox(self.store, self.jobs)
         budgets = {'prepare_cards': (16, 2200), 'analyze_deliver': (14, 3000),
                    'plan_resolve': (10, 1800), 'dispositions': (6, 1400),
                    'experience': (6, 1600)}
         max_steps, max_tokens = budgets.get(stage, (10, 1600))
         runtime = self.task.get('runtime') or {}
-        # Give default stages more turns while preserving explicit replay settings.
-        step_multiplier = runtime.get('agent_budget_multiplier', 3)
-        token_multiplier = runtime.get('agent_budget_multiplier', 1)
-        if step_multiplier is None:
+        if runtime.get('require_card_review', True):
+            if stage == 'prepare_cards':
+                allowed_tools = frozenset({'search_manual', 'export_process', 'write_file', 'read_file',
+                                           'list_dir', 'finish_stage'})
+                attempt = int(state.get('attempts') or 0) + 1
+                toolbox.export_context = (state['request'],
+                                          self.store.attempt_dir(attempt))
+            elif stage == 'dispositions':
+                allowed_tools = frozenset({'read_file', 'list_dir', 'finish_stage'})
+            elif stage == 'plan_resolve' and allowed_tools is None:
+                allowed_tools = frozenset({'search_manual', 'read_file', 'list_dir', 'write_file',
+                                           'ask_user', 'finish_stage'})
+        # Preserve explicit replay settings when a task supplies a multiplier.
+        multiplier = runtime.get('agent_budget_multiplier', 3)
+        if multiplier is None:
             max_steps = max_tokens = None
             limit = 'This stage has no local model-turn cap.'
         else:
-            max_steps *= step_multiplier
-            max_tokens *= token_multiplier
+            max_steps *= multiplier
+            max_tokens *= multiplier
             limit = f'This stage allows up to {max_steps} model turns.'
         prompt = f'{limit} Use the turns needed to complete the stage.\n\n{prompt}'
-        self.store.trace('stage_budget', stage=stage, multiplier=step_multiplier,
-                         token_multiplier=token_multiplier, max_steps=max_steps, max_tokens=max_tokens)
+        self.store.trace('stage_budget', stage=stage, multiplier=multiplier,
+                         token_multiplier=multiplier, max_steps=max_steps, max_tokens=max_tokens)
         options = {'max_steps': max_steps, 'max_tokens': max_tokens}
         if not self.gates_enabled:
             options['gates_enabled'] = False
+        if allowed_tools is not None:
+            options['allowed_tools'] = allowed_tools
+        if review_topics is not None:
+            options['review_topics'] = review_topics
         finished = run_stage(self.store, self.client, stage, prompt, toolbox, **options)
+        if toolbox.export_context is not None:
+            if toolbox.exported is None:
+                raise StageError('Card preparation must export a native process before submission')
+            finished.update(artifacts=toolbox.exported['artifacts'], proposed_job=toolbox.exported['proposed_job'])
         self.store.event('stage_finished', stage=stage, summary=finished.get('summary', '')[:800])
         return finished
 
@@ -161,7 +199,16 @@ class TaskController:
         entry['stage_usage'] = usage
         return {'experience': entry}
 
-    def _verified_configuration(self, state: TaskState) -> dict:
+    @staticmethod
+    def _retained_check(record):
+        if not record.get('path'):
+            return {}
+        raw = Path(record['path']).read_bytes()
+        if hashlib.sha256(raw).hexdigest() != record.get('sha256'):
+            raise ValueError('Retained checker result changed: ' + record['path'])
+        return json.loads(raw)
+
+    def _verified_configuration(self, state: TaskState, event_file: str | None = None) -> dict:
         """Authoritative configuration for the analysis summary (audit F1/F4)."""
         request = state.get('request') or {}
         simulation = request.get('simulation') or {}
@@ -171,19 +218,41 @@ class TaskController:
         recorded_run = {}
         recorded_params = {}
         run_record = checks.get('cards_run_record') or {}
-        try:
-            stored = read_json(run_record['path']) if run_record.get('path') else {}
-        except (OSError, ValueError):
-            stored = {}
+        stored = self._retained_check(run_record)
         data = stored.get('data') or {}
         run = data.get('actual_run_settings') or {}
+        params = data.get('actual_parameters') or {}
+        source = run_record.get('path') if run else None
+        banners = list(Path(event_file).parent.glob('*_banner.txt')) if event_file else []
+        if len(banners) == 1:
+            try:
+                banner = self._inside(str(banners[0]), self.store.workspace)
+                checked = next((a for a in stored.get('artifacts', [])
+                                if a['role'] == 'banner' and a['path'] == str(banner)), {})
+                sections = {}
+                if checked or (not self.gates_enabled and not run_record):
+                    content, digest = read_file(str(banner))
+                    if digest == checked.get('sha256') or not checked:
+                        sections = banner_sections(content)
+                if 'mgruncard' in sections:
+                    run = read_run_card(sections['mgruncard'])
+                    source = str(banner)
+                model = simulation.get('model') or {}
+                if 'slha' in sections and model.get('model_id'):
+                    catalog, _ = load_catalog(model['model_id'], model.get('version'), model.get('collection', 'tutorial'))
+                    slha = parse_lha(sections['slha'])
+                    params = {name: slha[coord] for name, row in catalog['parameters'].items()
+                              if (coord := (row['block'], tuple(row['code']))) in slha}
+            except (OSError, ValueError):
+                pass  # Retain available readings; a missing setting stays unreported.
+        cut_keys = [key for cut in generation.get('cuts') or []
+                    for key in CUT_FIELDS.get(cut.get('observable'), ())]
         for key in ('nevents', 'iseed', 'lpp1', 'lpp2', 'ebeam1', 'ebeam2', 'pdlabel',
                     'lhaid', 'fixed_ren_scale', 'fixed_fac_scale', 'scale',
-                    'dsqrt_q2fact1', 'dsqrt_q2fact2', 'ptl', 'ptlmax', 'etal', 'etalmin',
-                    'mmll', 'mmllmax', 'bwcutoff', 'maxjetflavor'):
+                    'dsqrt_q2fact1', 'dsqrt_q2fact2', 'bwcutoff', 'maxjetflavor',
+                    'me_frame', 'cut_decays', *cut_keys):
             if key in run:
                 recorded_run[key] = run[key]
-        params = data.get('actual_parameters') or {}
         if 'LambdaSMEFT' in params:
             recorded_params['LambdaSMEFT'] = params['LambdaSMEFT']
         coefficients = {}
@@ -192,6 +261,9 @@ class TaskController:
                 coefficients[name] = params[name]
         if coefficients:
             recorded_params['coefficients'] = coefficients
+        for name in simulation.get('sm_inputs') or {}:
+            if name in params:
+                recorded_params[name] = params[name]
         sample_reading = {}
         sample_check = checks.get('sample') or {}
         try:
@@ -202,19 +274,13 @@ class TaskController:
         if sample_data:
             sample_reading = {'events': sample_data.get('events'),
                               'nominal': sample_data.get('nominal'),
-                              'init_cross_section_pb': [
+                              ('init_partial_width_GeV' if is_standalone_decay(simulation.get('process'))
+                               else 'init_cross_section_pb'): [
                                   row.get('reported_cross_section_pb')
                                   for row in (sample_data.get('init') or {}).get('processes') or []]}
-        beams = generation.get('beam_energies_GeV') or []
         process = simulation.get('process')
-        label = 'p p > e+ e-' if isinstance(process, str) else 'parton process'
-        if isinstance(process, dict):
-            label = ' '.join(process.get('initial_state') or []) + ' > ' + \
-                    ' '.join(process.get('final_state') or [])
-        if len(beams) == 2:
-            label += ' @ %g+%g GeV' % (float(beams[0]), float(beams[1]))
         return {
-            'sample_label': label,
+            'sample_label': sample_label(process),
             'process': process,
             'model': simulation.get('model'),
             'production': request.get('production'),
@@ -223,12 +289,12 @@ class TaskController:
                             'pdf', 'cuts')},
             'eft': eft,
             'recorded_run_card': recorded_run,
+            'recorded_run_source': source,
+            'run_field_meanings': {'bwcutoff': 'mass window in units of the resonance width (dimensionless)',
+                                   'me_frame': 'external leg indices defining the polarization frame'},
             'recorded_param_card': recorded_params,
             'sample_reading': sample_reading,
-            'scope_note': ('These values come from the request and the retained checker '
-                           '2/3/4 records; describe only these settings.' if self.gates_enabled else
-                           'Requested setup only. Inspect native cards/banner and analysis outputs '
-                           'to establish actual values; automatic checker reports are disabled.'),
+            'scope_note': 'Use recorded card values and their units for actual settings; generation.cuts describes the request.',
         }
 
     def _stage_seconds(self, state: TaskState, stage: str, started: float) -> dict:
@@ -270,6 +336,8 @@ class TaskController:
         return updates
 
     def node_plan_resolve(self, state: TaskState) -> dict:
+        if 'parameter_form' in self.task:
+            return self._plan_parameters(state)
         feedback = state.get('repair_feedback')
         feedback = feedback['record'] if feedback and feedback.get('check') == 2 else None
         retrieval = (state.get('experience') or {}).get('retrieval')
@@ -278,12 +346,7 @@ class TaskController:
         try:
             finished = self._run_agent_stage(state, 'plan_resolve', prompt)
         except UserInputRequested as pause:
-            question = {'topic': 'clarification_%03d' % (len(state.get('clarifications') or []) + 1),
-                        **pause.question}
-            self.store.event('user_question', stage='plan_resolve', **question)
-            return {'stage': 'awaiting_user', 'status': 'awaiting_user', 'exit_code': 5,
-                    'question_return': 'plan_resolve', 'user_questions': [question],
-                    'message': question['question']}
+            return self._pause_planning(state.get('clarifications') or [], pause)
         artifacts = finished.get('artifacts') or {}
         request_path = self._inside(artifacts.get('request'), self.store.workspace)
         defaults_path = self._inside(artifacts.get('defaults'), self.store.workspace)
@@ -306,6 +369,184 @@ class TaskController:
         }
         updates.update(self._record_experience_stage({**state, **updates}, 'plan_resolve', finished))
         return updates
+
+    def _pause_planning(self, clarifications: list, pause: UserInputRequested) -> dict:
+        question = {'topic': 'clarification_%03d' % (len(clarifications) + 1), **pause.question}
+        self.store.event('user_question', stage='plan_resolve', **question)
+        return {'stage': 'awaiting_user', 'status': 'awaiting_user', 'exit_code': 5,
+                'question_return': 'plan_resolve', 'user_questions': [question],
+                'message': question['question']}
+
+    def _plan_parameters(self, state: TaskState) -> dict:
+        form = self.task['parameter_form']
+        user_text = self.task['user_request'].strip()
+        text_version = json_fingerprint([user_text, form.get('text_revision', 0)])
+        extraction = dict(state.get('parameter_extraction') or {})
+        checker_repair_version = extraction.get('checker_repair_version')
+        clarifications = state.get('clarifications') or []
+        text_changed = extraction.get('version') != text_version
+        if str(extraction.get('error', '')).startswith('model call failed in stage '):
+            extraction.pop('error', None)
+            extraction.pop('values', None)
+        if text_changed:
+            clarifications = []
+        prefilled = form.get('values', {})
+        prefilled_orders = {field for field in ORDER_FIELDS if field in prefilled}
+        previous_orders = set(extraction.get('prefilled_orders') or ())
+        inherited = inherited_production_orders(prefilled_orders | previous_orders, user_text, clarifications)
+        inherited_orders = inherited & prefilled_orders
+
+        def sourced_values(values, inherited_fields):
+            if inherited_fields and isinstance(values, dict):
+                return {key: value for key, value in values.items() if key not in inherited_fields}
+            return values
+
+        if 'values' in extraction:
+            # Older drafts may include an inferred order from a then-prefilled field.
+            extraction['values'] = sourced_values(extraction['values'], inherited & previous_orders)
+        extracted_fields = (extraction.get('values') or {}).keys()
+        # Drop stale inference on a new prefill and infer on reset only if no explicit value was extracted.
+        order_context_changed = bool((prefilled_orders - previous_orders) & extracted_fields or
+                                     previous_orders - prefilled_orders - extracted_fields)
+        if (text_changed or extraction.get('schema_version') != PARAMETER_EXTRACTION_SCHEMA_VERSION
+                or order_context_changed):
+            extraction = {'version': text_version, 'schema_version': PARAMETER_EXTRACTION_SCHEMA_VERSION}
+            if checker_repair_version is not None:
+                extraction['checker_repair_version'] = checker_repair_version
+        extraction['prefilled_orders'] = sorted(prefilled_orders)
+        kept = form.get('kept', {})
+        seed = state.get('parameter_seed') or (randbelow(900_000) + 1)
+        updates = {'parameter_extraction': extraction, 'clarifications': clarifications,
+                   'user_request': user_text, 'parameter_seed': seed, 'parameter_review': None,
+                   'parameter_confirmation': None}
+
+        def review_defaults(review):
+            return {key: {'value': review['values'][key], 'source': source}
+                    for key, source in review['sources'].items()
+                    if not source.startswith(('手填', '文字'))}
+
+        def extract(**feedback):
+            preview = build_review(prefilled, {}, kept, seed, check_physics=False,
+                                   include_reference_inputs=True)
+            defaults = review_defaults(preview)
+            if preview.get('reference_p_members'):
+                process_default = defaults.setdefault('simulation.process', {'source': 'MadGraph proc_card.mg5 模板'})
+                process_default['implicit_p_members'] = preview['reference_p_members']
+                if preview['values'].get('simulation.generation.beam_types') == [1, 1]:
+                    process_default['default_initial_state'] = {
+                        'value': ['p', 'p'], 'when': 'two proton beams with no requested incoming flavour restriction'}
+            sm_key = 'simulation.sm_inputs'
+            overrides = preview['values'].get(sm_key)
+            if isinstance(overrides, dict):
+                reference = {name: value for name, value in preview.get('reference_sm_inputs', {}).items()
+                             if name not in overrides}
+                if reference:
+                    defaults.setdefault(sm_key, {'source': MODEL_DEFAULT})['reference_values'] = reference
+            prompt = stage_parameter_text(user_text, FIELDS, clarifications, prefilled=prefilled,
+                                          defaults=defaults, initial_missing=preview['missing'],
+                                          inherited_orders=inherited_orders, **feedback)
+            result = self._run_agent_stage(state, 'plan_resolve', prompt,
+                                           allowed_tools=FORM_TOOLS)
+            return sourced_values(result.get('request'), inherited_orders)
+
+        def merged_review():
+            return build_review(prefilled, extraction.get('values', {}), kept, seed,
+                                check_physics=self.gates_enabled, inherited_orders=inherited_orders,
+                                user_statements=[user_text, *(item['answer'] for item in clarifications)])
+
+        def schedule_repair(review, errors, checker_record=None):
+            repair_review = {name: review[name] for name in ('values', 'sources', 'missing', 'conflicts')}
+            repair_review['errors'] = errors
+            if checker_record is not None:
+                repair_review['checker_feedback'] = checker_record
+            extraction['repair_review'] = repair_review
+            self.store.event('parameter_repair_started', stage='plan_resolve',
+                             missing=list(review['missing']), conflicts=list(review['conflicts']),
+                             error_count=len(errors))
+
+        review = None
+        feedback = state.get('repair_feedback') or {}
+        checker_record = feedback.get('record') if feedback.get('check') == 2 else None
+        try:
+            if (user_text or clarifications) and 'values' not in extraction:
+                # A malformed result still provides precise feedback for one repair.
+                candidate = extract()
+                try:
+                    extraction['values'] = check_values(candidate)
+                except ValueError as error:
+                    extraction.update(values={}, error=str(error))
+                review = merged_review()
+                errors = review['errors'] + ([extraction['error']] if 'error' in extraction else [])
+                if review['missing'] or review['conflicts'] or errors:
+                    schedule_repair(review, errors)
+
+            if user_text and checker_record and checker_record.get('status') == 'failed':
+                if review is None:
+                    review = merged_review()
+                checked_sha = (checker_record.get('bindings') or {}).get('request_sha256') or state.get('request_sha256')
+                version = checker_record.get('version') or state.get('spec_version') or 0
+                if json_fingerprint(review['request']) != checked_sha:
+                    if (extraction.get('repair_review') or {}).get('checker_feedback'):
+                        extraction.pop('repair_review')
+                elif checker_repair_version != version:
+                    schedule_repair(review, review['errors'] + (checker_record.get('errors') or []),
+                                    checker_record)
+                    extraction['checker_repair_version'] = version
+
+            if (user_text or clarifications) and 'repair_review' in extraction:
+                review = None
+                # Keep the original draft and feedback across an ask_user pause.
+                extraction['values'] = check_values(extract(review=extraction['repair_review'],
+                                                           draft=extraction['values']))
+                extraction.pop('repair_review')
+                extraction.pop('error', None)
+        except UserInputRequested as pause:
+            return {**updates, **self._pause_planning(clarifications, pause)}
+        except (StageError, ValueError) as error:
+            extraction.setdefault('values', {})
+            extraction.pop('repair_review', None)
+            extraction['error'] = str(error)
+
+        if review is None:
+            review = merged_review()
+        request = review.pop('request')
+        request_sha = json_fingerprint(request)
+        if extraction.get('error'):
+            review['errors'].append('文字解析：' + extraction['error'] + '。可用 /text 修改、重试或清空。')
+        if checker_record and request_sha == state.get('request_sha256'):
+            review['errors'].extend(checker_record.get('errors') or [])
+        review['text'] = user_text
+        corrections = [item['answer'] for item in clarifications if item.get('topic', '').startswith('card_review_')]
+        if corrections:
+            review['card_review_feedback'] = corrections
+        review['confirmation'] = json_fingerprint({
+            'form': review, 'request_sha256': request_sha,
+            'text_version': text_version, 'spec_version': state.get('spec_version', 0),
+        })
+        ready = not (review['missing'] or review['conflicts'] or review['errors'])
+        if not ready or form.get('confirmation') != review['confirmation']:
+            return {**updates, 'stage': 'awaiting_user', 'status': 'awaiting_user', 'exit_code': 5,
+                    'question_return': 'parameter_review', 'user_questions': [],
+                    'parameter_review': review, 'message': '等待编辑或确认仿真参数。'}
+
+        defaults = review_defaults(review)
+        request_path = self.store.write_json('request.json', request)
+        self.store.write_json('defaults.json', defaults)
+        self.store.write_json('parameter_confirmation.json', {
+            **review, 'request_sha256': request_sha, 'confirmed_at': utc_now(),
+            'clarifications': clarifications, 'kept': form.get('kept', {}),
+        })
+        text_path = self.store.workspace / 'request.txt'
+        text_path.write_text(user_text, encoding='utf-8')
+        self.store.event('parameter_confirmed', request_sha256=request_sha,
+                         confirmation=review['confirmation'])
+        return {**updates, 'request': request, 'request_file': str(request_path),
+                'request_sha256': request_sha, 'original_request_sha256': sha256_file(text_path),
+                'defaults': defaults, 'parameter_confirmation': review['confirmation'],
+                'human_interventions': int(state.get('human_interventions') or 0) + 1,
+                'question_return': None, 'user_questions': [], 'repair_feedback': None,
+                'stage': 'check_spec' if self.gates_enabled else 'prepare_cards',
+                'message': '已确认仿真参数。'}
 
     def node_check_spec(self, state: TaskState) -> dict:
         version = int(state.get('spec_version') or 0) + 1
@@ -332,12 +573,59 @@ class TaskController:
         return updates
 
     def node_prepare_cards(self, state: TaskState) -> dict:
+        confirmed = bool(state.get('parameter_confirmation'))
+        if 'parameter_form' in self.task and (
+            not confirmed or state.get('request_sha256') != json_fingerprint(state.get('request'))
+        ):
+            raise StageError('The parameter form must be confirmed before writing cards.')
         attempt = int(state.get('attempts') or 0) + 1
         feedback = state.get('repair_feedback')
         feedback = feedback['record'] if feedback and feedback.get('check') in (3, 4) else None
         prompt = stage_prepare_cards(state['request'], state['workspace'], attempt, feedback,
-                                     self._experience_retrieval(state))
-        finished = self._run_agent_stage(state, 'prepare_cards', prompt)
+                                     self._experience_retrieval(state), parameters_confirmed=confirmed,
+                                     request_text=state.get('user_request'),
+                                     human_review=(self.task.get('runtime') or {}).get('require_card_review', True))
+        finished = None
+        failed = (feedback or {}).get('failed_checks') or []
+        short_run = bool(failed) and all(
+            len(row) == 3 and row[0] == 'sample.event_count'
+            and str(row[1]).isdigit() and str(row[2]).isdigit() and 0 < int(row[2]) < int(row[1])
+            for row in failed)
+        if confirmed and ((not feedback and attempt == 1) or short_run):
+            try:
+                target = self.store.workspace / 'attempts' / f'{attempt:03d}'
+                if short_run:
+                    finished = prepare_confirmed(state['request'], target, hard_survey=min(2, attempt - 1))
+                    self.store.event('short_sample_integration_retry', failures=failed, attempt=attempt)
+                else:
+                    effort = (self.task.get('runtime') or {}).get('integration_effort', 0)
+                    finished = (prepare_confirmed(state['request'], target, hard_survey=effort)
+                                if effort else prepare_confirmed(state['request'], target))
+            except NoDiagrams as error:
+                if self.gates_enabled and self._can_repair(state):
+                    record = {'number': 2, 'version': state.get('spec_version', 0) + 1, 'status': 'failed',
+                              'bindings': {'request_sha256': state['request_sha256']},
+                              'failed_checks': [['native_process', 'at least one amplitude for the confirmed channel', str(error)]]}
+                    self.store.event('confirmed_process_rejected', diagnostic=str(error))
+                    return {'stage': 'plan_resolve', 'attempts': attempt, 'parameter_confirmation': None,
+                            'repair_feedback': {'check': 2, 'record': record}, 'repairs': int(state.get('repairs') or 0) + 1}
+                prompt += '\nMadGraph rejected the confirmed process:\n' + str(error)
+            except (KeyError, TypeError, ValueError, OSError, TimeoutExpired) as error:
+                self.store.event('native_card_fallback', reason=str(error))
+                prompt += '\nThe native LO preparation deferred this task: ' + str(error)
+            else:
+                self.store.event('native_cards_prepared', attempt=attempt)
+        if finished is None:
+            simulation = state['request']['simulation']
+            try:
+                query = simulation_model_query(simulation.get('model') or {})
+                model = select_identity(query)
+                catalog, _ = load_catalog(model['model_id'], model['version'], query.collection)
+                sm = {**reference_sm_inputs(catalog, simulation.get('model', {}).get('restriction')), **(simulation.get('sm_inputs') or {})}
+                prompt += '\nSM inputs at full precision from the selected UFO and request overrides: ' + json.dumps(sm)
+            except (KeyError, ValueError, OSError):
+                pass  # Other model formats remain on the general card-authoring path.
+            finished = self._run_agent_stage(state, 'prepare_cards', prompt)
         artifacts = finished.get('artifacts') or {}
         cards = {name: str(self._inside(artifacts.get(name), self.store.workspace))
                  for name in ('param_card', 'run_card', 'process_card')}
@@ -346,6 +634,8 @@ class TaskController:
         cwd = Path(proposed.get('cwd') or '').resolve()
         if not cwd.is_dir() or not cwd.is_relative_to(self.store.workspace):
             raise StageError('proposed job working directory must be a task workspace directory')
+        if state['request']['simulation'].get('reweighting'):
+            cards['reweight_card'] = str(self._inside(str(cwd / 'Cards/reweight_card.dat'), self.store.workspace))
         expected = [str(Path(item).resolve()) for item in (proposed.get('expected_outputs') or [])]
         if any(not Path(path).is_relative_to(self.store.workspace) for path in expected):
             raise StageError('job outputs must stay inside the task workspace')
@@ -354,6 +644,7 @@ class TaskController:
             'card_version': attempt,
             'cards': cards,
             'proposed_job': {'script': str(script), 'cwd': str(cwd), 'expected_outputs': expected,
+                             'process_card_sha256': sha256_file(Path(cards['process_card'])),
                              'command': 'bash ' + str(script)},
             'job': {},
             'stage': 'inject_fixture' if self.gates_enabled else 'launch',
@@ -368,16 +659,13 @@ class TaskController:
         request = state.get('request') or {}
         simulation = request.get('simulation') or {}
         cards = state.get('cards') or {}
-        context = {
-            'request_eft': simulation.get('eft'),
-            'request_generation': {key: value for key, value in
-                                   (simulation.get('generation') or {}).items()
-                                   if key in ('nevents', 'seed', 'beam_energies_GeV', 'cuts')},
-            'request_production': request.get('production'),
-        }
+        observed = {}
+        context = {'requested': {'process': simulation.get('process'), 'eft': simulation.get('eft'),
+                                 'generation': simulation.get('generation'), 'production': request.get('production')},
+                   'observed_artifacts': observed}
         process_card = Path(cards.get('process_card') or '')
         if process_card.is_file():
-            context['process_card_lines'] = [line for line in
+            observed['process_card_lines'] = [line for line in
                                              process_card.read_text(encoding='utf-8').splitlines()
                                              if line.strip() and not line.startswith('output')]
         param_card = Path(cards.get('param_card') or '')
@@ -392,7 +680,7 @@ class TaskController:
                         continue
                     if value != 0.0:
                         nonzero.append(line.strip())
-            context['nonzero_parameters'] = nonzero[:40]
+            observed['nonzero_parameters'] = nonzero[:40]
         return context
 
     def node_inject_fixture(self, state: TaskState) -> dict:
@@ -458,7 +746,11 @@ class TaskController:
                                    ('status', 'path', 'sha256', 'summary', 'review_items', 'failed_checks')}
             updates['experience'] = exp
         status = record['status']
-        if status == 'succeeded':
+        # A resumed task can carry a confirmation from before the current Spec checks.
+        if record.get('spec_status') == 'failed':
+            updates.update(stage='check_spec', message='the card check found an invalid request; '
+                           'rechecking the plan before launch')
+        elif status == 'succeeded':
             updates['stage'] = 'launch'
         elif status == 'failed':
             if self._can_repair(state):
@@ -475,33 +767,24 @@ class TaskController:
     def node_dispositions(self, state: TaskState) -> dict:
         """Record review dispositions; accepted advances, repaired rechecks, deferred pauses."""
         record = state.get('pending_review') or {}
-        wanted = {group.get('topic') for group in record.get('review_items') or []}
+        wanted = top_level_topics(record)
+        if not wanted:
+            raise StageError('needs_review returned no named review topics')
         user_decisions = {topic: text for topic, text in (state.get('user_decisions') or {}).items()
                           if isinstance(text, str) and text.strip()}
-        if wanted and wanted <= set(user_decisions):
+        if set(wanted) <= user_decisions.keys():
             finished = {
                 'dispositions': [
                     {'topic': topic, 'disposition': 'accepted', 'reason': user_decisions[topic],
                      'evidence': [], 'decided_by': 'user'}
-                    for topic in sorted(wanted)],
+                    for topic in wanted],
                 'summary': 'Recorded the user decision for: ' + ', '.join(sorted(wanted)),
             }
         else:
             prompt = stage_dispositions(record, self._disposition_context(state),
                                        self._experience_retrieval(state), user_decisions or None)
-            finished = self._run_agent_stage(state, 'dispositions', prompt)
-        dispositions = finished.get('dispositions') or []
-        if not isinstance(dispositions, list) or not dispositions:
-            raise StageError('needs_review requires at least one recorded disposition')
-        topics = [item.get('topic') for item in dispositions if isinstance(item, dict)]
-        missing = wanted - set(topics)
-        if missing:
-            raise StageError('dispositions missing review topics: ' + ', '.join(sorted(missing)))
-        valid = {'accepted', 'repaired', 'deferred'}
-        for item in dispositions:
-            if item.get('disposition') not in valid:
-                raise StageError('invalid disposition %r for %s' % (item.get('disposition'),
-                                                                   item.get('topic')))
+            finished = self._run_agent_stage(state, 'dispositions', prompt, review_topics=wanted)
+        dispositions = finished['dispositions']
         history = list(state.get('dispositions') or [])
         for item in dispositions:
             history.append({**item,
@@ -560,7 +843,10 @@ class TaskController:
         directory = self.store.workspace / 'checks' / f'cards_v{version:02d}'
         directory.mkdir(parents=True, exist_ok=True)
         snapshot = {}
-        for name in ('param_card', 'run_card', 'process_card'):
+        names = ['param_card', 'run_card', 'process_card']
+        if 'reweight_card' in cards:
+            names.append('reweight_card')
+        for name in names:
             source = Path(cards.get(name) or '')
             if not source.is_file():
                 return {}
@@ -572,20 +858,60 @@ class TaskController:
 
     def node_launch(self, state: TaskState) -> dict:
         proposed = state.get('proposed_job') or {}
+        manual = (self.task.get('runtime') or {}).get('require_card_review', True)
         script = Path(proposed['script'])
         cwd = Path(proposed['cwd'])
         snapshot = state.get('cards_snapshot') or {}
         live = state.get('cards') or {}
+        exported = proposed.get('process_card_sha256') or snapshot.get('process_card', {}).get('sha256')
+        if exported and sha256_file(Path(live['process_card'])) != exported:
+            message = 'proc_card_mg5.dat changed. Re-export the matrix elements for the confirmed process.'
+            return {'stage': 'prepare_cards', 'card_approval': None, 'card_review': None,
+                    'message': message, 'repair_feedback': {'check': 3, 'record': {
+                        'failed_checks': [['process_card', message, live['process_card']]]}}}
         for name, item in snapshot.items():
             path = Path(live.get(name) or '')
             if not path.is_file() or sha256_file(path) != item['sha256']:
+                if manual and self.gates_enabled and path.is_file():
+                    return {'stage': 'check_cards', 'card_approval': None,
+                            'message': 'The launch cards changed and require a new check.'}
                 raise StageError('checked card changed before launch: ' + name)
+        request = state.get('request') or {}
+        simulation = request.get('simulation') or {}
+        cuts = (simulation.get('generation') or {}).get('cuts') or []
+        if any(isinstance(cut, dict) and cut.get('observable') == BOSON_PT for cut in cuts):
+            query = simulation_model_query(simulation.get('model', {}))
+            try:
+                hook, digest = install_boson_pt_hook(request, cwd,
+                                                   {**select_identity(query), 'collection': query.collection})
+            except (OSError, ValueError) as error:
+                raise StageError(f'Cannot install the confirmed boson pT cut: {error}') from error
+            self.store.event('generation_cut_hook_installed', path=str(hook), sha256=digest)
+        signature = cold_launch_signature(cwd, script, live, self.job_timeout) if self.gates_enabled else None
+        previous = state.get('timed_out_launch') or {}
+        if signature and previous.get('signature') == signature and previous.get('cwd') != str(cwd):
+            reason = {'number': 4, 'status': 'failed', 'previous_timeout': previous,
+                      'failed_checks': [['cold_launch', 'a changed generation plan or verified saved integration work',
+                                         'same native program, parameters, cuts, seed and time limit in a fresh directory']]}
+            self.store.event('duplicate_timeout_launch_prevented', previous_job=previous.get('job_id'), signature=signature)
+            if self._can_repair(state):
+                return {'stage': 'prepare_cards', 'repairs': int(state.get('repairs') or 0) + 1,
+                        'repair_feedback': {'check': 4, 'record': reason}}
+            return self._fail('A fresh identical configuration already timed out; no repair budget remains.')
+        if manual:
+            review = checklist(self.store, state, cwd / 'SubProcesses' / 'dummy_fct.f')
+            if state.get('card_approval') != review['token']:
+                self.store.event('card_review_requested', path=review['path'], token=review['token'])
+                return {'stage': 'awaiting_user', 'status': 'awaiting_user', 'exit_code': 5,
+                        'proposed_job': {**proposed, 'process_card_sha256': exported or sha256_file(Path(live['process_card']))},
+                        'question_return': 'card_review', 'card_review': review, 'card_approval': None,
+                        'user_questions': [], 'message': '请复核实际卡片，确认后才启动事例生成。'}
         job = self.jobs.start(name='generate_' + state['task_id'], command='bash ' + _quote(str(script)),
                               cwd=str(cwd), expected_outputs=proposed.get('expected_outputs') or [],
                               timeout_seconds=self.job_timeout)
         self.store.event('job_launched', job_id=job['job_id'], launch_number=int(state.get('job_launches') or 0) + 1,
                          checked_cards_frozen=bool(snapshot))
-        return {'job': job, 'job_launches': int(state.get('job_launches') or 0) + 1,
+        return {'job': job, 'card_approval': None, 'card_review': None, 'cold_launch_signature': signature, 'job_launches': int(state.get('job_launches') or 0) + 1,
                 'status': 'waiting_job', 'stage': 'await_job',
                 'message': 'background job started; exit the foreground and resume when it finishes'}
 
@@ -605,12 +931,27 @@ class TaskController:
                 updates['banner'] = checks.find_banner(record)
             return updates
         reason = 'job %s (exit code %s)' % (record['status'], record.get('exit_code'))
+        timeout_info = {}
         if record['status'] == 'timeout':
-            self.jobs.cancel(record)
+            record = self.jobs.cancel(record)
+            if not record.get('cancel_confirmed'):
+                return {'job': record, 'timing': timing,
+                        **self._fail(reason + '; cancellation unconfirmed, inspect the original job before retrying')}
+            timeout_info = {'timed_out_launch': {'signature': state.get('cold_launch_signature'),
+                            'job_id': record.get('job_id'), 'cwd': record.get('cwd'),
+                            'elapsed_s': record.get('elapsed_s'), 'limit_s': self.job_timeout}}
+        if self.gates_enabled and checks.request_spec_failed(state):
+            return {'job': {}, 'banner': None, 'timing': timing, 'status': 'running',
+                    'stage': 'check_spec', 'message': reason + '; rechecking the invalid plan'}
         if self._can_repair(state):
-            return {'job': record, 'repairs': int(state.get('repairs') or 0) + 1,
+            return {**timeout_info, 'job': record, 'repairs': int(state.get('repairs') or 0) + 1,
                     'stage': 'prepare_cards', 'timing': timing,
                     'repair_feedback': {'check': 4, 'record': {
+                        'number': 4, **timeout_info,
+                        'next_action': ('Inspect the exported process and per-decay EFT restrictions, native logs '
+                                        'and reusable integration grids. Keep the confirmed physics and seed. '
+                                        'State what will change before starting another fresh job.'
+                                        if timeout_info else 'Inspect the failed job and its native log.'),
                         'status': 'failed', 'job': {k: record.get(k) for k in
                                                     ('job_id', 'status', 'exit_code', 'log_tail')}}},
                     'message': reason}
@@ -619,7 +960,12 @@ class TaskController:
     def node_check_sample(self, state: TaskState) -> dict:
         version = int(state.get('attempts') or 1)
         try:
-            record = checks.run_sample_check(self.store, state, version)
+            spec = self._retained_check((state.get('checks') or {}).get('spec') or {})
+            points = spec.get('data', {}).get('reweighting') or []
+            if state['request']['simulation'].get('reweighting') and not points:
+                raise ValueError('Missing validated reweight points for the sample check')
+            required_ids = [point['weight_id'] for point in points]
+            record = checks.run_sample_check(self.store, state, version, required_weight_ids=required_ids)
         except ValueError as error:
             record = {'number': 4, 'status': 'failed', 'path': None, 'sha256': None,
                       'summary': {}, 'review_items': [],
@@ -641,6 +987,12 @@ class TaskController:
         banner_status = (banner_record or {}).get('status')
         # Audit F3: a failed run-record check is a configuration failure after the
         # run; it must never be skipped by an earlier disposition for tool 3.
+        invalid_request = (banner_record or {}).get('spec_status') == 'failed'
+        if invalid_request or (status == 'failed' and self.gates_enabled and checks.request_spec_failed(state)):
+            updates.update(stage='check_spec', job={}, banner=None,
+                           message='generation or run-record checks found an invalid request; '
+                                   'rechecking the plan before another run')
+            return updates
         if banner_status == 'failed':
             if self._can_repair(state):
                 updates.update(repairs=int(state.get('repairs') or 0) + 1,
@@ -670,34 +1022,130 @@ class TaskController:
         updates['stage'] = 'analyze_deliver'
         return updates
 
+    def node_shower(self, state: TaskState) -> dict:
+        lhe = self._inside(checks.find_event_file(state.get('job') or {}), self.store.workspace)
+        sim = state['request']['simulation']
+        options = sim.get('shower') or {}
+        seed = options.get('seed', shower.DEFAULT_SEED)
+        commands = options.get('decays', [])
+        events = sim['generation']['nevents']
+        digest = sha256_file(lhe)
+        if self.gates_enabled:
+            sample = (state.get('checks') or {}).get('sample') or {}
+            record = self._retained_check(sample)
+            accepted = record.get('status') == 'succeeded' or (
+                record.get('status') == 'needs_review' and self._review_resolved(state, sample))
+            if (record.get('check_number') != 4 or not accepted
+                    or (record.get('bindings') or {}).get('event_file_sha256') != digest):
+                return self._fail('Shower input does not match the LHE accepted by checker 4.')
+        signature = json_fingerprint([digest, events, seed, commands, list(shower.TUNE)])
+        destination = self.store.workspace / 'shower' / signature
+        record = shower.run(self.task.get('case_id') or state['task_id'], commands, lhe, destination, events, seed)
+        return {'shower': {'directory': str(destination), **record}, 'stage': 'analyze_deliver'}
+
+    def _analysis_artifact(self, name, directory):
+        if not name or Path(name).is_absolute():
+            return self._inside(name, directory)
+        candidates = {(base / name).resolve() for base in (directory, self.store.workspace, PROJECT_ROOT)}
+        matches = [path for path in candidates if path.is_relative_to(directory.resolve()) and path.is_file()]
+        if len(matches) != 1:
+            raise StageError('Ambiguous or missing analysis artifact: ' + str(name))
+        return self._inside(str(matches[0]), directory)
+
+    def _particle_spectrum(self, state, config, config_path):
+        import subprocess
+        import sys
+        directory = config_path.parent
+        prompt = (
+            "Implement this particle-level measurement as a Python selector. The controller will "
+            "run it and draw the plot with nominal weights and statistical errors. Write selector.py in "
+            f"{directory}. Provide module constants OBSERVABLE and SELECTION (readable strings), and "
+            "def select(ev) returning (one scalar or None, dict of boolean flags for every named marginal "
+            "cut). Apply hard-generation cuts only at the hard stage. At particle level impose only the published fiducial cuts. At-least and exactly are distinct. All physics objects, origin requirements, cutflows and pair choices follow the public task. "
+            "ev is nsbi_agent.workflow.particle_analysis.ParticleEvent: ev.record, ev.particles, ev.stable, "
+            "ev.vector(p) -> FastJet PseudoJet (GeV), ev.prompt(p), ev.last_copies(signed_pid), "
+            "Use ev.dressed_pairs(first_pid, second_pid, first_from=None, second_from=None, common_from=None) for ranked lepton pairs. Each entry is ((particle, vector), (particle, vector)); the optional signed PDG origin arguments trace ancestry over all copies. ev.dressed() -> (original lepton, dressed PseudoJet) pairs. For open charm/bottom ghost tags use ev.last_open_hadrons(4 or 5) from the PDG quark content. ev.jets(radius, ghosts=particles, min_pt=0., max_abs_y=None) "
+            "-> (PseudoJet, set of tagged barcodes) pairs sorted by pT after fiducial cuts. Apply object eligibility before ranking eligible jets. ev.ancestor_ids(p, signed_pid) returns all ancestral barcodes of that species. For an origin requirement use ancestry; require immediate daughters only when direct decay is specified. ev.ancestors(p) yields particles and stops at beam particles. For primary hard resonances ev.last_copies(signed_pid, hard=True) traces same-PDG parents to hard status 22 or 23. Test the requested decay using the immediate daughters of each returned copy. "
+            "Resolve named particles and antiparticles with nsbi_agent.workflow.particle_analysis.pdg_id(name), using EvtGen names to obtain signed IDs. pyhepmc particles have .pid, .id, .status, .parents and .children. Call these documented methods directly. Never catch API errors and silently replace missing objects with empty lists or zero. Return all counters on "
+            "every event, including rejected events. Do not perform file I/O from select. "
+            "Use nsbi_agent.workflow.decay_objects for HepMC decay trees: has_ancestor(p, signed_pid) "
+            "tests origin; direct_parents(p) follows copies to physical production parents; "
+            "last_copy_pairs(ev, pid1, pid2, common_from) finds terminal copies sharing one ancestor. "
+            "weak_decay_products(p) classifies the primary charged-current decay, and visible_decay_vector(ev,p) "
+            "sums the stable visible descendants of that branch. "
+            "Use write_file then finish_stage(stage='analyze_deliver',complete=true,artifacts={'program':"
+            "'ABSOLUTE_PATH_TO_selector.py'}). Input configuration and full task:\n" + json.dumps(config,ensure_ascii=False)
+        )
+        for attempt in range(3):
+            finished = self._run_agent_stage(state, 'analyze_deliver', prompt,
+                allowed_tools=frozenset({'write_file','finish_stage'}))
+            program = self._analysis_artifact((finished.get('artifacts') or {}).get('program'), directory)
+            result = subprocess.run([sys.executable, '-I','-m','nsbi_agent.workflow.particle_analysis',
+                                     str(config_path),str(program)],cwd=directory,capture_output=True,
+                                    text=True,timeout=900)
+            if result.returncode == 0:
+                return {'program':str(program),'plot':str(directory/'plot.png'),
+                        'table':str(directory/'analysis.json')},finished
+            diagnostic = result.stderr[-2400:]
+            self.store.event('particle_analysis_error', attempt=attempt+1, diagnostic=diagnostic)
+            prompt += '\nRepair your existing selector using this runtime error:\n' + diagnostic
+        raise StageError('Particle analysis failed: ' + diagnostic)
+
     def node_analyze_deliver(self, state: TaskState) -> dict:
         event_file = checks.find_event_file(state.get('job') or {})
         if event_file is None:
             raise StageError('no event file available for analysis')
         self._inside(event_file, self.store.workspace)
-        sample = (state.get('checks') or {}).get('sample') or {}
-        xsec_note = ''
-        retained = sample.get('path')
-        if retained and Path(retained).is_file():
-            data = read_json(retained).get('data') or {}
-            processes = (data.get('init') or {}).get('processes') or []
-            if processes:
-                xsec_note = json.dumps([row.get('reported_cross_section_pb') for row in processes])
-        configuration = self._verified_configuration(state)
-        options = {} if self.gates_enabled else {'gates_enabled': False}
-        prompt = stage_analysis(state['task_id'], state['request'], configuration,
-                                state['workspace'], int(state.get('attempts') or 1),
-                                event_file, sample, xsec_note,
-                                self._experience_retrieval(state), **options)
-        finished = self._run_agent_stage(state, 'analyze_deliver', prompt)
-        artifacts = finished.get('artifacts') or {}
-        delivery = {}
-        for name in ('plot', 'table', 'program', 'summary'):
-            path = self._inside(artifacts.get(name), self.store.workspace)
+        configuration = self._verified_configuration(state, event_file)
+        request = state['request']
+        config = analysis_config(state['task_id'], request, event_file)
+        particle = request['simulation'].get('stage') == 'particle'
+        if particle:
+            bundle = Path(state['shower']['directory'])
+            hepmc = self._inside(str(bundle / 'events.hepmc.gz'), self.store.workspace)
+            config.update(event_file=str(hepmc), event_format='HepMC2', hard_event_file=event_file,
+                          shower_decays=(request['simulation'].get('shower') or {}).get('decays', []),
+                          instructions=state.get('user_request'), case_id=self.task.get('case_id') or state['task_id'])
+            if request['simulation'].get('reweighting'):
+                config['reweighting'] = request['simulation']['reweighting']
+        spectrum = self.task.get('particle_spectrum') if particle else None
+        if spectrum:
+            config['spectrum'] = spectrum
+        config_path = self.store.write_json('analysis/analysis_config.json', config)
+        directory = config_path.parent
+        native = not particle and standard_plot(request.get('analysis') or {})
+        self.store.event('plot_selected', mode='template' if native else 'agent')
+        if native:
+            artifacts = plot_standard(directory)
+        elif spectrum and not config['standalone_decay'] and per_bin_spectrum(config, spectrum):
+            artifacts, finished = self._particle_spectrum(state, config, config_path)
+        else:
+            prompt = stage_analysis(config, configuration, directory)
+            finished = self._run_agent_stage(state, 'analyze_deliver', prompt)
+            artifacts = finished.get('artifacts') or {}
+        delivery = {'plot_mode': 'template' if native else 'agent', 'analysis_config': str(config_path),
+                    'analysis_config_sha256': sha256_file(config_path)}
+        for name in ('plot', 'table', 'program'):
+            path = (self._analysis_artifact(artifacts.get(name), directory) if not Path(artifacts.get(name) or '').is_absolute()
+                    else self._inside(artifacts.get(name), self.store.workspace))
             delivery[name] = str(path)
             delivery[name + '_sha256'] = sha256_file(path)
+        table = read_json(Path(delivery['table']))
+        if not native:
+            check_custom_plot(delivery['plot'], table)
+        processes = table['init_processes'] if native else read_init(event_file, decay=config['standalone_decay'])
+        summary = directory / 'summary.md'
+        write_readout(summary, table, config, processes)
+        delivery.update(summary=str(summary), summary_sha256=sha256_file(summary), init_processes=processes)
+        vector = Path(delivery['plot']).with_suffix('.svg')
+        if vector.is_file():
+            vector = self._inside(str(vector), self.store.workspace)
+            delivery.update(plot_vector=str(vector), plot_vector_sha256=sha256_file(vector))
         delivery['events'] = event_file
-        delivery['analysis_summary'] = str(finished.get('summary') or '')
+        if particle:
+            delivery.update(hepmc=str(hepmc), shower=state['shower']['directory'])
+        quantity = 'partial widths' if config['standalone_decay'] else 'cross sections'
+        delivery['analysis_summary'] = f'Plot, numerical table and generator {quantity} are ready.'
         delivery['verified_configuration' if self.gates_enabled else 'requested_configuration'] = {
             'process': configuration.get('process'),
             'model': configuration.get('model'),
@@ -709,8 +1157,8 @@ class TaskController:
         updates = {'delivery': delivery,
                    'stage': 'experience' if policy.get('draft') and self.gates_enabled else 'done',
                    'message': delivery['analysis_summary']}
-        updates.update(self._record_experience_stage({**state, **updates},
-                                                     'analyze_deliver', finished))
+        if not native:
+            updates.update(self._record_experience_stage({**state, **updates}, 'analyze_deliver', finished))
         return updates
 
     def node_experience(self, state: TaskState) -> dict:
@@ -786,6 +1234,9 @@ class TaskController:
                     updates = controller._fail(str(error))
                 except (OSError, ValueError, KeyError, TypeError, RuntimeError) as error:
                     updates = controller._fail('%s: %s' % (type(error).__name__, error))
+                if (updates.get('stage') == 'analyze_deliver' and name != 'shower'
+                        and (state.get('request') or {}).get('simulation', {}).get('stage') == 'particle'):
+                    updates['stage'] = 'shower'
                 merged = {**state, **updates}
                 stage_timing = controller._stage_seconds(state, name, started)
                 base_timing = dict(updates.get('timing') or state.get('timing') or {})
@@ -805,6 +1256,9 @@ class TaskController:
 
         def entry(state):
             stage = state.get('stage') or 'allocate'
+            if (stage == 'analyze_deliver' and not state.get('shower') and
+                    (state.get('request') or {}).get('simulation', {}).get('stage') == 'particle'):
+                return 'shower'
             return 'await_job' if stage == 'wait' else stage
 
         entry_map = {name: name for name in NODE_NAMES}
@@ -822,23 +1276,25 @@ class TaskController:
                                     {**_routes('prepare_cards', 'plan_resolve', 'dispositions', 'failed'),
                                      'awaiting_user': 'awaiting_user'})
         graph.add_conditional_edges('prepare_cards', _route,
-                                    _routes('inject_fixture', 'launch', 'failed'))
+                                    _routes('inject_fixture', 'launch', 'plan_resolve', 'failed'))
         graph.add_conditional_edges('inject_fixture', _route,
                                     {'check_cards': 'check_cards', 'failed': 'failed'})
         graph.add_conditional_edges('check_cards', _route,
-                                    {**_routes('launch', 'prepare_cards', 'dispositions', 'failed'),
+                                    {**_routes('launch', 'check_spec', 'prepare_cards', 'dispositions', 'failed'),
                                      'awaiting_user': 'awaiting_user'})
         graph.add_conditional_edges('dispositions', _route,
                                     {**_routes('launch', 'prepare_cards', 'plan_resolve',
-                                               'analyze_deliver', 'done', 'failed'),
+                                               'analyze_deliver', 'shower', 'done', 'failed'),
                                      'awaiting_user': 'awaiting_user'})
         graph.add_conditional_edges('launch', _route,
-                                    {'await_job': 'await_job', 'failed': 'failed'})
+                                    _routes('await_job', 'prepare_cards', 'check_cards', 'awaiting_user', 'failed'))
         graph.add_conditional_edges('await_job', _route,
-                                    {**_routes('check_sample', 'analyze_deliver', 'prepare_cards', 'failed'), 'wait': END})
+                                    {**_routes('check_sample', 'check_spec', 'shower', 'analyze_deliver', 'prepare_cards', 'failed'),
+                                     'wait': END})
         graph.add_conditional_edges('check_sample', _route,
-                                    {**_routes('analyze_deliver', 'prepare_cards', 'dispositions', 'failed'),
+                                    {**_routes('analyze_deliver', 'shower', 'check_spec', 'prepare_cards', 'dispositions', 'failed'),
                                      'awaiting_user': 'awaiting_user'})
+        graph.add_conditional_edges('shower', _route, _routes('analyze_deliver', 'failed'))
         graph.add_conditional_edges('analyze_deliver', _route,
                                     _routes('experience', 'done', 'failed'))
         graph.add_conditional_edges('experience', _route,

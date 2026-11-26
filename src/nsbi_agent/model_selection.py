@@ -9,6 +9,12 @@ OFFICIAL_COMMIT = 'db7d4a80bdcff424eee27dde71f1eb09ac894039'
 
 def select_identity(request: ModelQuery) -> dict:
     from nsbi_agent.catalog import CatalogError
+    if request.collection == 'builtin':
+        if request.model_id != 'sm' or request.version not in (None, '2.9.27'):
+            raise CatalogError('UNSUPPORTED_MODEL', 'The pinned native model is MadGraph 2.9.27 sm')
+        if request.basis or request.flavour_scheme or request.ew_input_scheme:
+            raise CatalogError('MODEL_SELECTION_CONFLICT', 'Omit SMEFTsim basis and scheme fields for native sm')
+        return {'model_id': 'sm', 'version': '2.9.27'}
     identities = {f'SMEFTsim_{flavour}_{ew}_UFO': {
         'model_id': f'SMEFTsim_{flavour}_{ew}_UFO', 'version': RELEASE,
         'basis': 'Warsaw', 'flavour_scheme': flavour, 'ew_input_scheme': ew,
@@ -36,6 +42,8 @@ def simulation_model_query(selection: dict) -> ModelQuery:
     """
     fields = {k: v for k, v in selection.items()
               if k in {'model_id', 'version', 'basis', 'flavour_scheme', 'ew_input_scheme', 'collection'}}
+    if fields.get('model_id') == 'sm':
+        fields.setdefault('collection', 'builtin')
     if 'collection' not in fields:
         explicit_identity = any(k in fields for k in ('model_id', 'basis', 'flavour_scheme', 'ew_input_scheme'))
         fields['collection'] = 'official' if explicit_identity else 'tutorial'

@@ -4,12 +4,73 @@ import math
 from pathlib import Path
 
 from nsbi_agent.artifact_readers import DATA, UnsupportedSyntax, banner_sections, parse_lha, read_file, read_run_card
-from nsbi_agent.card_checks import check_cuts, check_model_source, check_process, check_run, process_records
+from nsbi_agent.backend import backend_info
+from nsbi_agent.boson_cuts import match_card_targets, render_boson_pt_hook, selected_particles
+from nsbi_agent.card_checks import (CUT_FIELDS, OPTIONAL_CUT_FIELDS, check_cuts, check_model_source,
+                                   check_process, check_run, native_cut_matches, process_records)
 from nsbi_agent.catalog import load_catalog
 from nsbi_agent.model_store import inspect_local_model
+from nsbi_agent.order_checks import normalize_production_order
 from nsbi_agent.tools.spec import validate_spec
+from nsbi_agent.ufo_catalog import particle_parameter_sources
 from nsbi_agent.validation import Report
 from nsbi_agent.validation_contracts import CardValidationRequest
+
+
+def matches_sm_top_pair_scope(spec):
+    model, production = spec['model'], spec['production']
+    simulation = spec['original_request']['simulation']
+    process = spec.get('process') or {}
+    proton = process.get('multiparticles', {}).get('p', [])
+    qcd = normalize_production_order(production.get('qcd_order'))
+    qed = normalize_production_order(production.get('qed_order'))
+    return (model['model_id'] == 'SMEFTsim_U35_MwScheme_UFO'
+            and model['collection'] == 'official' and model['version'] == '3.0.2'
+            and simulation.get('model', {}).get('restriction') == 'full'
+            and simulation.get('stage') in ('parton', 'particle')
+            and spec['generation'].get('beam_types') == [1, 1]
+            and process.get('initial_state') == ['p', 'p']
+            and sorted(process.get('final_state') or []) == ['t', 't~']
+            and sorted(proton) == sorted('g u c d s b u~ c~ d~ s~ b~'.split())
+            and qcd is not None and qcd['value'] == 2 and qed is not None and qed['value'] == 0
+            and spec['baseline']['contribution'] == 'sm'
+            and not simulation.get('eft', {}).get('varying_coefficients')
+            and not spec['reweighting'])
+
+
+def check_extra_parameter_rows(report, actual_lha, actual, parameters, restriction_rows, verified_ufo,
+                               *, sm_top_pair=False):
+    known = {(row['block'], tuple(row['code'])) for row in parameters.values()}
+    extras = actual_lha.keys() - known
+    if not extras:
+        return
+    sources = (particle_parameter_sources((verified_ufo / 'parameters.py').read_text(),
+                                          (verified_ufo / 'particles.py').read_text())
+               if verified_ufo is not None else {})
+    for coord in sorted(extras):
+        source = sources.get(coord)
+        default = source
+        if isinstance(source, str):
+            row = parameters.get(source)
+            if row is not None:
+                reference = row['ufo_default']
+                parent = row['block'], tuple(row['code'])
+                default = reference if (actual.get(source) == reference
+                                        and restriction_rows.get(parent, reference) == reference) else None
+            else:
+                default = None
+        value = actual_lha[coord]
+        # This verified LO process excludes the NPprop vertices of the auxiliary t1.
+        if sm_top_pair and coord == ('MASS', (9000007,)) and source == 'MT':
+            allowed = (actual['MT'], parameters['MT']['ufo_default'])
+            if value in allowed:
+                report.check('param_card.inactive_top_auxiliary_mass', True, allowed, value)
+                continue
+        # The native writer formats dependent mass and width rows with %e.
+        if default is not None and restriction_rows.get(coord, default) == default and value in (default, float(f'{default:e}')):
+            report.check('param_card.default_coordinate', True, default, value)
+        else:
+            report.unknown('param_card.coordinate', coord)
 
 
 def validate_cards(request: CardValidationRequest):
@@ -20,6 +81,7 @@ def validate_cards(request: CardValidationRequest):
     report.reviews.update({item['topic']: item for item in prepared.data.get('review_items', [])})
     report.agent_fields.extend(prepared.data.get('agent_fields', []))
     data = {'tool_number': 3, 'intent_sha256': prepared.data['intent_sha256'], 'phase': request.phase,
+            'spec_status': prepared.status,
             'backend_rules_version': request.backend_version,
             'backend_version_source': 'request.backend_version',
             'scope': 'Model source, card parameters, process orders and recorded configuration.'}
@@ -45,15 +107,19 @@ def validate_cards(request: CardValidationRequest):
         model = prepared.data['model']
         catalog, _ = load_catalog(model['model_id'], model['version'], model['collection'])
         local = (inspect_local_model(model['model_id'], model['version'], registry_name='official_registry.json')
-                 if model['collection'] == 'official' else inspect_local_model(model['model_id'], model['version'], catalog['provenance']['files']))
+                 if model['collection'] == 'official' else inspect_local_model(model['model_id'], model['version'], catalog['provenance'].get('files')))
         imports = check_process(report, texts['process_card'], prepared.data, request.request.production)
         selected = request.request.simulation.get('model', {})
-        restriction = check_model_source(report, imports, local, evidence, selected.get('restriction'))
+        requested_restriction = selected.get('restriction')
+        if model['collection'] == 'builtin' and requested_restriction is None:
+            requested_restriction = 'default'
+        restriction, source_verified = check_model_source(report, imports, local, evidence, requested_restriction)
+        restriction_rows = parse_lha(restriction) if restriction else {}
         actual_lha = parse_lha(texts['param_card'])
         actual = {name: actual_lha[(row['block'], tuple(row['code']))] for name, row in catalog['parameters'].items()
                   if (row['block'], tuple(row['code'])) in actual_lha}
         expected = {**prepared.data['sm_inputs'], **prepared.data['baseline']['coefficients'],
-                    'LambdaSMEFT': prepared.data['cutoff_GeV']}
+                    **({'LambdaSMEFT': prepared.data['cutoff_GeV']} if 'LambdaSMEFT' in catalog['parameters'] else {})}
         eft = request.request.simulation.get('eft', {})
         uses_prop = (prepared.data['baseline']['contribution'] == 'propagator_interference'
                      or eft.get('propagator_corrections') == 'linearized'
@@ -61,19 +127,29 @@ def validate_cards(request: CardValidationRequest):
         if uses_prop:
             expected['linearPropCorrections'] = 1.0
         for name, value in expected.items():
+            if name not in actual and model['collection'] == 'builtin' and source_verified and value in (0, 1):
+                row = catalog['parameters'][name]
+                if restriction_rows.get((row['block'], tuple(row['code']))) == value:
+                    continue
             if name not in actual:
                 report.unknown('param_card.' + name, 'parameter absent', 'Read the evaluated restricted card')
             else:
                 report.check('param_card.' + name, math.isclose(actual[name], value, rel_tol=2e-12, abs_tol=0), value, actual[name])
-        known = {(row['block'], tuple(row['code'])) for row in catalog['parameters'].values()}
-        for coord in actual_lha.keys() - known:
-            report.unknown('param_card.coordinate', coord)
+        sm_top_pair = (source_verified and not report.errors and 'process_card' not in report.reviews
+                       and prepared.status == 'succeeded'
+                       and request.expected_intent_sha256 == data['intent_sha256']
+                       and not uses_prop and 'reweight_card' not in texts
+                       and matches_sm_top_pair_scope(prepared.data)
+                       and expected.get('MT') == actual.get('MT') == 172.5
+                       and expected.get('ymt') == actual.get('ymt') == 172.5)
+        check_extra_parameter_rows(report, actual_lha, actual, catalog['parameters'], restriction_rows,
+                                   Path(local['ufo_path']) if source_verified else None,
+                                   sm_top_pair=sm_top_pair)
         # Check the restriction actually imported, never search for or choose a candidate.
         if restriction:
             from nsbi_agent.restriction_cards import parameter_constraints
-            rows = parse_lha(restriction)
-            values = {n: rows[(r['block'], tuple(r['code']))] for n, r in catalog['parameters'].items()
-                      if (r['block'], tuple(r['code'])) in rows}
+            values = {n: restriction_rows[(r['block'], tuple(r['code']))] for n, r in catalog['parameters'].items()
+                      if (r['block'], tuple(r['code'])) in restriction_rows}
             if len(values) != len(catalog['parameters']):
                 report.unknown('restriction.missing_inputs', sorted(catalog['parameters'].keys() - values.keys()))
             constraints = parameter_constraints(values, catalog['parameters'])
@@ -96,18 +172,47 @@ def validate_cards(request: CardValidationRequest):
         run = read_run_card(texts['run_card'])
         check_run(report, run, prepared.data)
         check_cuts(report, run, prepared.data, actual)
+        targets = prepared.data.get('boson_pt_targets')
+        if targets:
+            _, channels, _, _ = process_records(texts['process_card'])
+            try:
+                match_card_targets(targets, channels, prepared.data['generation']['cuts'], selected_particles(model))
+            except ValueError as error:
+                report.check('cuts.boson_pt_binding', False, 'actual native legs match confirmed cut targets', error)
+            else:
+                report.check('cuts.boson_pt_binding', True, 'actual native legs match confirmed cut targets', targets)
+                # Run-record checks receive frozen cards and the live Events/<run>/ banner.
+                cards = Path(request.artifacts.process_card).parent
+                root = cards.parent if cards.name == 'Cards' else None
+                if request.phase == 'run_record' and request.artifacts.banner:
+                    events = Path(request.artifacts.banner).parent.parent
+                    root = events.parent if events.name == 'Events' else None
+                hook = root / 'SubProcesses/dummy_fct.f' if root else None
+                if hook is None or not hook.exists():
+                    report.unknown('cuts.boson_pt_hook', 'dummy_fct.f missing',
+                                   'Supply the native process directory or its run banner for hook readback')
+                else:
+                    current, digest = read_file(str(hook))
+                    evidence.append({'role': 'dummy_cuts', 'path': str(hook), 'sha256': digest})
+                    stock = Path(backend_info()['path']) / 'Template/LO/SubProcesses/dummy_fct.f'
+                    report.check('cuts.boson_pt_hook', current == render_boson_pt_hook(stock.read_text(), targets),
+                                 'native hook with confirmed PDG legs and thresholds', digest)
         reference = json.loads((DATA / 'run_card_lo.json').read_text())
         defaults = reference['defaults']
         report.fields(run, defaults.keys(), 'run_card')
         # Additional active cuts are not made harmless by matching the requested cut subset.
-        from nsbi_agent.card_checks import CUT_FIELDS
-        covered = {n for pair in CUT_FIELDS.values() for n in pair}
-        if 'cuts' in prepared.data['generation']:
+        generation = prepared.data['generation']
+        requested = {cut['observable'] for cut in generation.get('cuts', [])
+                     if isinstance(cut.get('observable'), str)}
+        covered = {name for observable, pair in CUT_FIELDS.items()
+                   if observable not in OPTIONAL_CUT_FIELDS or observable in requested for name in pair}
+        if 'cuts' in generation:
             missing = (set(reference['cut_parameters']) & defaults.keys()) - run.keys()
             if missing:
                 report.unknown('run_card.implicit_cut_defaults', sorted(missing), 'omitted native cut defaults require generator readback')
         for name in run:
-            if name in reference['neutral_cuts'] and name not in covered | {'cut_decays'} and run[name] != reference['neutral_cuts'][name]:
+            if (name in reference['neutral_cuts'] and name not in covered | {'cut_decays'}
+                    and not native_cut_matches(name, reference['neutral_cuts'][name], run[name])):
                 report.unknown('run_card.additional_cut.' + name, run[name])
         if prepared.data['reweighting'] or 'reweight_card' in texts:
             report.unknown('reweighting.execution', [p['weight_id'] for p in prepared.data['reweighting']], 'Check reweight launch order and inherited state')

@@ -1,0 +1,110 @@
+"""Bounded keyword lookup over public MG5 documentation and the current workflow contract."""
+from collections import Counter
+from functools import lru_cache
+import json
+import math
+from pathlib import Path
+import re
+
+from nsbi_agent.card_checks import CUT_FIELDS
+from nsbi_agent.workflow.parameters import FIELDS
+from nsbi_agent.workflow.state import PROJECT_ROOT
+
+
+MANUAL_STAGES = {"plan_resolve", "prepare_cards"}
+DATA = Path(__file__).with_name("manual") / "mg5-2.9.27.json"
+STOP = set("a an and are as at by for from how in is it of on or the to what which with".split())
+
+
+def words(text):
+    result = set()
+    for term in re.findall(r"[a-z0-9]+(?:[._][a-z0-9]+)*|[\u3400-\u9fff]+", text.casefold()):
+        if "\u3400" <= term[0] <= "\u9fff":
+            result.update(term[i:i + 2] for i in range(max(1, len(term) - 1)))
+        else:
+            result.add(term)
+            result.update(re.split(r"[._]", term))
+    return result - STOP
+
+
+def passages(text):
+    # Keep words and adjacent help lines together, even in long command descriptions.
+    buffer = []
+    length = 0
+    for word in text.split():
+        if length + len(word) + 1 > 510 and buffer:
+            yield " ".join(buffer)
+            buffer, length = [], 0
+        buffer.append(word)
+        length += len(word) + 1
+    if buffer:
+        yield " ".join(buffer)
+
+
+def entries():
+    data = json.loads(DATA.read_text(encoding="utf-8"))
+    mg = "MG5 " + data["version"]
+    for name, body in data["commands"].items():
+        for snippet in passages(body):
+            yield "commands", name, mg + " help " + name, snippet
+    for name, row in data["run_card"].items():
+        for snippet in passages(row["text"]):
+            yield "run_card", name, mg + " " + row["source"], snippet
+    yield ("run_card", "Light jet and b-jet classification (maxjetflavor, ptj, ptb)", mg + " Template/LO/SubProcesses/setcuts.f:215-225",
+           "For native jet cuts (ptj, etaj, drjj), gluons are jets. Quarks and antiquarks are classified "
+           "by absolute PDG ID up to maxjetflavor. Quarks above this cutoff through flavour 5 form a separate "
+           "b-jet category (ptb). These are outgoing object categories, separate from the beam PDF choice.")
+    for name, description in FIELDS.items():
+        yield "workflow", name, "workflow/parameters.py FIELDS", description
+    for observable, (lower, upper) in CUT_FIELDS.items():
+        yield ("workflow", observable, "card_checks.py CUT_FIELDS",
+               f"simulation.generation.cuts observable {observable}: minimum uses {lower}; maximum uses {upper}.")
+    docs = (PROJECT_ROOT / "docs/ParaList.md").read_text(encoding="utf-8").splitlines()
+    section = ""
+    for line_no, line in enumerate(docs, 1):
+        if line.startswith("## "):
+            section = line
+        elif section == "## 2 Request parameters" and line.startswith("| "):
+            title, body = line.strip("|").split("|", 1)
+            if title.strip().lower() not in ("field", "parameter"):
+                for snippet in passages(body):
+                    yield "workflow", title.strip(), f"docs/ParaList.md:{line_no}", snippet
+
+
+@lru_cache(maxsize=1)
+def index():
+    rows, frequencies = [], Counter()
+    for section, title, source, text in entries():
+        names = words(title)
+        keywords = names | words(text)
+        rows.append((section, title, source, text, names, keywords))
+        frequencies.update(keywords)
+    return rows, {key: math.log1p(len(rows) / count) for key, count in frequencies.items()}
+
+
+def search_manual(query, section="all"):
+    if not isinstance(query, str) or not query.strip() or len(query) > 240:
+        raise ValueError("Use a short topic or parameter name (1–240 characters).")
+    if section not in ("all", "commands", "run_card", "workflow"):
+        raise ValueError("Choose commands, run_card, workflow, or all.")
+    rows, weights = index()
+    terms = words(query)
+    ranked = []
+    for category, title, source, text, names, keywords in rows:
+        matched = terms & keywords
+        if not matched or section not in ("all", category):
+            continue
+        score = sum(weights[t] * (3 if t in names else 1) for t in sorted(matched))
+        if title.casefold() == query.strip().casefold():
+            score += 30
+        ranked.append((score, category, title, source, text))
+    ranked.sort(key=lambda row: -row[0])
+    result = {"matches": []}
+    for _, category, title, source, text in ranked[:3]:
+        hit = dict(section=category, topic=title, source=source, text=text)
+        result["matches"].append(hit)
+        # Include metadata and JSON escaping in the model-visible character limit.
+        if len(json.dumps(result, ensure_ascii=False)) > 2400:
+            result["matches"].pop()
+            break
+    return result

@@ -17,7 +17,7 @@ Input: `{simulation, production?, analysis?, ...}`. A process-only request uses 
 
 | Field | Shape, units and meaning |
 |---|---|
-| simulation.process | Flat string or initial_state/final_state/multiparticles/kind object; explicit aliases |
+| simulation.process | MadGraph process or decay-chain string, or initial_state/final_state/multiparticles/kind object. Legs and alias members use nonempty lists of MadGraph names such as `["z", "h"]`. Use native particle tags such as `w+{0}` (longitudinal) and `w-{T}` (transverse). Use the plain parent name in its decay clause. Integer PDG IDs such as `[23, 25]` go in analysis.pair_pdg_ids. |
 | simulation.model | collection, model_id, version, basis, flavour_scheme, ew_input_scheme, restriction |
 | Model premises | Warsaw; general/U35/MFV/top/topU3l; MwScheme/alphaScheme; version 3.0.2 |
 | model.restriction | Actual additional card name or full; chosen by the Agent and compared in card checks |
@@ -31,14 +31,17 @@ Input: `{simulation, production?, analysis?, ...}`. A process-only request uses 
 | eft.varying_coefficients | Independently varied Wilson names |
 | eft.width_policy/sm_higgs_loop_vertices | fixed_ufo_defaults/excluded |
 | generation.nevents/seed | Positive baseline event count/random seed |
-| generation.beam_energies_GeV/beam_types | Two positive energies; two MG lpp integers, 0 particle beam and 1 proton beam |
-| generation.pdf | {label,set_id}; nonempty label and nonnegative integer set_id; null allowed for decay |
-| generation.cuts | List of {observable,minimum,maximum,unit}; [] explicitly selects no cuts |
-| cut.observable | charged_lepton_pt, abs_charged_lepton_eta, abs_charged_lepton_rapidity, dilepton_mass |
-| Cut bounds/units | Nonnegative, possibly one-sided; pt/mass in GeV, eta/y dimensionless |
+| generation.beam_energies_GeV/beam_types | Two positive energies; two MG lpp integers, 0 fixed-energy particle beam, +1 proton beam and −1 antiproton beam |
+| generation.pdf | {label,set_id}; nonempty label and nonnegative integer set_id; null allowed for decay. The validator checks explicit incoming species and resolvable aliases against the selected beam and known bundled PDF support. Unresolved distributions can require review. |
+| generation.cuts | List of {observable,minimum,maximum,unit,parton_scope?,particle?}; [] explicitly selects no cuts |
+| cut.particle | Target boson name for `boson_pt`, such as `z`. Specify a single production channel and a uniquely identifiable stable boson or direct two-body decay. For a decaying target, generation applies the cut to the vector sum of its external daughters’ transverse momenta. |
+| cut.parton_scope | Hard-parton cuts only. Use `native_jets` for cuts intentionally limited to the MadGraph jet category, or `all_hard_partons` to require full coverage. If `maxjetflavor` leaves an outgoing quark outside that category, the scope must be explicit and full coverage requires a different cut implementation. |
+| cut.observable | charged_lepton_pt, abs_charged_lepton_eta, abs_charged_lepton_rapidity, dilepton_mass, hard_parton_pt, abs_hard_parton_rapidity, hard_parton_pair_delta_r, charged_lepton_pair_delta_r, hard_parton_lepton_delta_r, boson_pt |
+| Cut bounds/units | Nonnegative and possibly one-sided. Use GeV for pT/mass, and dimensionless units for eta/y/ΔR. Hard-parton cuts apply to outgoing partons in the pinned MadGraph light-jet category. Pair ΔR uses rapidity. Charged-lepton pairs use drll/drllmax for all charge and flavor combinations. Hard-parton and charged-lepton pairs use drjl/drjlmax. |
 | simulation.reweighting | List of {weight_id,contribution?,coefficients?}; each point starts from zero |
 | simulation.stage | Task-stage label, default parton; preserved in the original request |
-| production.qcd_order/qed_order | Nonnegative amplitude coupling-power caps |
+| production.qcd_order/qed_order | A nonnegative integer is an amplitude coupling-power cap. Use {"mode":"exact","value":6} for an exact order or {"mode":"max","value":6} for an explicit cap. |
+| production.me_frame | Optional list of positive leg indices for the MadGraph run-card `me_frame`. Indices start at 1 with incoming legs first. The total four-momentum of the listed external legs defines the frame. Use the external daughters of a resonance in a decay chain. Enter `all_final_state` for the rest frame of the complete outgoing system. For a supported process the form resolves this to the external indices before confirmation. |
 | production.renormalization_scale_GeV/factorization_scale_GeV | Positive fixed μR/μF; μF may be null |
 | production.maxjetflavor/bwcutoff | Nonnegative jet-flavour cap/positive resonance-window width multiple |
 
@@ -155,7 +158,7 @@ An invalid finish_stage or a missing review-topic disposition fails the stage; t
 
 ## Analysis and execution arrangements
 
-analysis separately preserves samples/objects, observables, units, pairing, selections, weight IDs, normalization, bins, sumw/sumw2, correlations, axes and export formats. The Agent handles plotting and debugging. Generation cuts define sampled phase space; analysis selections act on existing events.
+analysis separately preserves samples/objects, observables, units, pairing, selections, weight IDs, normalization, bins, sumw/sumw2, correlations, axes and export formats. The fixed program handles the standard pair-mass spectrum. Put additional drawing requirements in `analysis.plot_request` for the plotting agent. The interactive window opens read-only analysis Q&A when the user asks about a delivered plot. Generation cuts define sampled phase space; analysis selections act on existing events.
 
 Task execution records CPU allocation and job timeouts and manages directories, logs, retries and caches. The host or batch allocation supplies memory limits. Model/card hashes record provenance. Official local models live under models/smeftsim/official/3.0.2/.
 
@@ -165,13 +168,15 @@ Every task collects trajectory routinely with no input switch; pause/exit refres
 
 | Stage | Default model-call limit | Default output tokens per call |
 |---|---|---|
-| plan_resolve | 30 | 1800 |
-| prepare_cards | 48 | 2200 |
-| dispositions | 18 | 1400 |
-| analyze_deliver | 42 | 3000 |
-| experience | 18 | 1600 |
+| plan_resolve | 30 | 5400 |
+| prepare_cards | 48 | 6600 |
+| dispositions | 18 | 4200 |
+| analyze_deliver | 42 | 9000 |
+| experience | 18 | 4800 |
 
-Omit `runtime.agent_budget_multiplier` to use the defaults above. An explicit positive integer scales the original stage-call limits (10, 16, 6, 14, 6 in table order) and the per-call output token limits. For example, `1` retains the original limits and `2` gives card preparation 32 calls with up to 4,400 output tokens per call. An explicit `null` removes the stage-call cap and omits `max_tokens`, so the provider applies its model-specific response and context limits.
+Omit `runtime.agent_budget_multiplier` to use the defaults above. An explicit positive integer scales the original stage-call limits (10, 16, 6, 14, 6 in table order) and original per-call output limits (1,800, 2,200, 1,400, 3,000, 1,600). For example, `1` uses those original limits and `2` gives card preparation 32 calls with up to 4,400 output tokens per call. An explicit `null` removes the stage-call cap and omits `max_tokens`, so the provider applies its model-specific response and context limits.
+
+When a response reaches its output limit before making a tool call, the next turn asks the model for one short tool call. Empty assistant messages are left out of the next API request.
 
 `runtime.max_repairs` defaults to 2. Set it to `null` for unlimited automatic repairs. Total tokens are the sum of API-reported input and output across calls, including cache hits in input. There is no separate total-token cap. The `stage_budget` trajectory record contains the effective limits. See [Review](REVIEW.md) for measured usage.
 

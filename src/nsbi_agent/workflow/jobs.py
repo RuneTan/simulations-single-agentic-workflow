@@ -10,12 +10,50 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import signal
 import shlex
 import subprocess
 import time
 from pathlib import Path
 
 from nsbi_agent.workflow.state import PROJECT_ROOT, TaskStore, utc_now
+from nsbi_agent.artifact_readers import parse_lha, read_run_card
+from nsbi_agent.card_checks import process_records
+
+
+def cold_launch_signature(cwd, script, cards, timeout):
+    """Identify a fresh standard generate_events launch; custom scripts and resumable grids defer."""
+    wrapper = str(PROJECT_ROOT / 'scripts/mg5_run.sh')
+    try:
+        lines = [line.strip() for line in script.read_text().splitlines()
+                 if line.strip() and not line.lstrip().startswith('#')]
+        command = ' '.join(lines).replace(' && ', ' ').replace('"$(pwd)"', '"$PWD"')
+        tokens = shlex.split(command)
+        if tokens[:2] == ['cd', str(cwd)]:
+            tokens = tokens[2:]
+        if tokens[:1] == ['exec']:
+            tokens = tokens[1:]
+        if (tokens[:2] != ['bash', wrapper] or len(tokens) != 4 or tokens[3] != '-f'
+                or tokens[2] not in ('$PWD', '$(pwd)', str(cwd))):
+            return None
+        if any((cwd/'Events').glob('run_*')) or any((cwd/'SubProcesses').glob('P*/G*/results.dat')):
+            return None
+        imports, processes, aliases, options = process_records(Path(cards['process_card']).read_text())
+        param = sorted((block, coord, value) for (block, coord), value
+                       in parse_lha(Path(cards['param_card']).read_text()).items())
+        run = read_run_card(Path(cards['run_card']).read_text())
+        files = {}
+        for pattern in ('Cards/me5_configuration.txt', 'Source/make_opts', 'SubProcesses/dummy_fct.f',
+                        'SubProcesses/P*/matrix*.f', 'SubProcesses/P*/leshouche.inc'):
+            for path in sorted(cwd.glob(pattern)):
+                content = path.read_bytes().replace(str(cwd).encode(), b'<process-directory>')
+                files[str(path.relative_to(cwd))] = hashlib.sha256(content).hexdigest()
+        if not files or not processes:
+            return None
+        content = json.dumps([timeout, imports, processes, aliases, options, param, run, files], sort_keys=True)
+        return hashlib.sha256(content.encode()).hexdigest()
+    except (KeyError, OSError, TypeError, ValueError):
+        return None
 
 
 class JobManager:
@@ -59,7 +97,8 @@ class JobManager:
             'job_id': job_id, 'name': name, 'command': command, 'cwd': str(cwd_path),
             'wrapper': str(wrapper), 'log': str(log_path), 'exit_code_file': str(exit_code_path),
             'finished_epoch_file': str(finished_epoch_path),
-            'pid': process.pid, 'started_at': utc_now(), 'started_epoch': time.time(),
+            'pid': process.pid, 'pid_start': _process_identity(process.pid),
+            'started_at': utc_now(), 'started_epoch': time.time(),
             'timeout_seconds': timeout_seconds, 'expected_outputs': expected_outputs or [],
             'status': 'running', 'exit_code': None,
         }
@@ -111,13 +150,32 @@ class JobManager:
 
     def cancel(self, record: dict) -> dict:
         pid = record.get('pid')
-        if _process_alive(pid):
-            try:
-                os.killpg(os.getpgid(int(pid)), 15)
-            except (ProcessLookupError, PermissionError, OSError):
-                pass
-        self.store.event('job_cancelled', job_id=record.get('job_id'), pid=pid)
-        return self.status(record)
+        identity = _process_identity(pid)
+        if (identity is None or identity != record.get('pid_start')
+                or identity['session'] != pid or identity['group'] != pid):
+            self.store.event('job_cancel_identity_unverified', job_id=record.get('job_id'), pid=pid)
+            return {**self.status(record), 'cancel_confirmed': False}
+        try:
+            for sig in (signal.SIGTERM, signal.SIGKILL):
+                # The group can outlive its leader. Never signal a reused leader.
+                if sig == signal.SIGKILL and _process_identity(pid) not in (identity, None):
+                    break
+                os.killpg(pid, sig)
+                deadline = time.monotonic() + 2
+                while time.monotonic() < deadline:
+                    try:
+                        os.waitpid(pid, os.WNOHANG)
+                    except ChildProcessError:
+                        pass  # A resumed job may have been started by another runner.
+                    os.killpg(pid, 0)
+                    time.sleep(0.1)
+        except ProcessLookupError:
+            self.store.event('job_cancelled', job_id=record.get('job_id'), pid=pid)
+            return {**self.status(record), 'cancel_confirmed': True}
+        except PermissionError:
+            pass
+        self.store.event('job_cancel_unconfirmed', job_id=record.get('job_id'), pid=pid)
+        return {**self.status(record), 'cancel_confirmed': False}
 
     def log_tail(self, job_id: str, max_chars: int = 2500) -> str:
         path = self.store.jobs_dir / job_id / 'job.log'
@@ -135,6 +193,16 @@ def _read_epoch(path) -> float | None:
     try:
         return float(Path(path).read_text().strip())
     except (OSError, ValueError):
+        return None
+
+
+def _process_identity(pid):
+    try:
+        root = Path('/proc') / str(int(pid))
+        fields = (root / 'stat').read_text().rsplit(')', 1)[1].split()
+        return {'start': int(fields[19]), 'group': int(fields[2]), 'session': int(fields[3]),
+                'namespace': os.readlink(root / 'ns/pid')}
+    except (OSError, ValueError, TypeError, IndexError):
         return None
 
 

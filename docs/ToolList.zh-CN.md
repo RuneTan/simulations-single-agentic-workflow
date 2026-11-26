@@ -29,3 +29,7 @@
 ```
 
 `examples/` 中的 JSON 使用 `{PROJECT_ROOT}` 和 `{EXAMPLE_OUTPUT}` 作为模板标记。`prepare_examples.py` 将可直接运行的输入写入 `.cache/examples/`，检查器 API 接收明确的文件路径。完整格式、单位和默认值见参数表。
+
+## 本地手册查询
+
+规划和制卡阶段可调用 `search_manual(query, section)`，限定 `commands`、`run_card`、`workflow` 或查询全部。关键词索引收录本机 MG5 2.9.27 的命令帮助、原生 LO 运行卡注册表，以及当前可编辑字段、切选映射和请求参数说明。每条结果标注出处。每次最多返回三段，共 2,400 字符；每个阶段保留最近三次的完整查询结果。题目、试跑记录和参考答案独立保存。用 `.tools/mg5-venv/bin/python scripts/build_mg5_manual.py` 可从固定版本重新导出 MG5 资料；授权文件位于 `docs/third_party/MadGraph-NCSA.txt`。

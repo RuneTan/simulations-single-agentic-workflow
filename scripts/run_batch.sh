@@ -1,14 +1,18 @@
 #!/usr/bin/env bash
 set -euo pipefail
 project_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
-if [[ $# != 1 ]]; then
-    echo "Usage: scripts/run_batch.sh <request.txt>" >&2
-    exit 2
-fi
+case "$#:${1:-}:${2:-}" in
+    2:--resume:*) args=(--resume "$2") ;;
+    2:--no-card-review:*) args=(--request-file "$2" --no-card-review) ;;
+    2:*:--no-card-review) args=(--request-file "$1" --no-card-review) ;;
+    1:--*:*) echo "Missing input file" >&2; exit 2 ;;
+    1:*:*) args=(--request-file "$1") ;;
+    *) echo "Usage: scripts/run_batch.sh [--no-card-review] <request.txt> | --resume <task.json>" >&2; exit 2 ;;
+esac
 unset PYTHONHOME PYTHONPATH PYTHONSTARTUP VIRTUAL_ENV CONDA_PREFIX
 export PATH="$project_root/.venv/bin:$project_root/.tools/bin:$PATH"
 export PYTHONDONTWRITEBYTECODE=1
 export XDG_CACHE_HOME="$project_root/.cache"
 export LANGSMITH_TRACING=false LANGCHAIN_TRACING_V2=false
 cd "$project_root"
-exec .venv/bin/python -I -B scripts/run_task.py --request-file "$1" --cores 2
+exec .venv/bin/python -I -B scripts/run_task.py "${args[@]}" --cores 2

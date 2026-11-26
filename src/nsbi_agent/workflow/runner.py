@@ -14,6 +14,7 @@ from pathlib import Path
 
 from nsbi_agent.workflow.graph import TaskController
 from nsbi_agent.workflow.model_client import ModelClient, ModelConfig
+from nsbi_agent.workflow.parameters import check_values
 from nsbi_agent.workflow.state import PROJECT_ROOT, TaskStore, utc_now
 from nsbi_agent.workflow.trajectory import write_summary as write_trajectory_summary
 
@@ -24,7 +25,7 @@ EXIT_WAITING = 3
 EXIT_AWAITING_USER = 5
 
 DEFAULT_RUNTIME = {'max_repairs': 2, 'cores': 2, 'job_timeout_seconds': 3600,
-                   'gates_enabled': True}
+                   'gates_enabled': True, 'require_card_review': True}
 
 
 class TaskFileError(ValueError):
@@ -43,10 +44,35 @@ def load_task_file(path: str | Path) -> dict:
         raise TaskFileError('invalid task JSON: ' + str(error)) from error
     if not isinstance(task, dict):
         raise TaskFileError('task file must contain a JSON object')
-    for key in ('task_id', 'user_request', 'workspace'):
+    for key in ('task_id', 'workspace'):
         value = task.get(key)
         if not isinstance(value, str) or not value.strip():
             raise TaskFileError('task.%s must be a nonempty string' % key)
+    user_request = task.get('user_request')
+    if not isinstance(user_request, str) or (not user_request.strip() and 'parameter_form' not in task):
+        raise TaskFileError('task.user_request must be text and may be empty only with a parameter form')
+    if 'parameter_form' in task:
+        form = task['parameter_form']
+        if not isinstance(form, dict) or not isinstance(form.get('kept', {}), dict):
+            raise TaskFileError('task.parameter_form must contain a field map and a conflict decision map')
+        try:
+            check_values(form.get('values', {}))
+        except (TypeError, ValueError) as error:
+            raise TaskFileError(str(error)) from error
+    spectrum = task.get('particle_spectrum')
+    if spectrum is not None:
+        import math
+        if not isinstance(spectrum, dict):
+            raise TaskFileError('particle_spectrum must be an object')
+        edges, counters = spectrum.get('edges'), spectrum.get('counters', [])
+        if (not isinstance(edges, list) or len(edges) < 2 or
+                any(type(x) not in (int,float) or not math.isfinite(x) for x in edges) or
+                any(a >= b for a,b in zip(edges, edges[1:]))):
+            raise TaskFileError('particle_spectrum.edges must be finite and strictly increasing')
+        if (not isinstance(counters, list) or not all(isinstance(x,str) and x for x in counters)
+                or len(set(counters)) != len(counters) or not isinstance(spectrum.get('units'),str)):
+            raise TaskFileError('Provide spectrum units and unique counter names')
+        spectrum.setdefault('counters', [])
     workspace = Path(task['workspace'])
     if not workspace.is_absolute():
         raise TaskFileError('task.workspace must be an absolute path')
@@ -55,8 +81,9 @@ def load_task_file(path: str | Path) -> dict:
         raise TaskFileError('task.workspace must live under %s' % allowed)
     runtime = dict(DEFAULT_RUNTIME)
     runtime.update(task.get('runtime') or {})
-    if type(runtime['gates_enabled']) is not bool:
-        raise TaskFileError('task.runtime.gates_enabled must be a boolean')
+    for key in ('gates_enabled', 'require_card_review'):
+        if type(runtime[key]) is not bool:
+            raise TaskFileError(f'task.runtime.{key} must be a boolean')
     for key in ('max_repairs', 'cores', 'job_timeout_seconds', 'agent_budget_multiplier'):
         if key in ('max_repairs', 'agent_budget_multiplier') and runtime.get(key) is None:
             continue
@@ -132,46 +159,86 @@ def run_resume(task_path: str) -> dict:
         if not store.exists():
             raise TaskFileError('no checkpoint in %s; use `./run.sh task` first'
                                 % task['workspace'], EXIT_FAILED)
-        state = store.load_state()
-        if state.get('status') in ('completed', 'failed'):
-            return _finalise(store, dict(state), None, 0.0)
-        # A resume picks up the current task file (runtime may be extended),
-        # but keeps the original request and history from the checkpoint.
-        state['runtime'] = task['runtime']
-        state['fixtures'] = task['fixtures']
-        state['experience_policy'] = task['experience']
-        state['task_file'] = task['task_file']
-        if state.get('stage') == 'wait':
-            state['stage'] = 'await_job'
-        if state.get('stage') == 'awaiting_user':
-            # Audit F2: a paused task continues only when the task file now carries
-            # a decision for every pending question; decisions are passed to the
-            # dispositions node, which records them without another model call.
-            decided = {topic: answer for topic, answer in (task.get('user_decisions') or {}).items()
-                       if answer.strip()}
-            wanted = {item.get('topic') for item in state.get('user_questions') or []}
-            if wanted and wanted <= set(decided):
-                state['human_interventions'] = int(state.get('human_interventions') or 0) + len(wanted)
-                if state.get('question_return') == 'plan_resolve':
-                    answers = [{'topic': question['topic'], 'question': question['question'],
-                                'answer': decided[question['topic']]}
-                               for question in state['user_questions']]
-                    state['clarifications'] = list(state.get('clarifications') or []) + answers
-                    for answer in answers:
-                        store.event('user_answer', stage='plan_resolve', **answer)
-                    state['stage'] = 'plan_resolve'
-                    state['user_questions'] = []
-                    state['question_return'] = None
-                else:
-                    state['user_decisions'] = {topic: decided[topic] for topic in wanted}
-                    state['stage'] = 'dispositions'
-                state['status'] = 'running'
-                state['exit_code'] = None
-                state['message'] = 'user answer received; continuing the task'
-            else:
-                return _finalise(store, dict(state), None, 0.0)
+        # The same approval can be resumed by two terminals; only one may launch.
+        from fcntl import LOCK_EX, flock
+        with (store.workspace / '.resume.lock').open('a') as lock:
+            flock(lock, LOCK_EX)
+            return _resume_locked(task, store)
     except TaskFileError as error:
         return _error_summary(task_path, str(error), error.exit_code)
+
+
+def _resume_locked(task: dict, store: TaskStore) -> dict:
+    state = store.load_state()
+    if state.get('status') in ('completed', 'failed'):
+        return _finalise(store, dict(state), None, 0.0)
+    if state.get('parameter_extraction') is not None and 'parameter_form' not in task:
+        raise TaskFileError('the parameter form is missing from this task')
+    # A resume picks up the current task file (runtime may be extended),
+    # but keeps the original request and history from the checkpoint.
+    if 'require_card_review' in (state.get('runtime') or {}):
+        task['runtime']['require_card_review'] = state['runtime']['require_card_review']
+    state['runtime'] = task['runtime']
+    state['fixtures'] = task['fixtures']
+    state['experience_policy'] = task['experience']
+    state['task_file'] = task['task_file']
+    if state.get('stage') == 'wait':
+        state['stage'] = 'await_job'
+    if state.get('stage') == 'awaiting_user' and state.get('question_return') == 'parameter_review':
+        state.update(stage='plan_resolve', status='running', exit_code=None)
+    elif state.get('stage') == 'awaiting_user' and state.get('question_return') == 'card_review':
+        review = state['card_review']
+        decision = task['user_decisions'].get(review['topic'], '').strip()
+        action, _, feedback = decision.partition(' ')
+        if decision == '/run':
+            state.update(stage='launch', card_approval=review['token'])
+        elif action in ('/revise', '/recard') and feedback.strip():
+            if action == '/revise':
+                clarification = {'topic': review['topic'], 'question': 'Requested correction at card review',
+                                 'answer': feedback.strip()}
+                state['clarifications'] = [*(state.get('clarifications') or []), clarification]
+                if state.get('parameter_extraction') is not None or 'parameter_form' in task:
+                    extraction = state.get('parameter_extraction') or {}
+                    for key in ('values', 'error', 'repair_review'):
+                        extraction.pop(key, None)
+                    state['parameter_extraction'] = extraction
+                state.update(stage='plan_resolve', parameter_confirmation=None)
+            else:
+                state.update(stage='prepare_cards', repair_feedback={'check': 3, 'record': {
+                    'number': 3, 'failed_checks': [['user_card_review', feedback.strip(), review['path']]]}})
+            state['card_approval'] = None
+        else:
+            return _finalise(store, dict(state), None, 0.0)
+        store.event('user_card_review', action=action, feedback=feedback, token=review['token'])
+        state.update(card_review=None, question_return=None, user_questions=[], status='running', exit_code=None)
+        state['human_interventions'] = int(state.get('human_interventions') or 0) + 1
+    elif state.get('stage') == 'awaiting_user':
+        # Audit F2: a paused task continues only when the task file now carries
+        # a decision for every pending question; decisions are passed to the
+        # dispositions node, which records them without another model call.
+        decided = {topic: answer for topic, answer in (task.get('user_decisions') or {}).items()
+                   if answer.strip()}
+        wanted = {item.get('topic') for item in state.get('user_questions') or []}
+        if wanted and wanted <= set(decided):
+            state['human_interventions'] = int(state.get('human_interventions') or 0) + len(wanted)
+            if state.get('question_return') == 'plan_resolve':
+                answers = [{'topic': question['topic'], 'question': question['question'],
+                            'answer': decided[question['topic']]}
+                           for question in state['user_questions']]
+                state['clarifications'] = list(state.get('clarifications') or []) + answers
+                for answer in answers:
+                    store.event('user_answer', stage='plan_resolve', **answer)
+                state['stage'] = 'plan_resolve'
+                state['user_questions'] = []
+                state['question_return'] = None
+            else:
+                state['user_decisions'] = {topic: decided[topic] for topic in wanted}
+                state['stage'] = 'dispositions'
+            state['status'] = 'running'
+            state['exit_code'] = None
+            state['message'] = 'user answer received; continuing the task'
+        else:
+            return _finalise(store, dict(state), None, 0.0)
     return _execute(task, store, state)
 
 
@@ -256,6 +323,10 @@ def _finalise(store: TaskStore, state: dict, client: ModelClient | None,
         'analysis_refresh': state.get('analysis_refresh'),
         'summary_path': str(store.workspace / 'summary.json'),
     }
+    if state.get('card_review') is not None:
+        summary['card_review'] = state['card_review']
+    if state.get('parameter_review') is not None:
+        summary['parameter_review'] = state['parameter_review']
     should_write = bool(elapsed) if write is None else write
     summary['trajectory'] = {'trajectory': str(store.trajectory_path),
                              'trajectory_summary': str(store.workspace / 'trajectory_summary.json')}

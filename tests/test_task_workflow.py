@@ -7,10 +7,11 @@ from pathlib import Path
 
 import pytest
 
+from nsbi_agent.catalog import CatalogError
 from nsbi_agent.workflow import checks, experience, jobs, runner, tools
 from nsbi_agent.workflow.graph import TaskController
 from nsbi_agent.workflow.model_client import ModelConfig, Usage, load_project_credentials
-from nsbi_agent.workflow.state import PROJECT_ROOT, TaskStore
+from nsbi_agent.workflow.state import PROJECT_ROOT, TaskStore, json_fingerprint
 
 def _minimal_task(workspace):
     return {'task_id': 'pytest-task', 'user_request': 'generate 1000 events',
@@ -146,6 +147,161 @@ def test_check_spec_repairs_then_fails_at_budget(tmp_path, monkeypatch):
     exhausted = controller.node_check_spec({'task_id': 't', 'repairs': 2})
     assert exhausted['status'] == 'failed' and exhausted['stage'] == 'failed'
 
+
+def _confirmed_form_with_failed_spec(tmp_path, monkeypatch, client, *, user_text='Generate electron pairs.'):
+    controller = _controller(tmp_path, client)
+    form = {'values': {'simulation.process': 'p p > e+ e-', 'simulation.model.restriction': 'full',
+                       'production.qcd_order': 0, 'production.qed_order': 2}}
+    controller.task.update(user_request=user_text, parameter_form=form)
+    state = {'task_id': 't', 'parameter_seed': 7, 'repairs': 0}
+    state.update(controller.node_plan_resolve(state))
+    review = state['parameter_review']
+    assert not (review['errors'] or review['conflicts'] or review['missing'])
+    form['confirmation'] = review['confirmation']
+    state.update(controller.node_plan_resolve(state))
+    assert state['stage'] == 'check_spec'
+
+    actual = state['request']['simulation']['generation']['nevents']
+    failed = {'number': 2, 'version': 1, 'status': 'failed', 'path': None, 'summary': {},
+              'review_items': [], 'bindings': {'request_sha256': state['request_sha256']},
+              'failed_checks': [('generation.nevents', 1200, actual)],
+              'errors': ['generation.nevents: expected 1200 events']}
+    monkeypatch.setattr(checks, 'run_spec_check', lambda *_: failed)
+    state.update(controller.node_check_spec(state))
+    assert state['stage'] == 'plan_resolve'
+    return controller, state
+
+
+def _spec_repair_prompts(controller):
+    prompts = []
+    for line in controller.store.trajectory_path.read_text(encoding='utf-8').splitlines():
+        row = json.loads(line)
+        if row['kind'] == 'model_request' and row['stage'] == 'plan_resolve':
+            prompt = row['messages'][1]['content']
+            if '"checker_feedback": {' in prompt:
+                prompts.append(prompt)
+    return prompts
+
+
+def test_form_spec_feedback_reaches_model_and_survives_clarification(tmp_path, monkeypatch):
+    original = _finish_response('plan_resolve', request={'simulation.generation.nevents': 1000})
+    question = _finish_response('plan_resolve')
+    question['tool_calls'][0]['function'] = {
+        'name': 'ask_user', 'arguments': json.dumps({'field': 'simulation.generation.nevents',
+                                                    'question': 'How many events should be generated?'})}
+    revised = _finish_response('plan_resolve', request={'simulation.generation.nevents': 1200})
+    client = FakeClient([original, question, revised])
+    controller, state = _confirmed_form_with_failed_spec(tmp_path, monkeypatch, client)
+    state.update(controller.node_plan_resolve(state))
+    assert state['question_return'] == 'plan_resolve'
+    assert state['user_questions'][0]['question'] == 'How many events should be generated?'
+
+    state['clarifications'] = [{'question': 'How many events should be generated?', 'answer': 'Use 1200 events.'}]
+    updates = controller.node_plan_resolve(state)
+    first, resumed = _spec_repair_prompts(controller)
+    for prompt in (first, resumed):
+        assert '"failed_checks": [' in prompt and '"generation.nevents"' in prompt
+        assert 'generation.nevents: expected 1200 events' in prompt
+    assert 'Use 1200 events.' in resumed
+    assert updates['question_return'] == 'parameter_review'
+    assert updates['parameter_review']['values']['simulation.generation.nevents'] == 1200
+    assert updates['parameter_review']['errors'] == []
+    assert not updates['parameter_confirmation']
+    assert client.calls == 3
+
+
+@pytest.mark.parametrize('case', ['unchanged', 'edited', 'manual-only'])
+def test_form_spec_repair_is_one_time_and_bound_to_checked_request(tmp_path, monkeypatch, case):
+    original = _finish_response('plan_resolve', request={'simulation.generation.nevents': 1000})
+    client = FakeClient([] if case == 'manual-only' else [original, original])
+    user_text = '' if case == 'manual-only' else 'Generate electron pairs.'
+    controller, state = _confirmed_form_with_failed_spec(tmp_path, monkeypatch, client, user_text=user_text)
+
+    if case == 'edited':
+        controller.task['parameter_form']['values']['analysis.bins'] = 14
+    for _ in range(2):
+        state.update(controller.node_plan_resolve(state))
+        errors = state['parameter_review']['errors']
+        assert errors == ([] if case == 'edited' else ['generation.nevents: expected 1200 events'])
+        assert state['question_return'] == 'parameter_review'
+
+    assert len(_spec_repair_prompts(controller)) == (1 if case == 'unchanged' else 0)
+    assert client.calls == {'unchanged': 2, 'edited': 1, 'manual-only': 0}[case]
+
+
+@pytest.mark.parametrize('process,field', [
+    (None, 'shape'),
+    (' ', 'shape'),
+    ({'initial_state': [2212, 2212], 'final_state': ['z', 'h']}, 'initial_state'),
+    ({'initial_state': ['p', 'p'], 'final_state': [23, 25]}, 'final_state'),
+    ({'initial_state': ['p', 'p'], 'final_state': ['z', ' ']}, 'final_state'),
+    ({'initial_state': 'p p', 'final_state': ['z', 'h']}, 'initial_state'),
+    ({'initial_state': ['p', 'p'], 'final_state': []}, 'final_state'),
+    ({'initial_state': ['p', 'p'], 'final_state': ['z', 'h'], 'multiparticles': []}, 'multiparticles'),
+    ({'initial_state': ['p', 'p'], 'final_state': ['z', 'h'], 'multiparticles': {'p': 'u d'}}, 'multiparticles.p'),
+    ({'initial_state': ['p', 'p'], 'final_state': ['z', 'h'], 'multiparticles': {'p': ['g', 2]}}, 'multiparticles.p'),
+    ({'initial_state': ['p', 'p'], 'final_state': ['z', 'h'], 'multiparticles': {'': ['g']}}, 'alias_name'),
+])
+def test_bad_process_shape_routes_to_planner_repair(tmp_path, process, field):
+    controller = _controller(tmp_path)
+    request = {'simulation': {'process': process}, 'analysis': {'pair_pdg_ids': [23, 25]}}
+    updates = controller.node_check_spec({'task_id': 't', 'repairs': 0, 'request': request})
+    assert updates['stage'] == 'plan_resolve'
+    assert updates['repairs'] == 1 and updates['repair_feedback']['check'] == 2
+    failed_checks = updates['repair_feedback']['record']['failed_checks']
+    assert any(name == f'process.{field}' and 'MadGraph' in expected
+               for name, expected, _ in failed_checks)
+
+
+@pytest.mark.parametrize('final_state,stage', [
+    ([23, 25], 'plan_resolve'), (['z', 'h'], 'dispositions'),
+])
+def test_process_shape_is_checked_before_unsupported_model(tmp_path, final_state, stage):
+    controller = _controller(tmp_path)
+    request = {'simulation': {
+        'process': {'initial_state': ['p', 'p'], 'final_state': final_state},
+        'model': {'family': 'other'},
+    }}
+    updates = controller.node_check_spec({'task_id': 't', 'repairs': 0, 'request': request})
+    assert updates['stage'] == stage
+
+
+def test_process_particle_names_keep_integer_analysis_ids(tmp_path):
+    controller = _controller(tmp_path)
+    process = {'initial_state': ['p', 'p'], 'final_state': ['Z', 'h'],
+               'multiparticles': {'p': ['g', 'u', 'u~']}}
+    request = {'simulation': {'process': process}, 'analysis': {'pair_pdg_ids': [23, 25]}}
+    updates = controller.node_check_spec({'task_id': 't', 'repairs': 0, 'request': request})
+    assert updates['stage'] == 'prepare_cards'
+    assert request['analysis']['pair_pdg_ids'] == [23, 25]
+
+def test_prepare_cards_passes_effective_task_wording_alongside_confirmed_settings(tmp_path):
+    workspace = tmp_path / 'workspace'
+    artifacts = {role: str(workspace / f'{role}.dat')
+                 for role in ('param_card', 'run_card', 'process_card')}
+    script = workspace / 'run_events.sh'
+    client = FakeClient([_finish_response(
+        'prepare_cards', artifacts=artifacts,
+        proposed_job={'script': str(script), 'cwd': str(workspace)},
+    )])
+    controller = _controller(tmp_path, client)
+    controller.task.update(user_request='Previous wording', parameter_form={})
+    controller.task['runtime']['require_card_review'] = False  # Scripted card-agent artifact reply.
+    for path in [*(Path(name) for name in artifacts.values()), script]:
+        path.write_text('', encoding='utf-8')
+    process = 'p p > z, z > e+ e- QED=1'
+    request = {'simulation': {'process': process}, 'production': {'qed_order': 2}}
+    effective_text = 'Do not allow QCD vertices anywhere in the process.'
+    state = {'task_id': 't', 'workspace': str(workspace), 'user_request': effective_text,
+             'request': request, 'request_sha256': json_fingerprint(request),
+             'parameter_confirmation': 'confirmed'}
+    assert controller.node_prepare_cards(state)['stage'] == 'inject_fixture'
+    rows = [json.loads(line) for line in controller.store.trajectory_path.read_text(encoding='utf-8').splitlines()]
+    first_prompt = next(row['messages'][1]['content'] for row in rows if row['kind'] == 'model_request')
+    assert effective_text in first_prompt and process in first_prompt
+    assert 'Previous wording' not in first_prompt
+
+
 def test_check_cards_needs_review_then_dispositions(tmp_path, monkeypatch):
     """needs_review routes to dispositions; a complete topic set returns to launch."""
     topics = ['beam_energy', 'pdf_set', 'jet_cut']
@@ -163,6 +319,30 @@ def test_check_cards_needs_review_then_dispositions(tmp_path, monkeypatch):
     resolved = controller.node_dispositions({**pending, 'task_id': 't'})
     assert resolved['stage'] == 'launch' and resolved['dispositioned'] == [3]
     assert len(resolved['dispositions']) == 3 and client.calls == 1
+
+@pytest.mark.parametrize('state,failed', [
+    ({}, False),
+    ({'request': {'simulation': 'unreadable snapshot'}}, False),
+    ({'request': {'simulation': {'model': {'family': 'outside checker'},
+                                 'process': 'e+ e- > mu+ mu-'}}}, False),
+    ({'request': {'simulation': {'process': 'e+ e- > mu+ mu-'}}}, False),
+    ({'request': {'simulation': {}}}, True),
+    ({'request': {'simulation': {'process': 'e+ e- > mu+ mu-',
+                                 'model': {'model_id': 'SMEFTsim_U35_MwScheme_UFO',
+                                           'flavour_scheme': 'MFV'}}}}, True),
+], ids=['missing', 'invalid-envelope', 'needs-review', 'valid', 'failed-spec', 'model-selection-conflict'])
+def test_job_failure_is_attributed_only_to_a_failed_spec(state, failed):
+    assert checks.request_spec_failed(state) is failed
+
+
+def test_unavailable_catalog_is_not_attributed_to_planning(monkeypatch):
+    def unavailable_catalog(*args):
+        raise CatalogError('CATALOG_UNAVAILABLE', 'catalog unreadable')
+
+    monkeypatch.setattr('nsbi_agent.tools.spec.load_catalog', unavailable_catalog)
+    state = {'request': {'simulation': {'process': 'e+ e- > mu+ mu-'}}}
+    assert not checks.request_spec_failed(state)
+
 
 def test_await_job_routes_finished_and_lost(tmp_path, monkeypatch):
     """A finished job continues to check_sample; a lost job returns to prepare_cards."""

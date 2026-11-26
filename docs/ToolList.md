@@ -29,3 +29,7 @@ Artifact readers use absolute paths. This command fills the example templates wi
 ```
 
 The JSON files in `examples/` use `{PROJECT_ROOT}` and `{EXAMPLE_OUTPUT}` as template tokens. `prepare_examples.py` writes runnable inputs to `.cache/examples/`; the checker APIs themselves receive explicit file paths. Full contracts, units and defaults are in the parameter list.
+
+## Local manual lookup
+
+Planner and Card Agent can call `search_manual(query, section)` for `commands`, `run_card`, `workflow`, or all three. The offline keyword index combines the installed MG5 2.9.27 command help and native LO run-card registry with the current editable fields, supported cut mappings and the request-parameter table. MG5 native defaults and workflow settings have separate sources. Each query returns up to three cited excerpts in 2,400 characters. Each stage retains the latest three lookup responses in full. The corpus excludes task records and reference answers. Rebuild the pinned MG5 data with `.tools/mg5-venv/bin/python scripts/build_mg5_manual.py`; see `docs/third_party/MadGraph-NCSA.txt`.

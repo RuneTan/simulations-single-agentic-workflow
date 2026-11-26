@@ -1,0 +1,829 @@
+{
+  "commands": {
+    "add": "-- generate diagrams for a process and add to existing processes\n   OR merge two model\n\n-- generate diagrams for a process and add to existing processes\nGeneral leading-order syntax:\n o add process INITIAL STATE > REQ S-CHANNEL > FINAL STATE $ EXCL S-CHANNEL / FORBIDDEN PARTICLES COUP1=ORDER1 COUP2=ORDER2 @N\n o Example: add process l+ vl > w+ > l+ vl a $ z / a h QED=3 QCD=0 @1\n > Alternative required s-channels can be separated by \"|\":\n   b b~ > W+ W- | H+ H- > ta+ vt ta- vt~\n > If no coupling orders are given, MG5 will try to determine\n   orders to ensure maximum number of QCD vertices.\n > Note that if there are more than one non-QCD coupling type,\n   coupling orders need to be specified by hand.\nDecay chain syntax:\n o core process, decay1, (decay2, (decay2', ...)), ...  etc\n o Example: add process p p > t~ t QED=0, (t~ > W- b~, W- > l- vl~), t > j j b @2\n > Note that identical particles will all be decayed.\nLoop processes syntax:\n o core process [ <NLO_mode=> LoopOrder1 LoopOrder2 ... ] SQUAREDCOUPi=ORDERi\n o Example: add process p p > t~ t QED=0 QCD=2 [ all= QCD ] QCD=6\n > Notice that in this format, decay chains are not allowed.\n > The LoopOrder(s) defined specify the kind of loops to consider (only QCD for now).\n > The coupling restrictions before '[' restrict the orders of born *amplitudes*.\n   So that in the example above QCD=2 restricts the born amplitude to have at\n   most QCD=2 and loop amplitudes at most QCD=2+2 (because QCD loops are considered)\n > The coupling restrictions after ']' restrict the orders of the matrix element,\n   namely the squared amplitudes. In the example above QCD=6 correspond to born\n   amplitudes with QCD=2 squared against loop amplitudes with QCD=4, adding up to 6.\n > The optional <NLO_mode=> can be any of the following ('all=' by default if absent):\n     all=   : Generate all the real-emission and loop diagrams, ready for aMC@NLO runs.\n     virt=  : Generate only the loop diagrams, read for MadLoop standalone checks/runs.\n     real=  : Generate only the real-emission diagrams, for use with alternative OLP.\n > For processes without born amplitudes (i.e. loop-induced like g g > z), please use\n   the 'virt=' NLO mode. aMC@NLO cannot integrate these processes, but standalone MadLoop5\n   can still handle these.\n--  merge two model to create a new one\nsyntax:\n o add model MODELNAME [OPTIONS]\n o Example: add model taudecay\n > Merge the two model in a single one. If that same merge was done before.\n > Just reload the previous merge. (WARNING: This doesn't check if those model are modified)\n > Options:\n   --output=  : Specify the name of the directory where the merge is done.\n                This allow to do \"import NAME\" to load that merge.\n   --recreate : Force to recreated the merge model even if the merge model directory already exists.",
+    "check": "syntax: check [full|timing|stability|profile|permutation|gauge|lorentz|brs|cms] [param_card] process_definition [--energy=] [--split_orders=] [--reduction=]\n-- check a process or set of processes.\nGeneral options:\no full:\n   Perform all four checks described below:\n   permutation, brs, gauge and lorentz_invariance.\no permutation:\n   Check that the model and MG5 are working properly\n   by generating permutations of the process and checking\n   that the resulting matrix elements give the same value.\no gauge:\n   Check that processes are gauge invariant by\n   comparing Feynman and unitary gauges.\n   This check is, for now, not available for loop processes.\no brs:\n   Check that the Ward identities are satisfied if the\n   process has at least one massless gauge boson as an\n   external particle.\no lorentz_invariance:\n   Check that the amplitude is lorentz invariant by\n   comparing the amplitiude in different frames\no cms:\n   Check the complex mass scheme consistency by comparing\n   it to the narrow width approximation in the off-shell\n   region of detected resonances and by progressively\n   decreasing the width. Additional options for this check are:\n    --offshellness=f : f is a positive or negative float specifying\n      the distance from the pole as f*particle_mass. Default is 10.0\n    --seed=i : to force a specific RNG integer seed i (default is fixed to 0)\n    --cms=order1&order2;...,p1->f(p,lambdaCMS)&p2->f2(p,lambdaCMS);...\n      'order_i' specifies the expansion orders considered for the test.\n      The substitution lists specifies how internal parameter must be modified\n      with the width scaling 'lambdaCMS'. The default value for this option is:\n        --cms=QED&QCD,aewm1->10.0/lambdaCMS&as->0.1*lambdaCMS\n      The number of order and parameters don't have to be the same.\n      The scaling must be specified so that one occurrence of the coupling order.\n      brings in exactly one power of lambdaCMS.\n    --recompute_width= never|first_time|always|auto\n      Decides when to use MadWidth to automatically recompute the width\n      'auto' (default) let MG5 chose the most appropriate behavior.\n      'never' uses the default width value for lambdaCMS=1.0.\n      'first_time' uses MadWidth to compute the width for lambdaCMS=1.0.\n      'first_time' and 'never' assume linear scaling of the widths with lambdaCMS\n      'always' uses MadWidth to compute the widths for all values of lambdaCMS\n               the test relies on linear scaling of the width, so 'always' is\n               only for double-checks\n    --lambdaCMS = <python_list> : specifies the list of lambdaCMS values to\n      use for the test. For example: '[(1/2.0)**exp\\ for\\ exp\\ in\\ range(0,20)]'\n      In the list expression, you must escape spaces. Also, this option\n      *must* appear last in the otpion list. Finally, the default value is '1.0e-6'\n      for which an optimal list of progressive values is picked up to 1.0e-6\n    --show_plot = True or False: Whether to show plot during analysis (default is True)\n    --report = concise or full: Whether return a concise or full report.\nComments\n > If param_card is given, that param_card is used\n   instead of the default values for the model.\n   If that file is an (LHE) event file. The param_card of the banner\n   is used and the first event compatible with the requested process\n   is used for the computation of the square matrix elements\n > \"--energy=\" allows to change the default value of sqrt(S).\n > Except for the 'gauge' test, all checks above are also\n   available for loop processes with ML5 ('virt=' mode)\nExample: check full p p > j j\nUsing leshouches file as input\n    use the option --events=PATH\n      zipped file are not supported\n      to loop over the file use the option --skip_evt=X\n\nOptions for loop processes only:\no timing:\n   Generate and output a process and returns detailed\n   information about the code and a timing benchmark.\no stability:\n   Generate and output a process and returns detailed\n   statistics about the numerical stability of the code.\no profile:\n   Performs both the timing and stability analysis at once\n   and outputs the result in a log file without prompting\n   it to the user.\nComments\n > These checks are only available for ML5 ('virt=' mode)\n > For the 'profile' and 'stability' checks, you can chose\n   how many PS points should be used for the statistic by\n   specifying it as an integer just before the [param_card]\n   optional argument.\n > Notice multiparticle labels cannot be used with these checks.\n > \"--reduction=\" allows to change what reduction methods should be used.\n > \"--split_orders=\" allows to change what specific combination of coupling orders to consider.\n > For process syntax, please see help generate.\n > In order to save the directory generated or the reuse an existing one\n   previously generated with the check command, one can add the '-reuse'\n   keyword just after the specification of the type of check desired.\nExample: check profile g g > t t~ [virt=QCD]",
+    "compute_widths": "syntax: calculate_width PART [other particles] [OPTIONS]\n  Computes the width and partial width for a set of particles\n  Returns a valid param_card with this information.\n\n  PART: name of the particle you want to calculate width\n        you can enter either the name or pdg code.\n\n  Various options:\n\n  --body_decay=X: Parameter to control the precision of the computation\n        if X is an integer, we compute all channels up to X-body decay.\n        if X <1, then we stop when the estimated error is lower than X.\n        if X >1 BUT not an integer, then we X = N + M, with M <1 and N an integer\n              We then either stop at the N-body decay or when the estimated error is lower than M.\n        default: 4.0025\n  --min_br=X: All channel which are estimated below this value will not be integrated numerically.\n        default: precision (decimal part of the body_decay options) divided by four\n  --precision_channel=X: requested numerical precision for each channel\n        default: 0.01\n  --path=X: path for param_card\n        default: take value from the model\n  --output=X: path where to write the resulting card.\n        default: overwrite input file. If no input file, write it in the model directory\n  --nlo: Compute NLO width [if the model support it]\n\n example: calculate_width h --body_decay=2 --output=./param_card",
+    "convert": "syntax: convert model FULLPATH\nmodify (in place) the UFO model to make it compatible with both python2 and python3",
+    "customize_model": "syntax: customize_model --save=NAME\n--  Open an invite where you options to tweak the model.\n    If you specify the option --save=NAME, this tweak will be\n    available for future import with the command 'import model XXXX-NAME'",
+    "define": "-- define a multiparticle\nSyntax:  define multipart_name [=] part_name_list\nExample: define p = g u u~ c c~ d d~ s s~ b b~\nSpecial syntax: Use | for OR (used for required s-channels)\nSpecial syntax: Use / to remove particles. Example: define q = p / g",
+    "display": "syntax: display particles|interactions|processes|diagrams|diagrams_text|multiparticles|couplings|lorentz|checks|parameters|options|coupling_order|variable|modellist\n-- display a the status of various internal state variables\n   for particles/interactions you can specify the name or id of the\n   particles/interactions to receive more details information.\n   Example: display particles e+.\n > For \"checks\", can specify only to see failed checks.\n > For \"diagrams\", you can specify where the file will be written.\n   Example: display diagrams ./",
+    "generate": "-- generate diagrams for a given process\nGeneral leading-order syntax:\n o generate INITIAL STATE > REQ S-CHANNEL > FINAL STATE $ EXCL S-CHANNEL / FORBIDDEN PARTICLES COUP1=ORDER1 COUP2^2=ORDER2 @N\n o Example: generate l+ vl > w+ > l+ vl a $ z / a h QED<=3 QCD=0 @1\n > Alternative required s-channels can be separated by \"|\":\n   b b~ > W+ W- | H+ H- > ta+ vt ta- vt~\n > If no coupling orders are given, MG5 will try to determine\n   orders to ensure maximum number of QCD vertices.\n > Desired coupling orders combination can be specified directly for\n   the squared matrix element by appending '^2' to the coupling name.\n   For example, 'p p > j j QED^2==2 QCD^2==2' selects the QED-QCD\n   interference terms only. The other two operators '<=' and '>' are\n   supported. Finally, a negative value COUP^2==-I refers to the\n   N^(-I+1)LO term in the expansion of the COUP order.\n > allowed coupling operator are: \"==\", \"=\", \"<=\" and \">\".\n    \"==\" request exactly that number of coupling while \"=\" is interpreted as \"<=\".\n > To generate a second process use the \"add process\" command\nDecay chain syntax:\n o core process, decay1, (decay2, (decay2', ...)), ...  etc\n o Example: generate p p > t~ t QED=0, (t~ > W- b~, W- > l- vl~), t > j j b @2\n > Note that identical particles will all be decayed.\nLoop processes syntax:\n o core process [ <NLO_mode=> LoopOrder1 LoopOrder2 ... ] SQUAREDCOUPi=ORDERi\n o Example: generate p p > t~ t QED=0 QCD=2 [ all= QCD ] QCD=6\n > Notice that in this format, decay chains are not allowed.\n > The LoopOrder(s) defined specify the kind of loops to consider (only QCD for now).\n > The coupling restrictions before '[' restrict the orders of born *amplitudes*.\n   So that in the example above QCD=2 restricts the born amplitude to have at\n   most QCD=2 and loop amplitudes at most QCD=2+2 (because QCD loops are considered)\n > The coupling restrictions after ']' restrict the orders of the matrix element,\n   namely the squared amplitudes. In the example above QCD=6 correspond to born\n   amplitudes with QCD=2 squared against loop amplitudes with QCD=4, adding up to 6.\n > The optional <NLO_mode=> can be any of the following ('all=' by default if absent):\n     all=   : Generate all the real-emission and loop diagrams, ready for aMC@NLO runs.\n     virt=  : Generate only the loop diagrams, read for MadLoop standalone checks/runs.\n     real=  : Generate only the real-emission diagrams, for use with alternative OLP.\n > For processes without born amplitudes (i.e. loop-induced like g g > z), please use\n   the 'virt=' NLO mode. aMC@NLO cannot integrate these processes, but standalone MadLoop5\n   can still handle these.",
+    "help": "-- access to the in-line help\nsyntax: help",
+    "history": "-- interact with the command history.\nsyntax: history [FILEPATH|clean|.]\n > If FILEPATH is '.' and 'output' is done,\n   Cards/proc_card_mg5.dat will be used.\n > If FILEPATH is omitted, the history will be output to stdout.\n   \"clean\" will remove all entries from the history.",
+    "import": "syntax: import model_v4|model|proc_v4|command|banner FILENAME\n-- imports file(s) in various formats\n\n   import model MODEL[-RESTRICTION] [OPTIONS]:\n      Import a UFO model.\n      MODEL should be a valid UFO model name\n      Model restrictions are specified by MODEL-RESTRICTION\n        with the file restrict_RESTRICTION.dat in the model dir.\n        By default, restrict_default.dat is used.\n        Specify model_name-full to get unrestricted model.\n      '--modelname' keeps the original particle names for the model\n\n      Type 'display modellist' to have the list of all model available.\n\n   import model_v4 MODEL [--modelname] :\n      Import an MG4 model.\n      Model should be the name of the model\n      or the path to theMG4 model directory\n      '--modelname' keeps the original particle names for the model\n\n   import proc_v4 [PATH] :\n      Execute MG5 based on a proc_card.dat in MG4 format.\n      Path to the proc_card is optional if you are in a\n      madevent directory\n\n   import command PATH :\n      Execute the list of command in the file at PATH\n\n   import banner PATH  [--no_launch]:\n      Rerun the exact same run define in the valid banner.",
+    "install": "syntax: install Delphes|MadAnalysis4|ExRootAnalysis|update|Golem95|QCDLoop|maddm|maddump|looptools|MadSTR|pythia8|zlib|boost|lhapdf6|lhapdf5|collier|hepmc|mg5amc_py8_interface|ninja|oneloop|MadAnalysis5\n-- Download the last version of the program and install it\n   locally in the current MadGraph5_aMC@NLO version. In order to have\n   a successful installation, you will need to have an up-to-date\n   F77 and/or C and Root compiler.\n\n   When installing any of the following programs:\n     pythia8, zlib, boost, lhapdf6, lhapdf5, collier, hepmc, mg5amc_py8_interface, ninja, oneloop, MadAnalysis5\n   The following options are available:\n     --force        Overwrite without asking any existing installation.\n     --keep_source  Keep a local copy of the sources of the tools MG5_aMC installed from.\n\n   \"install update\"\n   check if your MG5 installation is the latest one.\n   If not it load the difference between your current version and the latest one,\n   and apply it to the code. Two options are available for this command:\n     -f: didn't ask for confirmation if it founds an update.\n     --timeout=: Change the maximum time allowed to reach the server.",
+    "launch": "syntax: launch <dir_path> <options>\n-- execute the aMC@NLO/madevent/standalone/pythia8 output present in dir_path\nBy default, dir_path points to the last created directory.\n(for pythia8, it should be the Pythia 8 main directory)\n\nLaunch on madevent/pythia8/standalone outputs:\n o Example: launch PROC_sm_1 --name=run2\n o Example: launch ../pythia8\n > Options:\n     -h, --help            show this help message and exit\n     -f, --force           Use the card present in the directory in order\n                           to launch the different program\n     -n NAME, --name=NAME  Provide a name to the run (for madevent run)\n     -c, --cluster         submit the job on the cluster\n     -m, --multicore       submit the job on multicore core\n     -i, --interactive     Use Interactive Console [if available]\n     -s LASTSTEP, --laststep=LASTSTEP\n                           last program run in MadEvent run.\n                           [auto|parton|pythia|pgs|delphes]\n\nLaunch on MadLoop standalone output:\n o Example: launch PROC_loop_sm_1 -f\n > Simple check of a single Phase-space points.\n > You will be asked whether you want to edit the MadLoop\n   and model param card as well as the PS point, unless\n   the -f option is specified. All other options are\n   irrelevant for this kind of launch.\n\nLaunch on aMC@NLO output:\n > launch <dir_path> <mode> <options>\n o Example: launch MyProc aMC@NLO -f -p",
+    "open": "syntax: open FILE\n-- open a file with the appropriate editor.\n   If FILE belongs to index.html, param_card.dat, run_card.dat\n   the path to the last created/used directory is used\n   The program used to open those files can be chosen in the\n   configuration file ./input/mg5_configuration.txt",
+    "output": "syntax: output [madevent|standalone|standalone_msP|standalone_msF|matrix|standalone_rw|madweight|standalone_cpp|pythia8|aloha|matchbox_cpp|matchbox] [path|.|auto] [options]\n-- Output any generated process(es) to file.\n   Default mode is madevent. Default path is '.' or auto.\n   mode:\n   - For MadLoop and aMC@NLO runs, there is only one mode and\n     it is set by default.\n   - If mode is madevent, create a MadEvent process directory.\n   - If mode is standalone, create a Standalone directory\n   - If mode is matrix, output the matrix.f files for all\n     generated processes in directory \"path\".\n   - If mode is standalone_cpp, create a standalone C++\n     directory in \"path\".\n   - If mode is pythia8, output all files needed to generate\n     the processes using Pythia 8. The files are written in\n     the Pythia 8 directory (default).\n     NOTE: The Pythia 8 directory is set in the ./input/mg5_configuration.txt\n   - If mode is aloha: Special syntax output:\n     syntax: aloha [ROUTINE] [--options]\n     valid options for aloha output are:\n      --format=Fortran|Python|Cpp : defining the output language\n      --output= : defining output directory\n   path: The path of the process directory.\n     If you put '.' as path, your pwd will be used.\n     If you put 'auto', an automatic directory PROC_XX_n will be created.\n   options:\n      -f: force cleaning of the directory if it already exists\n      -d: specify other MG/ME directory\n      -noclean: no cleaning performed in \"path\".\n      -nojpeg: no jpeg diagrams will be generated.\n      --noeps=True: no jpeg and eps diagrams will be generated.\n      -name: the postfix of the main file in pythia8 mode.\n      --jamp_optim=[True|False]: [madevent(default:True)|standalone(default:False)] allows a more efficient code computing the color-factor.\n      --t_strategy: [madevent] allows to change ordering strategy for t-channel.\n      --hel_recycling=False: [madevent] forbids helicity recycling optimization\n   Examples:\n       output\n       output standalone MYRUN -f\n       output pythia8 ../pythia8/ -name qcdprocs",
+    "set": "-- set options for generation or output.\nsyntax: set <option_name> <option_value>\nPossible options are:\ngroup_subprocesses,ignore_six_quark_processes,stdout_level\nfortran_compiler,cpp_compiler,loop_optimized_output\ncomplex_mass_scheme,gauge,EWscheme\nmax_npoint_for_channel,max_t_for_channel,zerowidth_tchannel\nDetails of each option:\ngroup_subprocesses True/False/Auto:\n > (default Auto) Smart grouping of subprocesses into\n   directories, mirroring of initial states, and\n   combination of integration channels.\n > Example: p p > j j j w+ gives 5 directories and 184 channels\n   (cf. 65 directories and 1048 channels for regular output)\n > Auto means False for decay computation and True for collisions.\nignore_six_quark_processes multi_part_label\n > (default none) ignore processes with at least 6 of any\n   of the quarks given in multi_part_label.\n > These processes give negligible contribution to the\n   cross section but have subprocesses/channels.\nstdout_level DEBUG|INFO|WARNING|ERROR|CRITICAL\n > change the default level for printed information\nfortran_compiler NAME\n > (default None) Force a specific fortran compiler.\n   If None, it tries first g77 and if not present gfortran\n   but loop output use gfortran.\nloop_optimized_output True|False\n > Exploits the open loop thechnique for considerable\n   improvement.\n > CP relations among helicites are detected and the helicity\n   filter has more potential.\nloop_color_flows True|False\n > Only relevant for the loop optimized output.\n > Reduces the loop diagrams at the amplitude level\n   rendering possible the computation of the loop amplitude\n   for a fixed color flow or color configuration.\n > This option can considerably slow down the loop ME\n   computation time, especially when summing over all color\n   and helicity configuration, hence turned off by default.\ngauge unitary|Feynman|axial\n > (default unitary) choose the gauge of the non QCD part.\n > For loop processes, only Feynman gauge is employable.\ncomplex_mass_scheme True|False\n > (default False) Set complex mass scheme.\n > Complex mass scheme is not yet supported for loop processes.\ntimeout VALUE\n > (default 20) Seconds allowed to answer questions.\n > Note that pressing tab always stops the timer.\ncluster_temp_path PATH\n > (default None) [Used in Madevent Output]\n > Allow to perform the run in PATH directory\n > This allow to not run on the central disk.\n > This is not used by condor cluster (since condor has\n   its own way to prevent it).\nmg5amc_py8_interface_path PATH\n > Necessary when showering events with Pythia8 from Madevent.\nOLP ProgramName\n > (default 'MadLoop') [Used for virtual generation]\n > Chooses what One-Loop Program to use for the virtual\n > matrix element generation via the BLAH accord.\noutput_dependencies <mode>\n > (default 'external') [Use for NLO outputs]\n > Choses how the external dependences (such as CutTools)\n > of NLO outputs are handled. Possible values are:\n     o external: Some of the libraries the output depends\n       on are links to their installation in MG5 root dir.\n     o internal: All libraries the output depends on are\n       copied and compiled locally in the output directory.\n     o environment_paths: The location of all libraries the\n       output depends on should be found in your env. paths.\nmax_npoint_for_channel <value>\n > (default '0') [Used ONLY for loop-induced outputs with madevent]\n > Sets the maximum 'n' of n-points loops to be used for\n > setting up the integration multichannels.\n > The default value of zero automatically picks the apparent\n > appropriate choice which is to sometimes pick box loops\n > but never higher n-points ones.\nmax_t_for_channel <value>\n > (default '0') [Used ONLY for tree-level output with madevent]\n > Forbids the inclusion of channel of integration with more than X\n > T channel propagators. Such channel can sometimes be quite slow to integrate\nzerowidth_tchannel <value>\n > (default: True) [Used ONLY for tree-level output with madevent]\n > set the width to zero for all T-channel propagator --no impact on complex-mass scheme mode\nauto_convert_model <value>\n > (default: False) If set on True any python2 UFO model will be automatically converted to pyton3 format",
+    "shell": "-- run the shell command CMD and catch output\nsyntax: shell CMD (or ! CMD)",
+    "tutorial": "syntax: tutorial [aMCatNLO|stop|MadLoop|MadGraph5]\n-- start/stop the MG5 tutorial mode (or stop any other mode)\n-- aMCatNLO: start aMC@NLO tutorial mode\n-- MadLoop: start MadLoop tutorial mode"
+  },
+  "run_card": {
+    "E_max_pdg": {
+      "source": "madgraph/various/banner.py:RunCardLO",
+      "text": "MG5 native default: {}"
+    },
+    "E_min_pdg": {
+      "source": "madgraph/various/banner.py:RunCardLO",
+      "text": "MG5 native default: {}"
+    },
+    "Emax4pdg": {
+      "source": "madgraph/various/banner.py:RunCardLO",
+      "text": "MG5 native default: [-1.0]"
+    },
+    "Emin4pdg": {
+      "source": "madgraph/various/banner.py:RunCardLO",
+      "text": "MG5 native default: [0.0]"
+    },
+    "SDE_strategy": {
+      "source": "madgraph/various/banner.py:RunCardLO",
+      "text": "MG5 native default: 1"
+    },
+    "aloha_flag": {
+      "source": "madgraph/various/banner.py:RunCardLO",
+      "text": "global fortran compilation flag, suggestion: -ffast-math MG5 native default: ''"
+    },
+    "alpsfact": {
+      "source": "madgraph/various/banner.py:RunCardLO",
+      "text": "MG5 native default: 1.0"
+    },
+    "asrwgtflavor": {
+      "source": "madgraph/various/banner.py:RunCardLO",
+      "text": "highest quark flavor for a_s reweighting in MLM MG5 native default: 5"
+    },
+    "auto_ptj_mjj": {
+      "source": "madgraph/various/banner.py:RunCardLO",
+      "text": "MG5 native default: True"
+    },
+    "bias_module": {
+      "source": "Template/LO/Cards/run_card.dat:78 + madgraph/various/banner.py:RunCardLO",
+      "text": "Bias type of bias, [None, ptj_bias, -custom_folder-] MG5 native default: 'None'"
+    },
+    "bias_parameters": {
+      "source": "Template/LO/Cards/run_card.dat:79 + madgraph/various/banner.py:RunCardLO",
+      "text": "Specifies the parameters of the module. MG5 native default: {}"
+    },
+    "boost_event": {
+      "source": "madgraph/various/banner.py:RunCardLO",
+      "text": "allow to boost the full event. The boost put at rest the sume of 4-momenta of the particle selected by the filter defined here. example going to the higgs rest frame: lambda p: p.pid==25 MG5 native default: 'False'"
+    },
+    "bwcutoff": {
+      "source": "Template/LO/Cards/run_card.dat:89 + madgraph/various/banner.py:RunCardLO",
+      "text": "(M+/-bwcutoff*Gamma) MG5 native default: 15.0"
+    },
+    "chcluster": {
+      "source": "madgraph/various/banner.py:RunCardLO",
+      "text": "MG5 native default: False"
+    },
+    "clusinfo": {
+      "source": "madgraph/various/banner.py:RunCardLO",
+      "text": "MG5 native default: True"
+    },
+    "cut_decays": {
+      "source": "Template/LO/Cards/run_card.dat:94 + madgraph/various/banner.py:RunCardLO",
+      "text": "Cut decay products MG5 native default: False"
+    },
+    "cutuse": {
+      "source": "Template/LO/Cards/run_card.dat:195 + madgraph/various/banner.py:RunCardLO",
+      "text": "reject event if fails any (0) / all (1) jet pt cuts MG5 native default: 0"
+    },
+    "d": {
+      "source": "madgraph/various/banner.py:RunCardLO",
+      "text": "MG5 native default: 1.0"
+    },
+    "deltaeta": {
+      "source": "Template/LO/Cards/run_card.dat:234 + madgraph/various/banner.py:RunCardLO",
+      "text": "minimum rapidity for two jets in the WBF case MG5 native default: 0.0"
+    },
+    "dparameter": {
+      "source": "madgraph/various/banner.py:RunCardLO",
+      "text": "MG5 native default: 0.4"
+    },
+    "draa": {
+      "source": "Template/LO/Cards/run_card.dat:132 + madgraph/various/banner.py:RunCardLO",
+      "text": "min distance between gammas MG5 native default: 0.4"
+    },
+    "draamax": {
+      "source": "Template/LO/Cards/run_card.dat:142 + madgraph/various/banner.py:RunCardLO",
+      "text": "max distance between gammas MG5 native default: -1.0"
+    },
+    "drab": {
+      "source": "Template/LO/Cards/run_card.dat:136 + madgraph/various/banner.py:RunCardLO",
+      "text": "min distance between gamma and b MG5 native default: 0.0"
+    },
+    "drabmax": {
+      "source": "Template/LO/Cards/run_card.dat:146 + madgraph/various/banner.py:RunCardLO",
+      "text": "max distance between gamma and b MG5 native default: -1.0"
+    },
+    "draj": {
+      "source": "Template/LO/Cards/run_card.dat:134 + madgraph/various/banner.py:RunCardLO",
+      "text": "min distance between gamma and jet MG5 native default: 0.4"
+    },
+    "drajmax": {
+      "source": "Template/LO/Cards/run_card.dat:144 + madgraph/various/banner.py:RunCardLO",
+      "text": "max distance between gamma and jet MG5 native default: -1.0"
+    },
+    "dral": {
+      "source": "Template/LO/Cards/run_card.dat:138 + madgraph/various/banner.py:RunCardLO",
+      "text": "min distance between gamma and lepton MG5 native default: 0.4"
+    },
+    "dralmax": {
+      "source": "Template/LO/Cards/run_card.dat:148 + madgraph/various/banner.py:RunCardLO",
+      "text": "maxdistance between gamma and lepton MG5 native default: -1.0"
+    },
+    "drbb": {
+      "source": "Template/LO/Cards/run_card.dat:130 + madgraph/various/banner.py:RunCardLO",
+      "text": "min distance between b's MG5 native default: 0.0"
+    },
+    "drbbmax": {
+      "source": "Template/LO/Cards/run_card.dat:140 + madgraph/various/banner.py:RunCardLO",
+      "text": "max distance between b's MG5 native default: -1.0"
+    },
+    "drbj": {
+      "source": "Template/LO/Cards/run_card.dat:133 + madgraph/various/banner.py:RunCardLO",
+      "text": "min distance between b and jet MG5 native default: 0.0"
+    },
+    "drbjmax": {
+      "source": "Template/LO/Cards/run_card.dat:143 + madgraph/various/banner.py:RunCardLO",
+      "text": "max distance between b and jet MG5 native default: -1.0"
+    },
+    "drbl": {
+      "source": "Template/LO/Cards/run_card.dat:137 + madgraph/various/banner.py:RunCardLO",
+      "text": "min distance between b and lepton MG5 native default: 0.0"
+    },
+    "drblmax": {
+      "source": "Template/LO/Cards/run_card.dat:147 + madgraph/various/banner.py:RunCardLO",
+      "text": "max distance between b and lepton MG5 native default: -1.0"
+    },
+    "drjj": {
+      "source": "Template/LO/Cards/run_card.dat:129 + madgraph/various/banner.py:RunCardLO",
+      "text": "min distance between jets MG5 native default: 0.4"
+    },
+    "drjjmax": {
+      "source": "Template/LO/Cards/run_card.dat:139 + madgraph/various/banner.py:RunCardLO",
+      "text": "max distance between jets MG5 native default: -1.0"
+    },
+    "drjl": {
+      "source": "Template/LO/Cards/run_card.dat:135 + madgraph/various/banner.py:RunCardLO",
+      "text": "min distance between jet and lepton MG5 native default: 0.4"
+    },
+    "drjlmax": {
+      "source": "Template/LO/Cards/run_card.dat:145 + madgraph/various/banner.py:RunCardLO",
+      "text": "max distance between jet and lepton MG5 native default: -1.0"
+    },
+    "drll": {
+      "source": "Template/LO/Cards/run_card.dat:131 + madgraph/various/banner.py:RunCardLO",
+      "text": "min distance between leptons MG5 native default: 0.4"
+    },
+    "drllmax": {
+      "source": "Template/LO/Cards/run_card.dat:141 + madgraph/various/banner.py:RunCardLO",
+      "text": "max distance between leptons MG5 native default: -1.0"
+    },
+    "dsqrt_q2fact1": {
+      "source": "Template/LO/Cards/run_card.dat:51 + madgraph/various/banner.py:RunCardLO",
+      "text": "fixed fact scale for pdf1 MG5 native default: 91.188"
+    },
+    "dsqrt_q2fact2": {
+      "source": "Template/LO/Cards/run_card.dat:52 + madgraph/various/banner.py:RunCardLO",
+      "text": "fixed fact scale for pdf2 MG5 native default: 91.188"
+    },
+    "dynamical_scale_choice": {
+      "source": "Template/LO/Cards/run_card.dat:53 + madgraph/various/banner.py:RunCardLO",
+      "text": "Choose one of the preselected dynamical choices '-1' is based on CKKW back clustering (following feynman diagram).\n '1' is the sum of transverse energy.\n '2' is HT (sum of the transverse mass)\n '3' is HT/2\n '4' is the center of mass energy MG5 native default: -1"
+    },
+    "ea": {
+      "source": "madgraph/various/banner.py:RunCardLO",
+      "text": "MG5 native default: 0.0"
+    },
+    "eamax": {
+      "source": "madgraph/various/banner.py:RunCardLO",
+      "text": "MG5 native default: -1.0"
+    },
+    "eb": {
+      "source": "madgraph/various/banner.py:RunCardLO",
+      "text": "MG5 native default: 0.0"
+    },
+    "ebeam1": {
+      "source": "Template/LO/Cards/run_card.dat:35 + madgraph/various/banner.py:RunCardLO",
+      "text": "beam 1 total energy in GeV MG5 native default: 6500.0"
+    },
+    "ebeam2": {
+      "source": "Template/LO/Cards/run_card.dat:36 + madgraph/various/banner.py:RunCardLO",
+      "text": "beam 2 total energy in GeV MG5 native default: 6500.0"
+    },
+    "ebmax": {
+      "source": "madgraph/various/banner.py:RunCardLO",
+      "text": "MG5 native default: -1.0"
+    },
+    "ej": {
+      "source": "madgraph/various/banner.py:RunCardLO",
+      "text": "MG5 native default: 0.0"
+    },
+    "ejmax": {
+      "source": "madgraph/various/banner.py:RunCardLO",
+      "text": "MG5 native default: -1.0"
+    },
+    "el": {
+      "source": "madgraph/various/banner.py:RunCardLO",
+      "text": "MG5 native default: 0.0"
+    },
+    "elmax": {
+      "source": "madgraph/various/banner.py:RunCardLO",
+      "text": "MG5 native default: -1.0"
+    },
+    "epsgamma": {
+      "source": "Template/LO/Cards/run_card.dat:228 + madgraph/various/banner.py:RunCardLO",
+      "text": "epsilon_gamma parameter of eq.(3.4) in hep-ph/9801442 MG5 native default: 1.0"
+    },
+    "eta_max_pdg": {
+      "source": "Template/LO/Cards/run_card.dat:125 + madgraph/various/banner.py:RunCardLO",
+      "text": "rap cut for other particles (syntax e.g. {6: 2.5, 23: 5}) MG5 native default: {}"
+    },
+    "eta_min_pdg": {
+      "source": "Template/LO/Cards/run_card.dat:124 + madgraph/various/banner.py:RunCardLO",
+      "text": "rap cut for other particles (use pdg code). Applied on particle and anti-particle MG5 native default: {}"
+    },
+    "etaa": {
+      "source": "Template/LO/Cards/run_card.dat:118 + madgraph/various/banner.py:RunCardLO",
+      "text": "max rap for the photons MG5 native default: 2.5"
+    },
+    "etaamin": {
+      "source": "Template/LO/Cards/run_card.dat:122 + madgraph/various/banner.py:RunCardLO",
+      "text": "min rap for the photons MG5 native default: 0.0"
+    },
+    "etab": {
+      "source": "Template/LO/Cards/run_card.dat:117 + madgraph/various/banner.py:RunCardLO",
+      "text": "max rap for the b MG5 native default: -1.0"
+    },
+    "etabmin": {
+      "source": "Template/LO/Cards/run_card.dat:121 + madgraph/various/banner.py:RunCardLO",
+      "text": "min rap for the b MG5 native default: 0.0"
+    },
+    "etaj": {
+      "source": "Template/LO/Cards/run_card.dat:116 + madgraph/various/banner.py:RunCardLO",
+      "text": "max rap for the jets MG5 native default: 5.0"
+    },
+    "etajmin": {
+      "source": "Template/LO/Cards/run_card.dat:120 + madgraph/various/banner.py:RunCardLO",
+      "text": "min rap for the jets MG5 native default: 0.0"
+    },
+    "etal": {
+      "source": "Template/LO/Cards/run_card.dat:119 + madgraph/various/banner.py:RunCardLO",
+      "text": "max rap for the charged leptons MG5 native default: 2.5"
+    },
+    "etalmin": {
+      "source": "Template/LO/Cards/run_card.dat:123 + madgraph/various/banner.py:RunCardLO",
+      "text": "min rap for the charged leptons MG5 native default: 0.0"
+    },
+    "etamax4pdg": {
+      "source": "madgraph/various/banner.py:RunCardLO",
+      "text": "MG5 native default: [-1.0] MG5 system-only field."
+    },
+    "etamin4pdg": {
+      "source": "madgraph/various/banner.py:RunCardLO",
+      "text": "MG5 native default: [0.0] MG5 system-only field."
+    },
+    "etaonium": {
+      "source": "madgraph/various/banner.py:RunCardLO",
+      "text": "MG5 native default: 0.6"
+    },
+    "event_norm": {
+      "source": "Template/LO/Cards/run_card.dat:60 + madgraph/various/banner.py:RunCardLO",
+      "text": "average/sum. Normalization of the weight in the LHEF MG5 native default: 'average'"
+    },
+    "fixed_couplings": {
+      "source": "madgraph/various/banner.py:RunCardLO",
+      "text": "MG5 native default: True"
+    },
+    "fixed_fac_scale": {
+      "source": "Template/LO/Cards/run_card.dat:49 + madgraph/various/banner.py:RunCardLO",
+      "text": "if .true. use fixed fac scale define if the factorization scale is fixed or not. You can define instead fixed_fac_scale1 and fixed_fac_scale2 if you want to make that choice per beam MG5 native default: False"
+    },
+    "fixed_fac_scale1": {
+      "source": "madgraph/various/banner.py:RunCardLO",
+      "text": "MG5 native default: False"
+    },
+    "fixed_fac_scale2": {
+      "source": "madgraph/various/banner.py:RunCardLO",
+      "text": "MG5 native default: False"
+    },
+    "fixed_ren_scale": {
+      "source": "Template/LO/Cards/run_card.dat:48 + madgraph/various/banner.py:RunCardLO",
+      "text": "if .true. use fixed ren scale MG5 native default: False"
+    },
+    "frame_id": {
+      "source": "madgraph/various/banner.py:RunCardLO",
+      "text": "MG5 native default: 6 MG5 system-only field."
+    },
+    "global_flag": {
+      "source": "madgraph/various/banner.py:RunCardLO",
+      "text": "global fortran compilation flag, suggestion -fbound-check MG5 native default: '-O'"
+    },
+    "gridpack": {
+      "source": "Template/LO/Cards/run_card.dat:58 + madgraph/various/banner.py:RunCardLO",
+      "text": "True = setting up the grid pack MG5 native default: False"
+    },
+    "gridrun": {
+      "source": "madgraph/various/banner.py:RunCardLO",
+      "text": "MG5 native default: False"
+    },
+    "gseed": {
+      "source": "madgraph/various/banner.py:RunCardLO",
+      "text": "MG5 native default: 0"
+    },
+    "hard_survey": {
+      "source": "madgraph/various/banner.py:RunCardLO",
+      "text": "force to have better estimate of the integral at survey for difficult mode like VBF MG5 native default: 0"
+    },
+    "hel_filtering": {
+      "source": "madgraph/various/banner.py:RunCardLO",
+      "text": "filter in advance the zero helicities when doing helicity per helicity optimization. MG5 native default: True"
+    },
+    "hel_recycling": {
+      "source": "madgraph/various/banner.py:RunCardLO",
+      "text": "allowed to deactivate helicity optimization at run-time --code needed to be generated with such optimization-- MG5 native default: True"
+    },
+    "hel_splitamp": {
+      "source": "madgraph/various/banner.py:RunCardLO",
+      "text": "decide if amplitude aloha call can be splitted in two or not when doing helicity per helicity optimization. MG5 native default: True"
+    },
+    "hel_zeroamp": {
+      "source": "madgraph/various/banner.py:RunCardLO",
+      "text": "decide if zero amplitude can be removed from the computation when doing helicity per helicity optimization. MG5 native default: True"
+    },
+    "highestmult": {
+      "source": "madgraph/various/banner.py:RunCardLO",
+      "text": "MG5 native default: 1"
+    },
+    "ht2max": {
+      "source": "Template/LO/Cards/run_card.dat:217 + madgraph/various/banner.py:RunCardLO",
+      "text": "maximum Ht for the two leading jets MG5 native default: -1.0"
+    },
+    "ht2min": {
+      "source": "Template/LO/Cards/run_card.dat:214 + madgraph/various/banner.py:RunCardLO",
+      "text": "minimum Ht for the two leading jets MG5 native default: 0.0"
+    },
+    "ht3max": {
+      "source": "Template/LO/Cards/run_card.dat:218 + madgraph/various/banner.py:RunCardLO",
+      "text": "maximum Ht for the three leading jets MG5 native default: -1.0"
+    },
+    "ht3min": {
+      "source": "Template/LO/Cards/run_card.dat:215 + madgraph/various/banner.py:RunCardLO",
+      "text": "minimum Ht for the three leading jets MG5 native default: 0.0"
+    },
+    "ht4max": {
+      "source": "Template/LO/Cards/run_card.dat:219 + madgraph/various/banner.py:RunCardLO",
+      "text": "maximum Ht for the four leading jets MG5 native default: -1.0"
+    },
+    "ht4min": {
+      "source": "Template/LO/Cards/run_card.dat:216 + madgraph/various/banner.py:RunCardLO",
+      "text": "minimum Ht for the four leading jets MG5 native default: 0.0"
+    },
+    "htjmax": {
+      "source": "Template/LO/Cards/run_card.dat:211 + madgraph/various/banner.py:RunCardLO",
+      "text": "maximum jet HT=Sum(jet pt) MG5 native default: -1.0"
+    },
+    "htjmin": {
+      "source": "Template/LO/Cards/run_card.dat:210 + madgraph/various/banner.py:RunCardLO",
+      "text": "minimum jet HT=Sum(jet pt) MG5 native default: 0.0"
+    },
+    "ickkw": {
+      "source": "madgraph/various/banner.py:RunCardLO",
+      "text": "'0' for standard fixed order computation.\n'1' for MLM merging activates alphas and pdf re-weighting according to a kt clustering of the QCD radiation. MG5 native default: 0"
+    },
+    "ihtmax": {
+      "source": "Template/LO/Cards/run_card.dat:213 + madgraph/various/banner.py:RunCardLO",
+      "text": "inclusive Ht for all partons (including b) MG5 native default: -1.0"
+    },
+    "ihtmin": {
+      "source": "Template/LO/Cards/run_card.dat:212 + madgraph/various/banner.py:RunCardLO",
+      "text": "inclusive Ht for all partons (including b) MG5 native default: 0.0"
+    },
+    "iseed": {
+      "source": "Template/LO/Cards/run_card.dat:27 + madgraph/various/banner.py:RunCardLO",
+      "text": "rnd seed (0=assigned automatically=default)) MG5 native default: 0"
+    },
+    "isoem": {
+      "source": "Template/LO/Cards/run_card.dat:229 + madgraph/various/banner.py:RunCardLO",
+      "text": "isolate photons from EM energy (photons and leptons) MG5 native default: True"
+    },
+    "issgridfile": {
+      "source": "madgraph/various/banner.py:RunCardLO",
+      "text": "MG5 native default: ''"
+    },
+    "job_strategy": {
+      "source": "madgraph/various/banner.py:RunCardLO",
+      "text": "see appendix of 1507.00020 (page 26) MG5 native default: 0"
+    },
+    "ktdurham": {
+      "source": "madgraph/various/banner.py:RunCardLO",
+      "text": "MG5 native default: -1.0"
+    },
+    "ktscheme": {
+      "source": "madgraph/various/banner.py:RunCardLO",
+      "text": "MG5 native default: 1"
+    },
+    "lhaid": {
+      "source": "Template/LO/Cards/run_card.dat:43 + madgraph/various/banner.py:RunCardLO",
+      "text": "if pdlabel=lhapdf, this is the lhapdf number MG5 native default: 230000"
+    },
+    "lhe_version": {
+      "source": "madgraph/various/banner.py:RunCardLO",
+      "text": "MG5 native default: 3.0"
+    },
+    "lpp1": {
+      "source": "Template/LO/Cards/run_card.dat:33 + madgraph/various/banner.py:RunCardLO",
+      "text": "beam 1 type first beam energy distribution:\n 0: fixed energy\n 1: PDF from proton\n -1: PDF from anti-proton\n 2:photon from proton, 3:photon from electron, 4: photon from muon, 9: PLUGIN MODE MG5 native default: 1"
+    },
+    "lpp2": {
+      "source": "Template/LO/Cards/run_card.dat:34 + madgraph/various/banner.py:RunCardLO",
+      "text": "beam 2 type second beam energy distribution:\n 0: fixed energy\n 1: PDF from proton\n -1: PDF from anti-proton\n 2:photon from proton, 3:photon from electron, 4: photon from muon, 9: PLUGIN MODE MG5 native default: 1"
+    },
+    "mass_ion1": {
+      "source": "madgraph/various/banner.py:RunCardLO",
+      "text": "For heavy ion physics mass in GeV of the ion (of beam 1) MG5 native default: -1.0"
+    },
+    "mass_ion2": {
+      "source": "madgraph/various/banner.py:RunCardLO",
+      "text": "For heavy ion physics mass in GeV of the ion (of beam 2) MG5 native default: -1.0"
+    },
+    "matrix_flag": {
+      "source": "madgraph/various/banner.py:RunCardLO",
+      "text": "global fortran compilation flag, suggestion: -O3 MG5 native default: ''"
+    },
+    "maxjetflavor": {
+      "source": "Template/LO/Cards/run_card.dat:239 + madgraph/various/banner.py:RunCardLO",
+      "text": "Maximum jet pdg code MG5 native default: 4"
+    },
+    "mc_grouped_subproc": {
+      "source": "madgraph/various/banner.py:RunCardLO",
+      "text": "MG5 native default: True"
+    },
+    "me_frame": {
+      "source": "madgraph/various/banner.py:RunCardLO",
+      "text": "choose lorentz frame where to evaluate matrix-element [for non lorentz invariant matrix-element/polarization]:\n  - 0: partonic center of mass\n - 1: Multi boson frame\n - 2 : (multi) scalar frame\n - 3 : user custom MG5 native default: [1, 2]"
+    },
+    "misset": {
+      "source": "Template/LO/Cards/run_card.dat:104 + madgraph/various/banner.py:RunCardLO",
+      "text": "minimum missing Et (sum of neutrino's momenta) MG5 native default: 0.0"
+    },
+    "missetmax": {
+      "source": "Template/LO/Cards/run_card.dat:109 + madgraph/various/banner.py:RunCardLO",
+      "text": "maximum missing Et (sum of neutrino's momenta) MG5 native default: -1.0"
+    },
+    "mmaa": {
+      "source": "Template/LO/Cards/run_card.dat:156 + madgraph/various/banner.py:RunCardLO",
+      "text": "min invariant mass of gamma gamma pair MG5 native default: 0.0"
+    },
+    "mmaamax": {
+      "source": "Template/LO/Cards/run_card.dat:160 + madgraph/various/banner.py:RunCardLO",
+      "text": "max invariant mass of gamma gamma pair MG5 native default: -1.0"
+    },
+    "mmbb": {
+      "source": "Template/LO/Cards/run_card.dat:155 + madgraph/various/banner.py:RunCardLO",
+      "text": "min invariant mass of a b pair MG5 native default: 0.0"
+    },
+    "mmbbmax": {
+      "source": "Template/LO/Cards/run_card.dat:159 + madgraph/various/banner.py:RunCardLO",
+      "text": "max invariant mass of a b pair MG5 native default: -1.0"
+    },
+    "mmjj": {
+      "source": "Template/LO/Cards/run_card.dat:154 + madgraph/various/banner.py:RunCardLO",
+      "text": "min invariant mass of a jet pair MG5 native default: 0.0"
+    },
+    "mmjjmax": {
+      "source": "Template/LO/Cards/run_card.dat:158 + madgraph/various/banner.py:RunCardLO",
+      "text": "max invariant mass of a jet pair MG5 native default: -1.0"
+    },
+    "mmll": {
+      "source": "Template/LO/Cards/run_card.dat:157 + madgraph/various/banner.py:RunCardLO",
+      "text": "min invariant mass of l+l- (same flavour) lepton pair MG5 native default: 0.0"
+    },
+    "mmllmax": {
+      "source": "Template/LO/Cards/run_card.dat:161 + madgraph/various/banner.py:RunCardLO",
+      "text": "max invariant mass of l+l- (same flavour) lepton pair MG5 native default: -1.0"
+    },
+    "mmnl": {
+      "source": "Template/LO/Cards/run_card.dat:168 + madgraph/various/banner.py:RunCardLO",
+      "text": "min invariant mass for all letpons (l+- and vl) MG5 native default: 0.0"
+    },
+    "mmnlmax": {
+      "source": "Template/LO/Cards/run_card.dat:169 + madgraph/various/banner.py:RunCardLO",
+      "text": "max invariant mass for all letpons (l+- and vl) MG5 native default: -1.0"
+    },
+    "mxx_min_pdg": {
+      "source": "Template/LO/Cards/run_card.dat:162 + madgraph/various/banner.py:RunCardLO",
+      "text": "min invariant mass of a pair of particles X/X~ (e.g. {6:250}) MG5 native default: {}"
+    },
+    "mxx_only_part_antipart": {
+      "source": "Template/LO/Cards/run_card.dat:163 + madgraph/various/banner.py:RunCardLO",
+      "text": "if True the invariant mass is applied only MG5 native default: {'default': False}"
+    },
+    "mxxmin4pdg": {
+      "source": "madgraph/various/banner.py:RunCardLO",
+      "text": "MG5 native default: [-1.0] MG5 system-only field."
+    },
+    "mxxpart_antipart": {
+      "source": "madgraph/various/banner.py:RunCardLO",
+      "text": "MG5 native default: [False] MG5 system-only field."
+    },
+    "nb_neutron1": {
+      "source": "madgraph/various/banner.py:RunCardLO",
+      "text": "For heavy ion physics nb of neutron in the ion (for both beam but if group_subprocess was False) MG5 native default: 0"
+    },
+    "nb_neutron2": {
+      "source": "madgraph/various/banner.py:RunCardLO",
+      "text": "For heavy ion physics nb of neutron in the ion (of beam 2 if group_subprocess was False ) MG5 native default: 0"
+    },
+    "nb_proton1": {
+      "source": "madgraph/various/banner.py:RunCardLO",
+      "text": "For heavy ion physics nb of proton in the ion (for both beam but if group_subprocess was False) MG5 native default: 1"
+    },
+    "nb_proton2": {
+      "source": "madgraph/various/banner.py:RunCardLO",
+      "text": "For heavy ion physics nb of proton in the ion (used for beam 2 if group_subprocess was False) MG5 native default: 1"
+    },
+    "nevents": {
+      "source": "Template/LO/Cards/run_card.dat:26 + madgraph/various/banner.py:RunCardLO",
+      "text": "Number of unweighted events requested MG5 native default: 10000"
+    },
+    "nhel": {
+      "source": "Template/LO/Cards/run_card.dat:68 + madgraph/various/banner.py:RunCardLO",
+      "text": "using helicities importance sampling or not. MG5 native default: 0"
+    },
+    "pdfwgt": {
+      "source": "madgraph/various/banner.py:RunCardLO",
+      "text": "MG5 native default: True"
+    },
+    "pdg_cut": {
+      "source": "madgraph/various/banner.py:RunCardLO",
+      "text": "MG5 native default: [0] MG5 system-only field."
+    },
+    "pdgs_for_merging_cut": {
+      "source": "madgraph/various/banner.py:RunCardLO",
+      "text": "MG5 native default: [21, 1, 2, 3, 4, 5, 6]"
+    },
+    "pdlabel": {
+      "source": "Template/LO/Cards/run_card.dat:42 + madgraph/various/banner.py:RunCardLO",
+      "text": "PDF set MG5 native default: 'nn23lo1'"
+    },
+    "polbeam1": {
+      "source": "madgraph/various/banner.py:RunCardLO",
+      "text": "Beam polarization from -100 (left-handed) to 100 (right-handed) --use lpp=0 for this parameter-- MG5 native default: 0.0"
+    },
+    "polbeam2": {
+      "source": "madgraph/various/banner.py:RunCardLO",
+      "text": "Beam polarization from -100 (left-handed) to 100 (right-handed) --use lpp=0 for this parameter-- MG5 native default: 0.0"
+    },
+    "pt_max_pdg": {
+      "source": "Template/LO/Cards/run_card.dat:111 + madgraph/various/banner.py:RunCardLO",
+      "text": "pt cut for other particles (syntax e.g. {6: 100, 25: 50}) MG5 native default: {}"
+    },
+    "pt_min_pdg": {
+      "source": "Template/LO/Cards/run_card.dat:110 + madgraph/various/banner.py:RunCardLO",
+      "text": "pt cut for other particles (use pdg code). Applied on particle and anti-particle MG5 native default: {}"
+    },
+    "pta": {
+      "source": "Template/LO/Cards/run_card.dat:102 + madgraph/various/banner.py:RunCardLO",
+      "text": "minimum pt for the photons MG5 native default: 10.0"
+    },
+    "ptamax": {
+      "source": "Template/LO/Cards/run_card.dat:107 + madgraph/various/banner.py:RunCardLO",
+      "text": "maximum pt for the photons MG5 native default: -1.0"
+    },
+    "ptb": {
+      "source": "Template/LO/Cards/run_card.dat:101 + madgraph/various/banner.py:RunCardLO",
+      "text": "minimum pt for the b MG5 native default: 0.0"
+    },
+    "ptbmax": {
+      "source": "Template/LO/Cards/run_card.dat:106 + madgraph/various/banner.py:RunCardLO",
+      "text": "maximum pt for the b MG5 native default: -1.0"
+    },
+    "ptgmin": {
+      "source": "Template/LO/Cards/run_card.dat:225 + madgraph/various/banner.py:RunCardLO",
+      "text": "Min photon transverse momentum MG5 native default: 0.0"
+    },
+    "ptheavy": {
+      "source": "Template/LO/Cards/run_card.dat:179 + madgraph/various/banner.py:RunCardLO",
+      "text": "minimum pt for at least one heavy final state this cut apply on particle heavier than 10 GeV MG5 native default: 0.0"
+    },
+    "ptj": {
+      "source": "Template/LO/Cards/run_card.dat:100 + madgraph/various/banner.py:RunCardLO",
+      "text": "minimum pt for the jets MG5 native default: 20.0"
+    },
+    "ptj1max": {
+      "source": "Template/LO/Cards/run_card.dat:191 + madgraph/various/banner.py:RunCardLO",
+      "text": "maximum pt for the leading jet in pt MG5 native default: -1.0"
+    },
+    "ptj1min": {
+      "source": "Template/LO/Cards/run_card.dat:187 + madgraph/various/banner.py:RunCardLO",
+      "text": "minimum pt for the leading jet in pt MG5 native default: 0.0"
+    },
+    "ptj2max": {
+      "source": "Template/LO/Cards/run_card.dat:192 + madgraph/various/banner.py:RunCardLO",
+      "text": "maximum pt for the second jet in pt MG5 native default: -1.0"
+    },
+    "ptj2min": {
+      "source": "Template/LO/Cards/run_card.dat:188 + madgraph/various/banner.py:RunCardLO",
+      "text": "minimum pt for the second jet in pt MG5 native default: 0.0"
+    },
+    "ptj3max": {
+      "source": "Template/LO/Cards/run_card.dat:193 + madgraph/various/banner.py:RunCardLO",
+      "text": "maximum pt for the third jet in pt MG5 native default: -1.0"
+    },
+    "ptj3min": {
+      "source": "Template/LO/Cards/run_card.dat:189 + madgraph/various/banner.py:RunCardLO",
+      "text": "minimum pt for the third jet in pt MG5 native default: 0.0"
+    },
+    "ptj4max": {
+      "source": "Template/LO/Cards/run_card.dat:194 + madgraph/various/banner.py:RunCardLO",
+      "text": "maximum pt for the fourth jet in pt MG5 native default: -1.0"
+    },
+    "ptj4min": {
+      "source": "Template/LO/Cards/run_card.dat:190 + madgraph/various/banner.py:RunCardLO",
+      "text": "minimum pt for the fourth jet in pt MG5 native default: 0.0"
+    },
+    "ptjmax": {
+      "source": "Template/LO/Cards/run_card.dat:105 + madgraph/various/banner.py:RunCardLO",
+      "text": "maximum pt for the jets MG5 native default: -1.0"
+    },
+    "ptl": {
+      "source": "Template/LO/Cards/run_card.dat:103 + madgraph/various/banner.py:RunCardLO",
+      "text": "minimum pt for the charged leptons MG5 native default: 10.0"
+    },
+    "ptl1max": {
+      "source": "Template/LO/Cards/run_card.dat:203 + madgraph/various/banner.py:RunCardLO",
+      "text": "maximum pt for the leading lepton in pt MG5 native default: -1.0"
+    },
+    "ptl1min": {
+      "source": "Template/LO/Cards/run_card.dat:199 + madgraph/various/banner.py:RunCardLO",
+      "text": "minimum pt for the leading lepton in pt MG5 native default: 0.0"
+    },
+    "ptl2max": {
+      "source": "Template/LO/Cards/run_card.dat:204 + madgraph/various/banner.py:RunCardLO",
+      "text": "maximum pt for the second lepton in pt MG5 native default: -1.0"
+    },
+    "ptl2min": {
+      "source": "Template/LO/Cards/run_card.dat:200 + madgraph/various/banner.py:RunCardLO",
+      "text": "minimum pt for the second lepton in pt MG5 native default: 0.0"
+    },
+    "ptl3max": {
+      "source": "Template/LO/Cards/run_card.dat:205 + madgraph/various/banner.py:RunCardLO",
+      "text": "maximum pt for the third lepton in pt MG5 native default: -1.0"
+    },
+    "ptl3min": {
+      "source": "Template/LO/Cards/run_card.dat:201 + madgraph/various/banner.py:RunCardLO",
+      "text": "minimum pt for the third lepton in pt MG5 native default: 0.0"
+    },
+    "ptl4max": {
+      "source": "Template/LO/Cards/run_card.dat:206 + madgraph/various/banner.py:RunCardLO",
+      "text": "maximum pt for the fourth lepton in pt MG5 native default: -1.0"
+    },
+    "ptl4min": {
+      "source": "Template/LO/Cards/run_card.dat:202 + madgraph/various/banner.py:RunCardLO",
+      "text": "minimum pt for the fourth lepton in pt MG5 native default: 0.0"
+    },
+    "ptllmax": {
+      "source": "Template/LO/Cards/run_card.dat:175 + madgraph/various/banner.py:RunCardLO",
+      "text": "Maximum pt for 4-momenta sum of leptons(l and vl) MG5 native default: -1.0"
+    },
+    "ptllmin": {
+      "source": "Template/LO/Cards/run_card.dat:174 + madgraph/various/banner.py:RunCardLO",
+      "text": "Minimum pt for 4-momenta sum of leptons(l and vl) MG5 native default: 0.0"
+    },
+    "ptlmax": {
+      "source": "Template/LO/Cards/run_card.dat:108 + madgraph/various/banner.py:RunCardLO",
+      "text": "maximum pt for the charged leptons MG5 native default: -1.0"
+    },
+    "ptlund": {
+      "source": "madgraph/various/banner.py:RunCardLO",
+      "text": "MG5 native default: -1.0"
+    },
+    "ptmax4pdg": {
+      "source": "madgraph/various/banner.py:RunCardLO",
+      "text": "MG5 native default: [-1.0] MG5 system-only field."
+    },
+    "ptmin4pdg": {
+      "source": "madgraph/various/banner.py:RunCardLO",
+      "text": "MG5 native default: [0.0] MG5 system-only field."
+    },
+    "ptonium": {
+      "source": "madgraph/various/banner.py:RunCardLO",
+      "text": "MG5 native default: 1.0"
+    },
+    "python_seed": {
+      "source": "madgraph/various/banner.py:RunCardLO",
+      "text": "controlling python seed [handling in particular the final unweighting].\n -1 means use default from random module.\n -2 means set to same value as iseed MG5 native default: -2"
+    },
+    "r0gamma": {
+      "source": "Template/LO/Cards/run_card.dat:226 + madgraph/various/banner.py:RunCardLO",
+      "text": "Radius of isolation code MG5 native default: 0.4"
+    },
+    "refine_evt_by_job": {
+      "source": "madgraph/various/banner.py:RunCardLO",
+      "text": "control the maximal number of events for the first iteration of the refine (larger means less jobs) MG5 native default: -1"
+    },
+    "run_tag": {
+      "source": "Template/LO/Cards/run_card.dat:21 + madgraph/various/banner.py:RunCardLO",
+      "text": "name of the run MG5 native default: 'tag_1'"
+    },
+    "scale": {
+      "source": "Template/LO/Cards/run_card.dat:50 + madgraph/various/banner.py:RunCardLO",
+      "text": "fixed ren scale MG5 native default: 91.188"
+    },
+    "scalefact": {
+      "source": "Template/LO/Cards/run_card.dat:54 + madgraph/various/banner.py:RunCardLO",
+      "text": "scale factor for event-by-event scales MG5 native default: 1.0"
+    },
+    "second_refine_treshold": {
+      "source": "madgraph/various/banner.py:RunCardLO",
+      "text": "set a treshold to bypass the use of a second refine. if the ratio of cross-section after survey by the one of the first refine is above the treshold, the  second refine will not be done. MG5 native default: 0.9"
+    },
+    "small_width_treatment": {
+      "source": "madgraph/various/banner.py:RunCardLO",
+      "text": "generation where the width is below VALUE times mass will be replace by VALUE times mass for the computation. The cross-section will be corrected assuming NWA. Not used for loop-induced process MG5 native default: 1e-06"
+    },
+    "survey_nchannel_per_job": {
+      "source": "madgraph/various/banner.py:RunCardLO",
+      "text": "control how many Channel are integrated inside a single job on cluster/multicore MG5 native default: 2"
+    },
+    "survey_splitting": {
+      "source": "madgraph/various/banner.py:RunCardLO",
+      "text": "for loop-induced control how many core are used at survey for the computation of a single iteration. MG5 native default: -1"
+    },
+    "sys_alpsfact": {
+      "source": "madgraph/various/banner.py:RunCardLO",
+      "text": "MG5 native default: 'None'"
+    },
+    "sys_matchscale": {
+      "source": "madgraph/various/banner.py:RunCardLO",
+      "text": "MG5 native default: 'auto'"
+    },
+    "sys_pdf": {
+      "source": "madgraph/various/banner.py:RunCardLO",
+      "text": "MG5 native default: 'errorset'"
+    },
+    "sys_scalecorrelation": {
+      "source": "madgraph/various/banner.py:RunCardLO",
+      "text": "MG5 native default: -1"
+    },
+    "sys_scalefact": {
+      "source": "madgraph/various/banner.py:RunCardLO",
+      "text": "MG5 native default: '0.5 1 2'"
+    },
+    "systematics_arguments": {
+      "source": "Template/LO/Cards/run_card.dat:249 + madgraph/various/banner.py:RunCardLO",
+      "text": "see: https://cp3.irmp.ucl.ac.be/projects/madgraph/wiki/Systematics#Systematicspythonmodule Choose the argment to pass to the systematics command. like --mur=0.25,1,4. Look at the help of the systematics function for more details. MG5 native default: ['--mur=0.5,1,2', '--muf=0.5,1,2', '--pdf=errorset']"
+    },
+    "systematics_program": {
+      "source": "Template/LO/Cards/run_card.dat:248 + madgraph/various/banner.py:RunCardLO",
+      "text": "none, systematics [python], SysCalc [depreceted, C++] Choose which program to use for systematics computation: none, systematics, syscalc MG5 native default: 'systematics'"
+    },
+    "time_of_flight": {
+      "source": "Template/LO/Cards/run_card.dat:59 + madgraph/various/banner.py:RunCardLO",
+      "text": "threshold (in mm) below which the invariant livetime is not written (-1 means not written) MG5 native default: -1.0"
+    },
+    "tmin_for_channel": {
+      "source": "madgraph/various/banner.py:RunCardLO",
+      "text": "limit the non-singular reach of --some-- channel of integration related to T-channel diagram MG5 native default: -1.0"
+    },
+    "use_syst": {
+      "source": "Template/LO/Cards/run_card.dat:246 + madgraph/various/banner.py:RunCardLO",
+      "text": "Enable systematics studies Add in the lhef file information needed for the computation of systematic uncertainty (scale variation and pdf) MG5 native default: True"
+    },
+    "xetamin": {
+      "source": "Template/LO/Cards/run_card.dat:233 + madgraph/various/banner.py:RunCardLO",
+      "text": "minimum rapidity for two jets in the WBF case MG5 native default: 0.0"
+    },
+    "xmtcentral": {
+      "source": "madgraph/various/banner.py:RunCardLO",
+      "text": "MG5 native default: 0.0"
+    },
+    "xn": {
+      "source": "Template/LO/Cards/run_card.dat:227 + madgraph/various/banner.py:RunCardLO",
+      "text": "n parameter of eq.(3.4) in hep-ph/9801442 MG5 native default: 1.0"
+    },
+    "xpta": {
+      "source": "Template/LO/Cards/run_card.dat:182 + madgraph/various/banner.py:RunCardLO",
+      "text": "minimum pt for at least one photon MG5 native default: 0.0"
+    },
+    "xptb": {
+      "source": "Template/LO/Cards/run_card.dat:181 + madgraph/various/banner.py:RunCardLO",
+      "text": "minimum pt for at least one b MG5 native default: 0.0"
+    },
+    "xptj": {
+      "source": "Template/LO/Cards/run_card.dat:180 + madgraph/various/banner.py:RunCardLO",
+      "text": "minimum pt for at least one jet MG5 native default: 0.0"
+    },
+    "xptl": {
+      "source": "Template/LO/Cards/run_card.dat:183 + madgraph/various/banner.py:RunCardLO",
+      "text": "minimum pt for at least one charged lepton MG5 native default: 0.0"
+    },
+    "xqcut": {
+      "source": "madgraph/various/banner.py:RunCardLO",
+      "text": "MG5 native default: 0.0"
+    }
+  },
+  "version": "2.9.27"
+}

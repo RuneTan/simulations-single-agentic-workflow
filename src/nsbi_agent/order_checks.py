@@ -12,6 +12,27 @@ REFERENCE_SELECTORS = {
     'propagator_interference': {'NP': (0, 'cap'), 'NPprop': (2, 'cap'), 'NPprop^2': (2, 'exact')},
 }
 
+COMBINED_NP_CAPS = {
+    'sm_plus_linear': 1,
+    'sm_plus_linear_and_dim6_squared': 2,
+}
+
+
+def normalize_production_order(value):
+    if value is None:
+        return None
+    if type(value) is int:
+        value = {'mode': 'max', 'value': value}
+    if (not isinstance(value, dict) or value.keys() != {'mode', 'value'}
+            or value['mode'] not in ('max', 'exact')
+            or type(value['value']) is not int or value['value'] < 0):
+        raise ValueError('Expected a nonnegative order or {mode: max|exact, value: nonnegative integer}')
+    return value
+
+
+def accepts_order(value, rule):
+    return rule is None or (value == rule[0] if rule[1] == 'exact' else value <= rule[0])
+
 
 def allowed_pairs(selectors, order):
     amplitude, squared = selectors.get(order), selectors.get(order + '^2')
@@ -23,11 +44,44 @@ def allowed_pairs(selectors, order):
     if limit > 16:
         return None  # Bounded coverage, rather than an unbounded enumeration.
 
-    def accepts(value, rule):
-        return rule is None or (value == rule[0] if rule[1] == 'exact' else value <= rule[0])
-
     return {(a, b) for a, b in product(range(limit + 1), repeat=2)
-            if accepts(a, amplitude) and accepts(b, amplitude) and accepts(a + b, squared)}
+            if accepts_order(a, amplitude) and accepts_order(b, amplitude) and accepts_order(a + b, squared)}
+
+
+def check_combined_np_orders(report, selectors, prediction):
+    squared_cap = COMBINED_NP_CAPS.get(prediction) if isinstance(prediction, str) else None
+    if squared_cap is None:
+        return False
+    expected = allowed_pairs({'NP': (1, 'cap'), 'NP^2': (squared_cap, 'cap')}, 'NP')
+    actual = allowed_pairs(selectors, 'NP')
+    amplitude, squared = selectors.get('NP'), selectors.get('NP^2')
+    # An implicit or unbounded order can still explicitly exclude a required pair.
+    missing = sorted(pair for pair in expected
+                     if not (accepts_order(pair[0], amplitude) and accepts_order(pair[1], amplitude)
+                             and accepts_order(sum(pair), squared)))
+    name = 'process_card.order_pairs.NP'
+    if missing:
+        selected = ' '.join(f"{order}{'==' if mode == 'exact' else '<='}{value}"
+                            for order, (value, mode) in selectors.items() if order in {'NP', 'NP^2'})
+        report.check(name, False, f'NP<=1 NP^2<={squared_cap} or equivalent order pairs',
+                     f'{selected} excludes required NP amplitude pairs {missing}', 'CONTRIBUTION_ORDER_CONFLICT')
+    elif actual is None:
+        report.unknown(name, 'implicit or unbounded order limits', 'explicit bounded amplitude/squared-order semantics')
+    elif extra := sorted(actual - expected):
+        report.check(name, False, f'NP<=1 NP^2<={squared_cap} or equivalent order pairs',
+                     f'permits unrequested NP amplitude pairs {extra}', 'CONTRIBUTION_ORDER_CONFLICT')
+    else:
+        report.check(name, True, sorted(expected), sorted(actual))
+    return True
+
+
+def check_excluded_propagator_orders(report, selectors):
+    name = 'process_card.order_pairs.NPprop'
+    actual = allowed_pairs(selectors, 'NPprop')
+    if actual is None:
+        report.unknown(name, 'implicit or unbounded order limits', 'explicitly exclude propagator corrections')
+    else:
+        report.check(name, actual == {(0, 0)}, [(0, 0)], sorted(actual), 'CONTRIBUTION_ORDER_CONFLICT')
 
 
 def check_eft_orders(report, selectors, term):

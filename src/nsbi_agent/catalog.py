@@ -19,6 +19,14 @@ class CatalogError(ValueError):
 
 def load_catalog(model_id: str = DEFAULT_MODEL_ID, version: str | None = None,
                  collection: str = 'tutorial') -> tuple[dict, str]:
+    if collection == 'builtin':
+        local = inspect_local_model(model_id, version)
+        root = Path(local['ufo_path'])
+        content, digest = extract_catalog(
+            (root/'parameters.py').read_text(), (root/'particles.py').read_text(),
+            (root/'coupling_orders.py').read_text(), json.dumps(local['model']),
+            json.dumps(local['provenance']))
+        return json.loads(content), digest
     if collection == 'official':
         from nsbi_agent.model_selection import OFFICIAL_COMMIT, RELEASE
         try:
@@ -59,12 +67,26 @@ def load_catalog(model_id: str = DEFAULT_MODEL_ID, version: str | None = None,
     return catalog, digest
 
 
-def reference_sm_inputs(catalog: dict) -> dict[str, float]:
+def builtin_restriction_rows(catalog, restriction):
+    if catalog['provenance'].get('collection') != 'builtin' or restriction == 'full':
+        return {}
+    from nsbi_agent.artifact_readers import parse_lha
+    from nsbi_agent.model_store import owned_path
+    local = inspect_local_model(catalog['model']['model_id'], catalog['model']['version'])
+    filename = 'restrict_' + ('default' if restriction is None else restriction) + '.dat'
+    if filename not in local['files']:
+        raise CatalogError('UNSUPPORTED_RESTRICTION', restriction)
+    return parse_lha(owned_path(Path(local['ufo_path']), filename).read_text())
+
+
+def reference_sm_inputs(catalog: dict, restriction: str | None = None) -> dict[str, float]:
     """Keep the existing massless-light-fermion/CKM assumptions, independently of WC restrictions."""
     values = {}
+    native = builtin_restriction_rows(catalog, restriction)
     for name, row in catalog["parameters"].items():
         if row["block"] in SM_BLOCKS:
             value = row["restriction_value"] if row["block"] in {"MASS", "YUKAWA", "CKMBLOCK"} else row["ufo_default"]
+            value = native.get((row["block"], tuple(row["code"])), value)
             values[name] = float(row["ufo_default"] if value is None else value)
     return values
 

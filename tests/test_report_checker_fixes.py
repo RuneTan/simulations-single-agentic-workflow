@@ -86,6 +86,142 @@ def test_exact_zero_and_zero_caps_have_identical_coupling_meaning(card_case):
     assert validate_cards(CardValidationRequest.model_validate(payload)).status == 'succeeded'
 
 
+@pytest.mark.parametrize('requested,selector,status', [
+    ({'mode': 'exact', 'value': 6}, 'QED==6', 'succeeded'),
+    ({'mode': 'exact', 'value': 6}, 'QED=6', 'failed'),
+    ({'mode': 'exact', 'value': 0}, 'QED=0', 'succeeded'),
+    ({'mode': 'max', 'value': 6}, 'QED==6', 'failed'),
+    (6, 'QED<=6', 'succeeded'),
+])
+def test_exact_production_order_is_distinct_from_cap(card_case, requested, selector, status):
+    payload = card_case()
+    payload['request']['production'] = {'qed_order': requested}
+    proc = Path(payload['artifacts']['process_card'])
+    proc.write_text(proc.read_text().replace('SMHLOOP=0', selector + ' SMHLOOP=0'))
+    result = validate_cards(CardValidationRequest.model_validate(payload))
+    assert result.status == status, result.model_dump()
+    assert any(check.name == 'process_card.order.QED'
+               and check.status == ('pass' if status == 'succeeded' else 'fail') for check in result.checks)
+
+
+
+@pytest.mark.parametrize('row,overridden,status', [
+    ('12 0.0 # neutrino', False, 'succeeded'),
+    ('24 80.387 # W', False, 'succeeded'),
+    ('9000006 80.387 # W1', False, 'succeeded'),
+    ('12 1.0 # neutrino', False, 'needs_review'),
+    ('987654 0.0 # unknown', False, 'needs_review'),
+    ('9000007 172.76 # t1', True, 'needs_review'),
+])
+def test_parameter_card_reviews_only_unproven_extra_rows(card_case, row, overridden, status):
+    payload = card_case()
+    paths = payload['artifacts']
+    param = Path(paths['param_card'])
+    text = param.read_text().replace('BLOCK MASS\n', 'BLOCK MASS\n' + row + '\n')
+    if overridden:
+        payload['request']['simulation']['sm_inputs']['MT'] = 172.5
+        text = text.replace('6 172.76 # MT\n', '6 172.5 # MT\n')
+    param.write_text(text)
+    banner = param.parent / 'banner.txt'
+    banner.write_text(''.join(f'<{tag}>\n{Path(paths[key]).read_text()}\n</{tag}>'
+                              for key, tag in [('param_card', 'slha'), ('run_card', 'mgruncard'),
+                                               ('process_card', 'mg5proccard')]))
+    for phase in ('configuration', 'run_record'):
+        if phase == 'run_record':
+            paths['banner'] = str(banner)
+        result = validate_cards(CardValidationRequest.model_validate({**payload, 'phase': phase}))
+        assert result.status == status, result.model_dump()
+        expected = [] if status == 'succeeded' else ['param_card']
+        assert [item['topic'] for item in result.data['review_items']] == expected
+
+
+@pytest.mark.parametrize('mass,mt,ymt,scope,status', [
+    (172.76, 172.5, 172.5, 'sm', 'succeeded'),
+    (172.5, 172.5, 172.5, 'sm', 'succeeded'),
+    (172.76, 172.5, 172.5, 'reversed', 'succeeded'),
+    (172.7, 172.5, 172.5, 'sm', 'needs_review'),
+    (172.5, 172.76, 172.5, 'sm', 'failed'),
+    (172.76, 172.5, 172.76, 'sm', 'failed'),
+    (172.5, 172.5, 172.5, 'wrong_channel', 'failed'),
+    (172.5, 172.5, 172.5, 'other_process', 'needs_review'),
+    (172.5, 172.5, 172.5, 'active_propagator', 'needs_review'),
+    (172.5, 172.5, 172.5, 'unconfirmed', 'needs_review'),
+])
+@pytest.mark.parametrize('phase', ['configuration', 'run_record'])
+def test_ttbar_accepts_only_proven_inactive_auxiliary_mass(card_case, mass, mt, ymt, scope, status, phase):
+    payload = card_case()
+    paths = payload['artifacts']
+    simulation = payload['request']['simulation']
+    final_state = ['b', 'b~'] if scope == 'other_process' else ['t', 't~']
+    if scope == 'reversed':
+        final_state.reverse()
+    proton = 'g u c d s b u~ c~ d~ s~ b~'.split()
+    simulation.update(stage='parton', process={
+        'initial_state': ['p', 'p'], 'final_state': final_state, 'multiparticles': {'p': proton},
+    })
+    simulation['sm_inputs'].update(MT=172.5, ymt=172.5)
+    simulation['generation'].update(beam_types=[1, 1], pdf={'label': 'nn23lo1', 'set_id': 230000})
+    payload['request']['production'] = {'qcd_order': 2, 'qed_order': 0}
+    proc = Path(paths['process_card'])
+    process = 'p p > ' + ('b b~' if scope == 'wrong_channel' else ' '.join(final_state))
+    selectors = 'QCD=2 QED=0 SMHLOOP=0 NP=0 NPprop=' + ('2' if scope == 'active_propagator' else '0')
+    proc.write_text(proc.read_text().replace('generate e- e+ > mu- mu+ SMHLOOP=0 NP=0 NPprop=0',
+                                             'define p = ' + ' '.join(proton) + '\ngenerate ' + process + ' ' + selectors))
+    run = Path(paths['run_card'])
+    run.write_text(run.read_text().replace('0 = lpp', '1 = lpp') + 'nn23lo1 = pdlabel\n230000 = lhaid\n')
+    param = Path(paths['param_card'])
+    contents = param.read_text()
+    for field, value in {'MT': mt, 'ymt': ymt}.items():
+        before = f'6 172.76 # {field}\n'
+        assert contents.count(before) == 1
+        contents = contents.replace(before, f'6 {value} # {field}\n')
+    param.write_text(contents.replace('BLOCK MASS\n', f'BLOCK MASS\n9000007 {mass} # t1\n'))
+    if scope != 'unconfirmed':
+        payload['expected_intent_sha256'] = validate_spec(
+            IntentRequest.model_validate(payload['request'])).data['intent_sha256']
+    if phase == 'run_record':
+        banner = param.parent / 'banner.txt'
+        banner.write_text(''.join(f'<{tag}>\n{Path(paths[key]).read_text()}\n</{tag}>'
+                                  for key, tag in [('param_card', 'slha'), ('run_card', 'mgruncard'),
+                                                   ('process_card', 'mg5proccard')]))
+        paths['banner'] = str(banner)
+    result = validate_cards(CardValidationRequest.model_validate({**payload, 'phase': phase}))
+    assert result.status == status, result.model_dump()
+    if status == 'needs_review':
+        assert any(item['topic'] == 'param_card' and '9000007' in str(item['examples'])
+                   for item in result.data['review_items'])
+    if mt != 172.5 or ymt != 172.5:
+        field = 'MT' if mt != 172.5 else 'ymt'
+        assert any(check.name == 'param_card.' + field and check.status == 'fail' for check in result.checks)
+
+
+@pytest.mark.parametrize('bound,declared,status', [
+    (-5.5, True, 'succeeded'),
+    (-5.5, False, 'succeeded'),
+    (0.5, True, 'failed'),
+    (0.5, False, 'needs_review'),
+])
+def test_neutral_absolute_rapidity_lower_bound(card_case, bound, declared, status):
+    payload = card_case()
+    process = 'e- e+ > z d d~'
+    simulation = payload['request']['simulation']
+    simulation['process'] = process
+    if declared:
+        simulation['generation']['cuts'] = [
+            {'observable': 'abs_hard_parton_rapidity', 'maximum': 5.5, 'unit': 'dimensionless'},
+        ]
+    proc = Path(payload['artifacts']['process_card'])
+    proc.write_text(proc.read_text().replace('e- e+ > mu- mu+', process))
+    run = Path(payload['artifacts']['run_card'])
+    settings = run.read_text().replace('0.0 = etajmin\n', f'{bound} = etajmin\n')
+    if declared:
+        settings = settings.replace('-1.0 = etaj\n', '5.5 = etaj\n')
+    run.write_text(settings + '4 = maxjetflavor\n')
+    result = validate_cards(CardValidationRequest.model_validate(payload))
+    assert result.status == status, result.model_dump()
+    assert result.data['actual_run_settings']['etajmin'] == bound
+
+
 def test_combined_prediction_routes_channel_review_to_agent(card_case):
     payload = card_case()
     payload['request']['simulation']['eft'] = {'prediction':'sm_plus_linear', 'propagator_corrections':'excluded'}
@@ -94,6 +230,78 @@ def test_combined_prediction_routes_channel_review_to_agent(card_case):
     result = validate_cards(CardValidationRequest.model_validate(payload))
     assert result.status == 'needs_review' and not result.errors
     assert any(item['topic']=='process_card' for item in result.data['review_items'])
+
+
+@pytest.mark.parametrize('prediction,selectors,status', [
+    ('sm_plus_linear_and_dim6_squared', 'NP=1 NP^2==2', 'failed'),
+    ('sm_plus_linear_and_dim6_squared', 'NP^2==2', 'failed'),
+    ('sm_plus_linear_and_dim6_squared', 'NP<=1 NP^2<=1', 'failed'),
+    ('sm_plus_linear_and_dim6_squared', 'NP=1 NP^2=2', 'succeeded'),
+    ('sm_plus_linear_and_dim6_squared', 'NP<=1 NP^2<=2', 'succeeded'),
+    ('sm_plus_linear_and_dim6_squared', 'NP<=1', 'succeeded'),
+    ('sm_plus_linear', 'NP<=1 NP^2==1', 'failed'),
+    ('sm_plus_linear', 'NP<=1 NP^2<=1', 'succeeded'),
+    ('sm_plus_linear', 'NP<=1 NP^2<=2', 'failed'),
+    ('sm_plus_linear', '', 'needs_review'),
+])
+def test_single_process_combined_prediction_preserves_required_order_pairs(card_case, prediction, selectors, status):
+    payload = card_case()
+    payload['request']['simulation']['eft'] = {
+        'prediction': prediction, 'propagator_corrections': 'excluded',
+    }
+    paths = payload['artifacts']
+    proc = Path(paths['process_card'])
+    proc.write_text(proc.read_text().replace('NP=0', selectors))
+    result = validate_cards(CardValidationRequest.model_validate(payload))
+    assert result.status == status, result.model_dump()
+    if status == 'failed':
+        assert any(error.code == 'CONTRIBUTION_ORDER_CONFLICT' for error in result.errors)
+        check = next(check for check in result.checks if check.name == 'process_card.order_pairs.NP')
+        assert 'NP amplitude pairs' in check.actual
+        squared_cap = 1 if prediction == 'sm_plus_linear' else 2
+        assert f'NP^2<={squared_cap}' in check.expected
+
+
+@pytest.mark.parametrize('extra_selectors,status', [
+    ('SMHLOOP=0 NPprop<=0', 'succeeded'),
+    ('SMHLOOP=0 NPprop<=1', 'failed'),
+    ('SMHLOOP=0', 'needs_review'),
+    ('NPprop=0', 'needs_review'),
+])
+def test_combined_prediction_requires_verified_loop_and_propagator_exclusions(card_case, extra_selectors, status):
+    payload = card_case()
+    payload['request']['simulation']['eft'] = {
+        'prediction': 'sm_plus_linear_and_dim6_squared', 'propagator_corrections': 'excluded',
+    }
+    proc = Path(payload['artifacts']['process_card'])
+    proc.write_text(proc.read_text().replace('SMHLOOP=0 NP=0 NPprop=0', 'NP<=1 NP^2<=2 ' + extra_selectors))
+    result = validate_cards(CardValidationRequest.model_validate(payload))
+    assert result.status == status, result.model_dump()
+
+
+@pytest.mark.parametrize('selectors,status', [
+    ('NP<=1 NP^2<=2', 'succeeded'),
+    ('NP<=1 NP^2==2', 'failed'),
+])
+def test_recorded_combined_prediction_checks_order_pairs(card_case, selectors, status):
+    payload = card_case()
+    payload['request']['simulation']['eft'] = {
+        'prediction': 'sm_plus_linear_and_dim6_squared', 'propagator_corrections': 'excluded',
+    }
+    paths = payload['artifacts']
+    proc = Path(paths['process_card'])
+    proc.write_text(proc.read_text().replace('NP=0', selectors))
+    banner = proc.parent / 'banner.txt'
+    banner.write_text(''.join(
+        f'<{tag}>\n{Path(paths[key]).read_text()}\n</{tag}>'
+        for key, tag in [('param_card', 'slha'), ('run_card', 'mgruncard'), ('process_card', 'mg5proccard')]
+    ))
+    paths['banner'] = str(banner)
+    payload['phase'] = 'run_record'
+    result = validate_cards(CardValidationRequest.model_validate(payload))
+    assert result.status == status and result.data['recorded_configuration_present'], result.model_dump()
+    if status == 'failed':
+        assert any(error.code == 'CONTRIBUTION_ORDER_CONFLICT' for error in result.errors)
 
 
 @pytest.mark.parametrize('label', [None, [], {}, 17, '', ' \t'])

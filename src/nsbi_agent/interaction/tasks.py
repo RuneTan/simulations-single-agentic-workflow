@@ -9,9 +9,10 @@ TASKS_ROOT = PROJECT_ROOT / 'workspace' / 'tasks'
 TASK_NAME = re.compile(r'task([1-9][0-9]*)')
 
 
-def create_task(user_request: str, root: Path | None = None, *, runtime: dict | None = None) -> Path:
+def create_task(user_request: str, root: Path | None = None, *, runtime: dict | None = None,
+                parameter_form: bool = False) -> Path:
     """Reserve the next number with mkdir, then write taskN/taskN.json."""
-    if not user_request.strip():
+    if not user_request.strip() and not parameter_form:
         raise ValueError('请输入任务内容。')
     root = Path(root or TASKS_ROOT).resolve()
     root.mkdir(parents=True, exist_ok=True)
@@ -30,6 +31,8 @@ def create_task(user_request: str, root: Path | None = None, *, runtime: dict | 
     payload = {'task_id': task_id, 'user_request': user_request.strip(), 'workspace': str(workspace)}
     if runtime is not None:
         payload['runtime'] = dict(runtime)
+    if parameter_form:
+        payload['parameter_form'] = {'values': {}, 'kept': {}}
     _write_json(path, payload)
     return path
 
@@ -51,6 +54,18 @@ def save_answer(path: Path, topic: str, answer: str) -> None:
     decisions = dict(payload.get('user_decisions') or {})
     decisions[topic] = answer.strip()
     payload['user_decisions'] = decisions
+    _write_json(path, payload)
+
+
+def save_parameter_form(path: Path, form: dict, *, text: str | None = None) -> None:
+    payload = json.loads(path.read_text(encoding='utf-8'))
+    payload['parameter_form'] = form
+    if text is not None:
+        payload['user_request'] = text.strip()
+        payload['user_decisions'] = {
+            key: value for key, value in (payload.get('user_decisions') or {}).items()
+            if not key.startswith('clarification_')
+        }
     _write_json(path, payload)
 
 
@@ -79,7 +94,7 @@ def save_outputs(task_file: Path, result: dict) -> Path | None:
     workspace = task_file.parent.resolve()
     delivery = {**(result.get('delivery') or {}), **(result.get('trajectory') or {})}
     files = {}
-    for name in ('plot', 'table', 'events', 'summary', 'program', 'trajectory', 'trajectory_summary'):
+    for name in ('plot', 'plot_vector', 'table', 'events', 'summary', 'program', 'analysis_config', 'trajectory', 'trajectory_summary'):
         if not delivery.get(name):
             continue
         artifact = Path(delivery[name]).resolve()

@@ -36,6 +36,7 @@ STAGES = (
     'launch',
     'await_job',
     'check_sample',
+    'shower',
     'analyze_deliver',
     'experience',
     'done',
@@ -65,6 +66,8 @@ class TaskState(TypedDict, total=False):
     attempts: int
     repairs: int
     job_launches: int
+    cold_launch_signature: str | None
+    timed_out_launch: dict | None
     dispositioned: list
     pending_review: dict
     disposition_return: str
@@ -87,6 +90,12 @@ class TaskState(TypedDict, total=False):
     cards_snapshot: dict # immutable copies of the checked cards, made at check time
     proposed_job: dict
     request_file: str
+    parameter_seed: int
+    parameter_extraction: dict
+    parameter_review: dict | None
+    card_review: dict | None
+    card_approval: str | None
+    parameter_confirmation: str | None
     banner: str
     model: dict
     checks: dict         # check name -> latest retained evidence record
@@ -97,6 +106,7 @@ class TaskState(TypedDict, total=False):
     job: dict
     fixture: dict
     experience: dict
+    shower: dict
     delivery: dict
     usage: dict
     timing: dict

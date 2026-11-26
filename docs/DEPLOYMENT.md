@@ -4,19 +4,19 @@
 
 ## Install in the final location
 
-Choose a Linux x86_64 filesystem location with sufficient space for generated processes and events. Keep the checkout in that location after installation: virtual environments and saved tasks contain absolute paths. Clone again and reinstall when changing machines. Task histories belong to the installation that created them.
+Choose a Linux x86_64 filesystem location with sufficient space for generated processes and events. The full project path must contain no whitespace. Keep the checkout in that location after installation because virtual environments, native builds and saved tasks contain absolute paths. Clone again and reinstall when changing machines. Task histories belong to the installation that created them.
 
 ```bash
 git clone https://github.com/RuneTan/simulations-single-agentic-workflow.git
 cd simulations-single-agentic-workflow
 ./scripts/setup.sh
-./.venv/bin/python -I -B scripts/check_deployment.py
+./.venv/bin/python -I -B scripts/check_deployment.py --require-pythia8
 ./run.sh test -q
 ```
 
-`setup.sh` installs project-owned Python 3.12.12 and 3.10.12, locked Python dependencies, SMEFTsim models and MadGraph. `--python-only` installs only the Agent environment. Downloads need outbound HTTPS. The model and backend installers also accept cached sources; their source manifests remain versioned in `scripts/`.
+`setup.sh` defaults to `--all`. It installs project-owned Python 3.12.12 and 3.10.12, locked Python dependencies, SMEFTsim models, MadGraph 2.9.27, and Pythia 8.317 with `MG5aMC_PY8_interface` 1.3 for particle-level HepMC2 output. Use `--no-pythia8` for parton-level deployments and omit `--require-pythia8` from the check. Use `--pythia8-only` to add the shower to an existing MadGraph deployment or `--python-only` to install just the Agent environment. The shower installer writes to the backend's `HEPTools/`. Downloads need outbound HTTPS. The model and backend installers also accept cached sources.
 
-Load the site's GCC/gfortran/make toolchain before installation and execution. Launchers preserve `PATH` and `LD_LIBRARY_PATH` for site modules while isolating Python imports. `check_deployment.py` checks dependencies and models, then compiles and executes tiny Fortran and C++ programs. `MG5_PYTHON` optionally selects another Python 3.10 executable; the default is the project-managed interpreter.
+Load the site's GCC/gfortran/make toolchain before installation and execution. The shower installer also uses `wget`. Launchers preserve `PATH` and `LD_LIBRARY_PATH` for site modules while isolating Python imports. `check_deployment.py` checks dependencies, models and installed shower versions, then compiles and executes tiny Fortran and C++ programs. `MG5_PYTHON` optionally selects another Python 3.10 executable. The default is the project-managed interpreter.
 
 Copy `.env.example` to `.env.local`, set mode `600`, and edit the key/model fields. Environment variables take priority. The model provider must be reachable from the host running the Agent. Raw trajectories and memory are local runtime data.
 
@@ -24,7 +24,7 @@ Copy `.env.example` to `.env.local`, set mode `600`, and edit the key/model fiel
 
 Use an interactive Stoomboot node for installation and small checks, and an allocated compute job for sustained generation. Nikhef documents HTCondor, shared storage, the `UseOS` and `JobCategory` settings, and temporary storage via `$TMPDIR`. [Cluster](https://kb.nikhef.nl/ct/Stoomboot_cluster.html) · [Batch jobs](https://kb.nikhef.nl/ct/Batch_jobs.html)
 
-The included example runs the entire workflow in one allocation and waits for its MadGraph subprocesses. Put the checkout on storage visible at the same path from the submission and worker nodes; provision dependencies before submission. This example writes task outputs under the checkout's `workspace/`; for large campaigns, select storage with the required quota and I/O capacity.
+Put the checkout and its installed software on `/project`, at the same path on submission and worker nodes. Use `/data` for editable working results and collected logs. For large campaigns, use `$TMPDIR` for intermediate files and dCache for large final samples. The included batch example writes directly to the checkout's `workspace/` and is suited to small checks. [Nikhef storage overview](https://kb.nikhef.nl/ct/Storage_overview.html)
 
 ```bash
 mkdir -p workspace/batch_logs

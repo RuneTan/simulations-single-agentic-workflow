@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from nsbi_agent.workflow import checks, graph, runner
-from nsbi_agent.workflow.prompts import stage_analysis, ungated_system_prompt
+from nsbi_agent.workflow.prompts import ungated_system_prompt
 from nsbi_agent.workflow.state import PROJECT_ROOT, TaskStore
 
 
@@ -22,10 +22,12 @@ def test_no_gate_graph_runs_without_checker_feedback(tmp_path, monkeypatch):
     for name in ['param_card', 'run_card', 'process_card']:
         cards[name] = str(store.write_json('cards/' + name + '.json', {}))
     script = store.workspace / 'run.sh';script.write_text('true\n')
-    event = store.workspace / 'Events/events.lhe';event.parent.mkdir();event.write_text('sample')
-    banner = event.parent / 'run_01_banner.txt';banner.write_text('native banner')
-    artifacts = {key: str(store.write_json('analysis/' + key + '.json', {}))
-                 for key in ['plot','table','program','summary']}
+    event = store.workspace / 'Events/events.lhe';event.parent.mkdir();event.write_text(
+        '<LesHouchesEvents><init>2212 2212 6500 6500 0 0 0 0 3 1\n2.5 0.1 1.0 1\n</init>'
+        '<event>2 1 1.0 80 0 0\n11 1 0 0 0 0 40 0 0 40 0 0 9\n-11 1 0 0 0 0 -40 0 0 40 0 0 9\n'
+        '</event></LesHouchesEvents>')
+    banner = event.parent / 'run_01_banner.txt'
+    banner.write_text('<MGRunCard>15.0 = bwcutoff\n3, 4 = me_frame\n</MGRunCard>')
     seen = []
     class Client:
         def chat(self, messages, **kwargs):
@@ -34,17 +36,18 @@ def test_no_gate_graph_runs_without_checker_feedback(tmp_path, monkeypatch):
             if '## Stage: plan_resolve' in user:
                 stage='plan_resolve';extra={'artifacts': {'request': str(request), 'defaults': str(defaults)}}
             elif '## Stage: prepare_cards' in user:
+                assert 'checker 3' not in user.lower()
+                assert 'full precision from the selected UFO' in user and '"Gf":' in user
                 stage='prepare_cards';extra={'artifacts':cards, 'proposed_job': {'script': str(script),
                     'cwd':str(store.workspace), 'expected_outputs':[str(event.parent)]}}
             else:
-                assert 'No automatic sample-check report' in user
-                stage='analyze_deliver';extra={'artifacts':artifacts}
+                pytest.fail('Standard plots must not request a model turn')
             seen.append(stage)
             call={'id':str(len(seen)), 'type':'function', 'function':{'name':'finish_stage',
                 'arguments':json.dumps({'stage':stage,'complete':True,'summary':'done',**extra})}}
             return {'content':'','tool_calls':[call], 'usage':{},'model':'fake','latency_s':0}
     task={'task_id':'test','task_file':'test.json','workspace':str(store.workspace),'user_request':'test',
-          'runtime':{**runner.DEFAULT_RUNTIME,'gates_enabled':False}, 'experience':{},'fixtures':[],
+          'runtime':{**runner.DEFAULT_RUNTIME,'gates_enabled':False,'require_card_review':False}, 'experience':{},'fixtures':[],
           'analysis':{},'task_type':'generation'}
     controller=graph.TaskController(store,Client(),task)
     record={'job_id':'fake','cwd':str(store.workspace),'expected_outputs':[str(event.parent)],
@@ -54,7 +57,10 @@ def test_no_gate_graph_runs_without_checker_feedback(tmp_path, monkeypatch):
     monkeypatch.setattr(graph,'load_job',lambda *args:record)
     result=controller.start(runner.initial_state(task))
     assert result['status']=='completed' and result['checks']=={} and result['check_history']==[]
-    assert seen==['plan_resolve','prepare_cards','analyze_deliver']
+    assert seen==['plan_resolve','prepare_cards']
+    assert result['delivery']['plot_mode'] == 'template'
+    assert '2.5 ± 0.1 pb' in Path(result['delivery']['summary']).read_text()
+    assert result['delivery']['requested_configuration']['recorded_run_card']['me_frame'] == [3, 4]
     assert 'requested_configuration' in result['delivery'] and 'verified_configuration' not in result['delivery']
     rows=[json.loads(line) for line in store.trajectory_path.open()]
     assert not any(row['kind']=='check_result' for row in rows)
