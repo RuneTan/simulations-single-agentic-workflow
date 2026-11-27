@@ -1,6 +1,6 @@
 """Local experience memory: retrieve before acting, admit through checker 5.
 
-Layout (project root, shared by tasks):
+Layout (run root, shared by tasks):
     memory/candidates/<sha256>.json   draft lessons, never used for retrieval
     memory/entries/<sha256>.json      admitted entries (check 5 returned ready)
 
@@ -12,14 +12,18 @@ delivery can show which stale or missing knowledge was available.
 from __future__ import annotations
 
 import re
-import time
+from pathlib import Path
 
-from nsbi_agent.workflow.state import PROJECT_ROOT, TaskStore, json_fingerprint, sha256_file, read_json, utc_now
+from nsbi_agent.workflow.state import PROJECT_ROOT, TaskStore, json_fingerprint, memory_root, sha256_file, read_json, utc_now
 
 MEMORY_ROOT = PROJECT_ROOT / 'memory'
 ENTRY_DIR = MEMORY_ROOT / 'entries'
 CANDIDATE_DIR = MEMORY_ROOT / 'candidates'
 _TOKEN = re.compile(r'[a-z0-9]+')
+
+
+def _memory_dir(directory: Path, name: str) -> Path:
+    return memory_root() / name if directory == MEMORY_ROOT / name else directory
 
 
 def _tokens(value) -> set[str]:
@@ -49,8 +53,9 @@ def build_query(request: dict, task_type: str) -> dict:
 
 def retrieve(store: TaskStore, query: dict) -> dict:
     entries = []
-    if ENTRY_DIR.is_dir():
-        for path in sorted(ENTRY_DIR.glob('*.json')):
+    entry_dir = _memory_dir(ENTRY_DIR, 'entries')
+    if entry_dir.is_dir():
+        for path in sorted(entry_dir.glob('*.json')):
             try:
                 payload = read_json(path)
                 entry = payload.get('entry', payload)
@@ -79,11 +84,12 @@ def candidate_payload(lesson: str, applies_to: dict, evidence: list, review: dic
 
 
 def save_candidate(store: TaskStore, payload: dict) -> dict:
-    CANDIDATE_DIR.mkdir(parents=True, exist_ok=True)
+    candidate_dir = _memory_dir(CANDIDATE_DIR, 'candidates')
+    candidate_dir.mkdir(parents=True, exist_ok=True)
     digest = json_fingerprint(payload)
     record = {'candidate_sha256': digest, 'created_at': utc_now(),
               'source_task': store.workspace.name, 'payload': payload}
-    path = CANDIDATE_DIR / f'{digest}.json'
+    path = candidate_dir / f'{digest}.json'
     store.write_json(f'experience/candidate-{digest}.json', record)
     path.write_text(_dumps(record), encoding='utf-8')
     store.event('experience_candidate', candidate_sha256=digest, path=str(path))
@@ -91,10 +97,11 @@ def save_candidate(store: TaskStore, payload: dict) -> dict:
 
 
 def persist_entry(store: TaskStore, entry: dict, entry_sha256: str) -> dict:
-    ENTRY_DIR.mkdir(parents=True, exist_ok=True)
+    entry_dir = _memory_dir(ENTRY_DIR, 'entries')
+    entry_dir.mkdir(parents=True, exist_ok=True)
     record = {'entry_sha256': entry_sha256, 'admitted_at': utc_now(),
               'source_task': store.workspace.name, 'entry': entry}
-    path = ENTRY_DIR / f'{entry_sha256}.json'
+    path = entry_dir / f'{entry_sha256}.json'
     path.write_text(_dumps(record), encoding='utf-8')
     store.event('experience_persisted', entry_sha256=entry_sha256, path=str(path))
     return {'entry_sha256': entry_sha256, 'path': str(path), 'sha256': sha256_file(path)}

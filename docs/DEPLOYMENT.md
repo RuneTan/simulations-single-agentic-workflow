@@ -18,22 +18,25 @@ cd simulations-single-agentic-workflow
 
 Load the site's GCC/gfortran/make toolchain before installation and execution. The shower installer also uses `wget`. Launchers preserve `PATH` and `LD_LIBRARY_PATH` for site modules while isolating Python imports. `check_deployment.py` checks dependencies, models and installed shower versions, then compiles and executes tiny Fortran and C++ programs. `MG5_PYTHON` optionally selects another Python 3.10 executable. The default is the project-managed interpreter.
 
-Copy `.env.example` to `.env.local`, set mode `600`, and edit the key/model fields. Environment variables take priority. The model provider must be reachable from the host running the Agent. Raw trajectories and memory are local runtime data.
+Copy `.env.example` to `.env.local` (in either `NSBI_RUN_ROOT` or the release root, mode `600`) and choose `NSBI_MODEL_PROVIDER`: `deepseek` (default), `openai` (standard OpenAI-compatible API), or `local` (keyless-by-default OpenAI-compatible servers such as vLLM or Ollama). Exported environment variables take priority over `.env.local`. Run `./run.sh probe-model` to print the non-secret config and verify connectivity.
 
 ## Nikhef execution
 
 Use an interactive Stoomboot node for installation and small checks, and an allocated compute job for sustained generation. Nikhef documents HTCondor, shared storage, the `UseOS` and `JobCategory` settings, and temporary storage via `$TMPDIR`. [Cluster](https://kb.nikhef.nl/ct/Stoomboot_cluster.html) · [Batch jobs](https://kb.nikhef.nl/ct/Batch_jobs.html)
 
-Put the checkout and its installed software on `/project`, at the same path on submission and worker nodes. Use `/data` for editable working results and collected logs. For large campaigns, use `$TMPDIR` for intermediate files and dCache for large final samples. The included batch example writes directly to the checkout's `workspace/` and is suited to small checks. [Nikhef storage overview](https://kb.nikhef.nl/ct/Storage_overview.html)
+Use `scripts/export_release.py --output <dir> --version <ver> [--with-cache-bundle]` to build a clean source archive and `SHA256SUMS` (no `.git`, caches or secrets) for manual upload to `/data/atlas/users/$USER/agentic-workflow/releases/<ver>/workflow`. Point `NSBI_RUN_ROOT` to a separate persistent directory outside the release (for example `/data/atlas/users/$USER/agentic-workflow/runs/<run_id>`) so the release can remain read-only; keep high-I/O scratch in `$TMPDIR` and copy key small results back to `/project`. [Nikhef storage overview](https://kb.nikhef.nl/ct/Storage_overview.html)
 
 ```bash
-mkdir -p workspace/batch_logs
+mkdir -p "${NSBI_RUN_ROOT:-$PWD}/workspace/batch_logs"
 condor_submit deploy/nikhef/job.sub \
-  project_root="$PWD" request_file="$PWD/examples/request.txt"
+  project_root="$PWD" run_root="${NSBI_RUN_ROOT:-$PWD}" \
+  request_file="$PWD/examples/request.txt" cpus=2
 condor_q
 ```
 
-The example requests 2 CPUs, 4 GB RAM, an EL9 container and the `short` queue. Keep `request_cpus` and the `--cores` value in `scripts/run_batch.sh` consistent. The script allows a 3-hour generation job inside the 4-hour allocation; planning and analysis also consume time. Add group accounting only if required by your group.
+For offline compute nodes without model API access, pack a `/run`-approved task with `scripts/run_reviewed_compute.py pack --task-dir <task_dir> --output <bundle_dir>` (which prints `bundle_sha256`), then submit `deploy/nikhef/compute.sub` with `bundle_dir`, `output_dir`, and `bundle_sha256` to run MG5 and optional Pythia 8 inside `$TMPDIR` and atomically publish verified outputs and a receipt.
+
+The examples default to 2 CPUs, 4 GB RAM, an EL9 container and the `short` queue; `cpus` is propagated automatically to HTCondor `request_cpus`, the batch wrapper, and MadGraph `nb_core`. The script allows a 3-hour generation job inside the 4-hour allocation; planning and analysis also consume time. Add group accounting only if required by your group.
 
 For an initial worker-side check, use `condor_submit -interactive` with the same submit description and run `scripts/check_deployment.py` there. Compiler availability, storage permissions and model-provider access depend on the allocated site environment. Repository portability is tested locally; a Nikhef server run is a separate deployment check.
 

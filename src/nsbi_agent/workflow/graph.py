@@ -33,7 +33,7 @@ from nsbi_agent.workflow.card_preparation import NoDiagrams, prepare_confirmed
 from nsbi_agent.workflow.dispositions import top_level_topics
 from nsbi_agent.workflow.agent import StageError, UserInputRequested, run_stage
 from nsbi_agent.workflow.jobs import JobManager, cold_launch_signature, load_job
-from nsbi_agent.workflow.model_client import ModelClient
+from nsbi_agent.workflow.model_client import ModelClient, ModelConfigurationError
 from nsbi_agent.workflow.parameters import (FIELDS, MODEL_DEFAULT, ORDER_FIELDS, build_review, check_values,
                                             inherited_production_orders)
 from nsbi_agent.workflow.prompts import (stage_analysis, stage_dispositions, stage_experience,
@@ -57,7 +57,7 @@ class TaskController:
         self.store = store
         self.client = client
         self.task = task
-        self.jobs = JobManager(store)
+        self.jobs = JobManager(store, (task.get('runtime') or {}).get('cores'))
 
     # -- helpers ---------------------------------------------------------
     @property
@@ -908,7 +908,7 @@ class TaskController:
                         'user_questions': [], 'message': '请复核实际卡片，确认后才启动事例生成。'}
         job = self.jobs.start(name='generate_' + state['task_id'], command='bash ' + _quote(str(script)),
                               cwd=str(cwd), expected_outputs=proposed.get('expected_outputs') or [],
-                              timeout_seconds=self.job_timeout)
+                              timeout_seconds=self.job_timeout, cores=(state.get('runtime') or {}).get('cores'))
         self.store.event('job_launched', job_id=job['job_id'], launch_number=int(state.get('job_launches') or 0) + 1,
                          checked_cards_frozen=bool(snapshot))
         return {'job': job, 'card_approval': None, 'card_review': None, 'cold_launch_signature': signature, 'job_launches': int(state.get('job_launches') or 0) + 1,
@@ -918,11 +918,11 @@ class TaskController:
     def node_await_job(self, state: TaskState) -> dict:
         record = self.jobs.status(load_job(self.store, state['job']['job_id']))
         timing = dict(state.get('timing') or {})
-        if record['status'] == 'running':
+        if record['status'] in ('running', 'remote_running'):
             return {'job': record, 'stage': 'wait', 'status': 'waiting_job'}
         timing['generator_wall_s'] = round(float(timing.get('generator_wall_s') or 0)
                                           + float(record.get('elapsed_s') or 0), 1)
-        if record['status'] == 'finished':
+        if record.get('exit_code') is not None:
             updates = {'job': record,
                     'stage': 'check_sample' if self.gates_enabled else 'analyze_deliver', 'status': 'running',
                     'timing': timing,
@@ -934,6 +934,20 @@ class TaskController:
         timeout_info = {}
         if record['status'] == 'timeout':
             record = self.jobs.cancel(record)
+            if not record.get('cancel_confirmed') and record.get('remote_host'):
+                job_id = record.get('job_id') or 'remote'
+                topic = f'remote_timeout_{job_id}'
+                return {
+                    'job': record, 'stage': 'awaiting_user', 'status': 'awaiting_user',
+                    'question_return': 'await_job',
+                    'user_questions': [{
+                        'topic': topic,
+                        'question': (f"Remote job {job_id} on {record['remote_host']} timed out and could not be "
+                                     f"cancelled from this host. Confirm it stopped or wait for its exit record, "
+                                     f"then resume."),
+                    }],
+                    'message': 'Remote job timed out on another host; paused for operator confirmation.',
+                }
             if not record.get('cancel_confirmed'):
                 return {'job': record, 'timing': timing,
                         **self._fail(reason + '; cancellation unconfirmed, inspect the original job before retrying')}
@@ -1230,6 +1244,8 @@ class TaskController:
                 started = time.time()
                 try:
                     updates = getattr(controller, 'node_' + name)(state)
+                except ModelConfigurationError:
+                    raise
                 except StageError as error:
                     updates = controller._fail(str(error))
                 except (OSError, ValueError, KeyError, TypeError, RuntimeError) as error:
@@ -1290,7 +1306,7 @@ class TaskController:
                                     _routes('await_job', 'prepare_cards', 'check_cards', 'awaiting_user', 'failed'))
         graph.add_conditional_edges('await_job', _route,
                                     {**_routes('check_sample', 'check_spec', 'shower', 'analyze_deliver', 'prepare_cards', 'failed'),
-                                     'wait': END})
+                                     'awaiting_user': 'awaiting_user', 'wait': END})
         graph.add_conditional_edges('check_sample', _route,
                                     {**_routes('analyze_deliver', 'shower', 'check_spec', 'prepare_cards', 'dispositions', 'failed'),
                                      'awaiting_user': 'awaiting_user'})

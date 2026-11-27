@@ -5,7 +5,7 @@ read/write files in its own task workspace, list directories, run shell
 commands, start/observe long background jobs, look at plots, and declare a
 stage complete with structured artifacts.  Everything is bounded: outputs are
 truncated, writes are confined to the task workspace, command working
-directories stay inside the project, and each call is logged.
+directories stay within the project or the task workspace, and each call is logged.
 """
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ from nsbi_agent.model_selection import select_identity, simulation_model_query
 from nsbi_agent.workflow.card_preparation import export_process, fill_parameter_card, run_card_text
 from nsbi_agent.workflow.jobs import JobManager, load_job
 from nsbi_agent.workflow.manual import MANUAL_STAGES, search_manual
-from nsbi_agent.workflow.state import PROJECT_ROOT, TaskStore, sha256_file, utc_now
+from nsbi_agent.workflow.state import PROJECT_ROOT, TaskStore, sha256_file, task_path_allowed, utc_now
 
 MAX_READ_CHARS = 20000
 MAX_LIST_ENTRIES = 300
@@ -154,8 +154,8 @@ class ToolBox:
         if not candidate.is_absolute():
             candidate = self.store.workspace / candidate
         candidate = candidate.resolve()
-        if not candidate.is_relative_to(PROJECT_ROOT.resolve()):
-            raise ToolError('path outside the project: ' + str(candidate))
+        if not task_path_allowed(candidate, self.store.workspace, PROJECT_ROOT):
+            raise ToolError('path outside the project or current task: ' + str(candidate))
         return candidate
 
     def resolve_write(self, path: str) -> Path:
@@ -168,10 +168,9 @@ class ToolBox:
         return candidate
 
     def resolve_cwd(self, cwd: str | None) -> Path:
-        candidate = Path(cwd) if cwd else self.store.workspace
-        candidate = candidate.resolve() if candidate.is_absolute() else (self.store.workspace / candidate).resolve()
-        if not candidate.is_dir() or not candidate.is_relative_to(PROJECT_ROOT.resolve()):
-            raise ToolError('working directory must exist inside the project: ' + str(candidate))
+        candidate = self.resolve_read(cwd or '.')
+        if not candidate.is_dir():
+            raise ToolError('working directory does not exist: ' + str(candidate))
         return candidate
 
     # -- tool dispatch ---------------------------------------------------

@@ -1,7 +1,9 @@
 # Submit from the repository root after installation and compiler checks.
 # condor_submit deploy/nikhef/job.sub project_root="$PWD" request_file="$PWD/examples/request.txt"
+# Create the log directory before submitting: mkdir -p "${NSBI_RUN_ROOT:-$PWD}/workspace/batch_logs"
+# For a separate persistent directory, also pass run_root="$NSBI_RUN_ROOT" to condor_submit.
 # Resume after recording approval in the existing task JSON:
-# condor_submit deploy/nikhef/job.sub project_root="$PWD" batch_mode=--resume request_file="$PWD/workspace/task1/task1.json"
+# condor_submit deploy/nikhef/job.sub project_root="$PWD" batch_mode=--resume request_file="${NSBI_RUN_ROOT:-$PWD}/workspace/tasks/task1/task1.json"
 # Explicitly submit a new unattended task:
 # condor_submit deploy/nikhef/job.sub project_root="$PWD" batch_mode=--no-card-review request_file="$PWD/examples/request.txt"
 universe = vanilla
@@ -9,13 +11,14 @@ executable = $(project_root)/scripts/run_batch.sh
 arguments = "$(batch_mode:) '$(request_file)'"
 initialdir = $(project_root)
 should_transfer_files = NO
-getenv = PATH, LD_LIBRARY_PATH
-request_cpus = 2
-request_memory = 4GB
-request_disk = 8GB
+getenv = PATH, LD_LIBRARY_PATH, XDG_CACHE_HOME, NSBI_CACHE_DIR, NSBI_JOB_TIMEOUT
+environment = "NSBI_RUN_ROOT=$(run_root:$(project_root)) NSBI_CORES=$(cpus:2)"
+request_cpus = $(cpus:2)
+request_memory = $(memory:4GB)
+request_disk = $(disk:8GB)
 +UseOS = "el9"
-+JobCategory = "short"
-log = $(project_root)/workspace/batch_logs/job.$(Cluster).log
-output = $(project_root)/workspace/batch_logs/job.$(Cluster).out
-error = $(project_root)/workspace/batch_logs/job.$(Cluster).err
++JobCategory = "$(job_category:short)"
+log = $(run_root:$(project_root))/workspace/batch_logs/job.$(Cluster).log
+output = $(run_root:$(project_root))/workspace/batch_logs/job.$(Cluster).out
+error = $(run_root:$(project_root))/workspace/batch_logs/job.$(Cluster).err
 queue

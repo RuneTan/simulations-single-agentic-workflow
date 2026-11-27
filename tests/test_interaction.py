@@ -336,7 +336,7 @@ def test_real_graph_pauses_resumes_planning_and_runs_request_checker(tmp_path, m
                                                 'defaults': str(workspace / 'defaults.json')},
                                   'summary': 'Use 250 GeV from the user answer.'}))])
     clients = iter([first, second])
-    monkeypatch.setattr(runner.ModelConfig, 'from_environment', lambda _: SimpleNamespace(public=lambda: {}))
+    monkeypatch.setattr(runner.ModelConfig, 'from_environment', lambda project_root, run_root: SimpleNamespace(public=lambda: {}))
     monkeypatch.setattr(runner, 'ModelClient', lambda _: next(clients))
     monkeypatch.setattr(checks, 'run_environment_check', lambda _: {
         'number': 1, 'status': 'succeeded', 'errors': [], 'summary': {}})
@@ -384,7 +384,7 @@ def parameter_tasks(tmp_path, monkeypatch):
     project = tmp_path / 'project'
     monkeypatch.setattr(runner, 'PROJECT_ROOT', project)
     monkeypatch.setattr(experience, 'ENTRY_DIR', tmp_path / 'empty-memory')
-    monkeypatch.setattr(runner.ModelConfig, 'from_environment', lambda _: SimpleNamespace(public=lambda: {}))
+    monkeypatch.setattr(runner.ModelConfig, 'from_environment', lambda project_root, run_root: SimpleNamespace(public=lambda: {}))
     monkeypatch.setattr(checks, 'run_environment_check', lambda _: {
         'number': 1, 'status': 'succeeded', 'errors': [], 'summary': {}})
     cards = []

@@ -1,0 +1,19 @@
+# Set project_root, run_root, bundle_dir and output_dir to shared filesystem paths.
+# Before submitting, create the workspace/batch_logs directory under run_root.
+# condor_submit project_root="$PWD" run_root="$RUNS" bundle_dir="$RUNS/bundle" output_dir="$RUNS/result" bundle_sha256="$APPROVED_DIGEST" deploy/nikhef/compute.sub
+universe = vanilla
+executable = $(project_root)/scripts/run_compute_batch.sh
+arguments = "'$(bundle_dir)' '$(output_dir)' '$(bundle_sha256)'"
+initialdir = $(project_root)
+should_transfer_files = NO
+getenv = PATH, LD_LIBRARY_PATH, NSBI_CACHE_DIR, XDG_CACHE_HOME
+environment = "NSBI_RUN_ROOT=$(run_root:$(project_root)) NSBI_CORES=$(cpus:2)"
+request_cpus = $(cpus:2)
+request_memory = $(memory:4GB)
+request_disk = $(disk:8GB)
++UseOS = "el9"
++JobCategory = "$(job_category:short)"
+log = $(run_root:$(project_root))/workspace/batch_logs/compute.$(Cluster).log
+output = $(run_root:$(project_root))/workspace/batch_logs/compute.$(Cluster).out
+error = $(run_root:$(project_root))/workspace/batch_logs/compute.$(Cluster).err
+queue

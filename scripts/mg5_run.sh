@@ -36,4 +36,20 @@ if [[ -d "$ufomodel" && ! -f "$ufomodel/param_card.dat" ]]; then
 fi
 
 cd "$process_dir"
+if [[ -n "${NSBI_CORES:-}" ]]; then
+    if [[ ! "$NSBI_CORES" =~ ^[1-9][0-9]*$ ]]; then
+        echo "NSBI_CORES must be a positive integer" >&2
+        exit 2
+    fi
+    config=Cards/me5_configuration.txt
+    temp=$(mktemp Cards/.me5_configuration.XXXXXX)
+    trap 'rm -f -- "$temp"' EXIT
+    if [[ -f "$config" ]]; then
+        awk '!/^[[:space:]]*(run_mode|nb_core)[[:space:]]*=/' "$config" > "$temp"
+    fi
+    mode=2
+    [[ "$NSBI_CORES" != 1 ]] || mode=0
+    printf '\nrun_mode = %s\nnb_core = %s\n' "$mode" "$NSBI_CORES" >> "$temp"
+    mv -fT -- "$temp" "$config"
+fi
 exec "$mg5_python" ./bin/generate_events "$@"

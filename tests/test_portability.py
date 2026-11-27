@@ -1,5 +1,6 @@
 """Relocation, site-toolchain and fresh-checkout examples."""
 import json
+import os
 from pathlib import Path
 import re
 import shlex
@@ -12,15 +13,29 @@ from nsbi_agent.workflow.state import PROJECT_ROOT
 
 
 def test_tracked_sources_have_no_user_absolute_paths():
-    tracked = subprocess.check_output(
-        ['git', 'ls-files', '--cached', '-z', '--', 'src', 'scripts', 'deploy', 'tests'],
-        cwd=PROJECT_ROOT, text=True,
-    )
+    root = Path(__file__).resolve().parents[1]
+    if (root / '.git').exists():
+        tracked = subprocess.check_output(['git', 'ls-files', '--cached', '-z', '--',
+                                          'src', 'scripts', 'deploy', 'tests'], cwd=root, text=True)
+        paths = [root / name for name in tracked.split('\0') if name]
+    else:
+        excluded = {'.venv', '.tools', '.cache', 'backends', 'models', 'workspace', 'memory',
+                    '__pycache__', '.pytest_cache'}
+        paths = [path for path in root.iterdir() if path.is_file() and path.name != '.env.local']
+        for source in ('src', 'scripts', 'tests', 'deploy', 'docs', 'examples', 'experiments'):
+            for directory, dirs, files in os.walk(root / source):
+                dirs[:] = [name for name in dirs if name not in excluded]
+                paths.extend(Path(directory) / name for name in files)
     user_path = re.compile(rb'(?<![\w./-])/(?:(?:home|Users)/[\w.-]+|root/)')
-    offenders = [
-        name for name in tracked.split('\0') if name and (PROJECT_ROOT/name).is_file()
-        and user_path.search((PROJECT_ROOT/name).read_bytes())
-    ]
+    offenders = []
+    for path in paths:
+        if path.is_file():
+            raw = path.read_bytes()
+            if path == root / 'AGENTS.md':
+                # The portability rule itself illustrates the forbidden pattern with an ellipsis.
+                raw = re.sub(rb'\(e\.g\., `/home/[\w.-]+/\.\.\.`\)', b'', raw)
+            if user_path.search(raw):
+                offenders.append(str(path.relative_to(root)))
     assert not offenders, f'Hardcoded user paths in: {", ".join(offenders)}'
 
 
@@ -90,7 +105,9 @@ def test_deployment_requires_an_executable_interface(tmp_path):
             assert errors and info['missing'] == [str(binary.relative_to(tmp_path))]
 
 
-def test_batch_wrapper_passes_exact_arguments(tmp_path):
+def test_batch_wrapper_passes_exact_arguments(tmp_path, monkeypatch):
+    monkeypatch.delenv('NSBI_CORES', raising=False)
+    monkeypatch.delenv('NSBI_JOB_TIMEOUT', raising=False)
     import shutil
     script = tmp_path/'scripts/run_batch.sh'
     script.parent.mkdir()
@@ -106,7 +123,7 @@ def test_batch_wrapper_passes_exact_arguments(tmp_path):
         (['--resume', 'approved task.json'], ['--resume', 'approved task.json']),
     ]:
         actual = subprocess.check_output([script, *args], text=True).splitlines()
-        assert actual == ['-I', '-B', 'scripts/run_task.py', *expected, '--cores', '2']
+        assert actual == ['-I', '-B', 'scripts/run_task.py', *expected, '--cores', '2', '--job-timeout', '10800']
 
 
 def test_shower_setup_checks_all_cached_sources_before_extraction(tmp_path, monkeypatch):

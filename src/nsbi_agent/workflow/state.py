@@ -18,10 +18,62 @@ import json
 import os
 import sqlite3
 import time
+import unicodedata
 from pathlib import Path
 from typing import Any, TypedDict
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
+
+
+def _configured_path(name: str, value: str, *, absolute: bool = False) -> Path:
+    if any(c.isspace() or unicodedata.category(c) == 'Cc' for c in value):
+        raise ValueError(f'{name} must contain no whitespace or control characters')
+    path = Path(value)
+    if absolute and not path.is_absolute():
+        raise ValueError(f'{name} must be an absolute path')
+    return path.resolve()
+
+
+def run_root(project_root: Path | None = None) -> Path:
+    value = os.environ.get('NSBI_RUN_ROOT')
+    project = (project_root or PROJECT_ROOT).resolve()
+    if not value:
+        return project
+    root = _configured_path('NSBI_RUN_ROOT', value, absolute=True)
+    if root != project and (root.is_relative_to(project) or project.is_relative_to(root)):
+        raise ValueError('NSBI_RUN_ROOT must equal the release directory or use a disjoint directory '
+                         'outside it, for example /data/atlas/users/$USER/runs/production')
+    return root
+
+
+def workspace_root(project_root: Path | None = None) -> Path:
+    return run_root(project_root) / 'workspace'
+
+
+def tasks_root() -> Path:
+    return workspace_root() / 'tasks'
+
+
+def memory_root() -> Path:
+    return run_root() / 'memory'
+
+
+def scratch_root() -> Path | None:
+    for name in ('NSBI_SCRATCH_ROOT', 'TMPDIR'):
+        if value := os.environ.get(name):
+            return _configured_path(name, value)
+    return None
+
+
+def task_path_allowed(path: Path, workspace: Path, project: Path) -> bool:
+    """Allow a resolved task path or release file, excluding other task workspaces."""
+    if path.is_relative_to(workspace.resolve()):
+        return True
+    project = project.resolve()
+    return (path.is_relative_to(project)
+            and not path.is_relative_to(project / 'workspace')
+            and not path.is_relative_to(workspace_root(project).resolve()))
+
 
 # Ordered stages.  ``waiting_job`` is a state, not a stage: the foreground
 # runner exits after ``launch`` and a later ``resume`` continues at ``await_job``.

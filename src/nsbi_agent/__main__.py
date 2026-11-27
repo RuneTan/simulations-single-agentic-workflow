@@ -42,9 +42,25 @@ ARCHIVED = {'match-model', 'write-cards', 'cards-workflow', 'resolve-request', '
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('command', help='1 inspect; 2 validate-spec; 3 validate-cards; 4 check-sample; '
-                                        '5 check-experience; graph/workflow; chat; task/resume <task.json>')
+                                        '5 check-experience; graph/workflow; probe-model; chat; task/resume <task.json>')
     parser.add_argument('input', type=Path, nargs='?', help='JSON request or task file; inspect/graph accept nothing')
     args = parser.parse_args()
+    if args.command == 'probe-model':
+        from nsbi_agent.workflow.model_client import ModelClient, ModelConfig, ModelError
+        from nsbi_agent.workflow.state import PROJECT_ROOT, run_root
+        if args.input is not None:
+            parser.error('usage: ./run.sh probe-model')
+        result = {}
+        try:
+            config = ModelConfig.from_environment(PROJECT_ROOT, run_root())
+            result['config'] = config.public()
+            result['probe'] = ModelClient(config).probe()
+        except ModelError as error:
+            result['probe'] = {'ok': False, 'error': str(error)}
+        except (OSError, ValueError) as error:
+            result['probe'] = {'ok': False, 'error': f'Invalid configuration or connection ({type(error).__name__})'}
+        print(json.dumps(result, indent=2))
+        return 0 if result['probe']['ok'] else 1
     if args.command == 'chat':
         if args.input is not None:
             parser.error('usage: ./run.sh chat')

@@ -3,10 +3,16 @@ import json
 from pathlib import Path
 import re
 
-from nsbi_agent.workflow.state import PROJECT_ROOT
+from nsbi_agent.workflow.state import PROJECT_ROOT, tasks_root
 
-TASKS_ROOT = PROJECT_ROOT / 'workspace' / 'tasks'
+TASKS_ROOT = _DEFAULT_TASKS_ROOT = PROJECT_ROOT / 'workspace' / 'tasks'
 TASK_NAME = re.compile(r'task([1-9][0-9]*)')
+
+
+def _task_root(root: Path | None) -> Path:
+    if root is not None:
+        return Path(root)
+    return tasks_root() if TASKS_ROOT == _DEFAULT_TASKS_ROOT else Path(TASKS_ROOT)
 
 
 def create_task(user_request: str, root: Path | None = None, *, runtime: dict | None = None,
@@ -14,7 +20,7 @@ def create_task(user_request: str, root: Path | None = None, *, runtime: dict | 
     """Reserve the next number with mkdir, then write taskN/taskN.json."""
     if not user_request.strip() and not parameter_form:
         raise ValueError('请输入任务内容。')
-    root = Path(root or TASKS_ROOT).resolve()
+    root = _task_root(root).resolve()
     root.mkdir(parents=True, exist_ok=True)
     numbers = [int(match[1]) for path in root.iterdir()
                if (match := TASK_NAME.fullmatch(path.name))]
@@ -41,7 +47,7 @@ def task_path(name: str, root: Path | None = None) -> Path:
     name = 'task' + name if name.isdecimal() else name
     if not TASK_NAME.fullmatch(name):
         raise ValueError('请输入任务编号，例如 /resume task1。')
-    path = Path(root or TASKS_ROOT).resolve() / name / f'{name}.json'
+    path = _task_root(root).resolve() / name / f'{name}.json'
     if not path.is_file():
         raise ValueError(f'找不到 {name}，可用 /tasks 查看已有任务。')
     return path
@@ -70,7 +76,7 @@ def save_parameter_form(path: Path, form: dict, *, text: str | None = None) -> N
 
 
 def list_tasks(root: Path | None = None) -> list[tuple[str, str]]:
-    root = Path(root or TASKS_ROOT)
+    root = _task_root(root)
     if not root.is_dir():
         return []
     result = []

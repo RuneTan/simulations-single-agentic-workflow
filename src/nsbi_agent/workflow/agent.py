@@ -11,7 +11,7 @@ import json
 import uuid
 
 from nsbi_agent.workflow.dispositions import ReviewFormatError, ReviewSubmission
-from nsbi_agent.workflow.model_client import ModelClient, ModelError
+from nsbi_agent.workflow.model_client import ModelClient, ModelConfigurationError, ModelError
 from nsbi_agent.workflow.manual import MANUAL_STAGES
 from nsbi_agent.workflow.parameters import FIELDS
 from nsbi_agent.workflow.prompts import FORM_PLANNER_PROMPT, SYSTEM_PROMPT, ungated_system_prompt
@@ -70,6 +70,8 @@ def run_stage(store: TaskStore, client: ModelClient, stage: str, prompt: str,
                     messages=conversation, tools=active_tools, max_tokens=max_tokens)
         try:
             response = client.chat(conversation, tools=active_tools, max_tokens=max_tokens)
+        except ModelConfigurationError:
+            raise
         except ModelError as error:
             store.trace('model_error', stage=stage, stage_run=stage_run, step=step, error=str(error))
             store.trace_messages(stage, conversation)
@@ -83,6 +85,8 @@ def run_stage(store: TaskStore, client: ModelClient, stage: str, prompt: str,
             'tools': [call['function']['name'] for call in response['tool_calls']],
         })
         assistant = {'role': 'assistant', 'content': response['content'] or None}
+        if response.get('reasoning_content') is not None:
+            assistant['reasoning_content'] = response['reasoning_content']
         if response['tool_calls']:
             assistant['tool_calls'] = response['tool_calls']
         store.trace('model_response', stage=stage, stage_run=stage_run, step=step,

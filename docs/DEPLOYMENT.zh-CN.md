@@ -18,22 +18,25 @@ cd simulations-single-agentic-workflow
 
 安装与运行前加载站点的 GCC/gfortran/make 工具链。簇射安装也需要 `wget`。启动入口保留站点模块的 `PATH` 与 `LD_LIBRARY_PATH`，同时隔离 Python 导入。`check_deployment.py` 检查依赖、模型和已安装的簇射组件版本，并编译、执行小型 Fortran 与 C++ 程序。可用 `MG5_PYTHON` 指定另一份 Python 3.10，默认使用项目独立安装的解释器。
 
-复制 `.env.example` 为 `.env.local`，设置权限 `600`，填写密钥和模型名称。环境变量优先。运行 Agent 的节点需要能够访问模型服务。原始轨迹和记忆保存在本地运行目录。
+复制 `.env.example` 为 `.env.local`（可放在独立运行目录 `NSBI_RUN_ROOT` 或发布根目录，权限 `600`），按需选择 `NSBI_MODEL_PROVIDER`：`deepseek`（默认）、`openai`（标准 OpenAI 兼容 API）或 `local`（本地/集群 GPU 节点的 vLLM、Ollama 等 OpenAI 兼容端点，默认免密钥）。环境变量优先于 `.env.local`，运行 `./run.sh probe-model` 可查看脱敏配置并验证连通性。
 
 ## Nikhef 执行
 
 在 Stoomboot 交互节点安装和进行小型检查，持续仿真放到分配的计算作业中。Nikhef 官方说明包含 HTCondor、共享存储、`UseOS`、`JobCategory` 和 `$TMPDIR` 临时目录规则。[集群](https://kb.nikhef.nl/ct/Stoomboot_cluster.html) · [批处理](https://kb.nikhef.nl/ct/Batch_jobs.html)
 
-将仓库和安装好的软件放在 `/project`，确保提交节点和工作节点以相同路径访问。用 `/data` 保存需要继续修改的结果和收集后的日志。大规模仿真的中间文件用 `$TMPDIR`，大型最终样本用 dCache。附带批处理示例直接写入仓库的 `workspace/`，适合小规模检查。[Nikhef 存储指南](https://kb.nikhef.nl/ct/Storage_overview.html)
+推荐用 `scripts/export_release.py --output <目录> --version <版本> [--with-cache-bundle]` 导出不含 `.git` 与凭据的干净发布包及 `SHA256SUMS`，再传至 `/data/atlas/users/$USER/agentic-workflow/releases/<版本>/workflow` 原地重建。运行时将 `NSBI_RUN_ROOT` 指向发布目录外的独立持久目录（如 `/data/atlas/users/$USER/agentic-workflow/runs/<运行号>`），发布目录验收后可设为只读；高频中间文件自动走 `$TMPDIR`，关键小产物回存 `/project`。详见仓库外层 `docs/nikhef/MANUAL_MIGRATION.zh-CN.md`。[Nikhef 存储指南](https://kb.nikhef.nl/ct/Storage_overview.html)
 
 ```bash
-mkdir -p workspace/batch_logs
+mkdir -p "${NSBI_RUN_ROOT:-$PWD}/workspace/batch_logs"
 condor_submit deploy/nikhef/job.sub \
-  project_root="$PWD" request_file="$PWD/examples/request.txt"
+  project_root="$PWD" run_root="${NSBI_RUN_ROOT:-$PWD}" \
+  request_file="$PWD/examples/request.txt" cpus=2
 condor_q
 ```
 
-示例申请 2 个 CPU、4 GB 内存、EL9 容器和 `short` 队列。调整 CPU 时同步修改 `request_cpus` 和 `scripts/run_batch.sh` 中的 `--cores`。生成作业时限为 3 小时，整个分配为 4 小时，规划与分析也会占用时间。课题组有要求时再添加组账户字段。
+如果计算节点无外网或暂不启用模型 API，可先对已通过 `/run` 审卡的任务执行 `scripts/run_reviewed_compute.py pack --task-dir <任务目录> --output <计算包目录>`（输出 `bundle_sha256`），再用 `deploy/nikhef/compute.sub`（传入 `bundle_dir`、`output_dir` 与 `bundle_sha256`）在节点 `$TMPDIR` 离线完成 MG5 与可选 Pythia 8 计算并原子回写校验收据。
+
+示例默认申请 2 个 CPU、4 GB 内存、EL9 容器和 `short` 队列；`cpus` 参数会自动同步给 HTCondor `request_cpus`、批脚本与 MadGraph 的 `nb_core`。生成作业时限为 3 小时，整个分配为 4 小时，规划与分析也会占用时间。课题组有要求时再添加组账户字段。
 
 首次可使用同一提交描述通过 `condor_submit -interactive` 获取工作节点环境，并在那里运行 `scripts/check_deployment.py`。编译器、存储权限和模型服务访问取决于实际分配的环境。仓库可迁移性在本地测试，Nikhef 上的实机运行属于部署后的单独检查。
 

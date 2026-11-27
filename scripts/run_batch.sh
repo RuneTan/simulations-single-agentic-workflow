@@ -12,7 +12,8 @@ esac
 unset PYTHONHOME PYTHONPATH PYTHONSTARTUP VIRTUAL_ENV CONDA_PREFIX
 export PATH="$project_root/.venv/bin:$project_root/.tools/bin:$PATH"
 export PYTHONDONTWRITEBYTECODE=1
-export XDG_CACHE_HOME="$project_root/.cache"
+export XDG_CACHE_HOME="${XDG_CACHE_HOME:-${NSBI_CACHE_DIR:-${NSBI_RUN_ROOT:-$project_root}/.cache}}"
 export LANGSMITH_TRACING=false LANGCHAIN_TRACING_V2=false
+export NSBI_CORES="${NSBI_CORES:-2}"
 cd "$project_root"
-exec .venv/bin/python -I -B scripts/run_task.py "${args[@]}" --cores 2
+exec .venv/bin/python -I -B scripts/run_task.py "${args[@]}" --cores "$NSBI_CORES" --job-timeout "${NSBI_JOB_TIMEOUT:-10800}"

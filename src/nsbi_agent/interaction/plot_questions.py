@@ -4,7 +4,7 @@ from pathlib import Path
 
 from nsbi_agent.artifact_readers import significant_lines
 from nsbi_agent.workflow.model_client import ModelClient, ModelConfig, ModelError
-from nsbi_agent.workflow.state import PROJECT_ROOT, TaskStore, read_json, sha256_file
+from nsbi_agent.workflow.state import PROJECT_ROOT, TaskStore, read_json, run_root, sha256_file
 from nsbi_agent.workflow.templates.analysis import read_init
 
 
@@ -62,7 +62,7 @@ def answer_question(task_file, question, history):
             'description': 'Read up to 128 entries in a long plotted series, using a zero-based offset.',
             'parameters': {'type': 'object', 'properties': {'key': {'type': 'string', 'enum': series},
                             'offset': {'type': 'integer', 'minimum': 0}}, 'required': ['key', 'offset']}}}
-    client = ModelClient(ModelConfig.from_environment(PROJECT_ROOT))
+    client = ModelClient(ModelConfig.from_environment(PROJECT_ROOT, run_root()))
     for turn in range(4):
         reply = client.chat(messages, tools=[tool] if series and turn < 3 else None)
         calls = reply.get('tool_calls') or []

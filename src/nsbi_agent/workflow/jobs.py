@@ -10,13 +10,14 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-import signal
 import shlex
+import signal
+import socket
 import subprocess
 import time
 from pathlib import Path
 
-from nsbi_agent.workflow.state import PROJECT_ROOT, TaskStore, utc_now
+from nsbi_agent.workflow.state import PROJECT_ROOT, TaskStore, task_path_allowed, utc_now
 from nsbi_agent.artifact_readers import parse_lha, read_run_card
 from nsbi_agent.card_checks import process_records
 
@@ -59,17 +60,18 @@ def cold_launch_signature(cwd, script, cards, timeout):
 class JobManager:
     """Start, inspect and cancel at most a handful of long-running jobs."""
 
-    def __init__(self, store: TaskStore):
+    def __init__(self, store: TaskStore, cores: int | None = None):
         self.store = store
+        self.cores = cores
 
     def start(self, name: str, command: str, cwd: str,
               expected_outputs: list | None = None,
-              timeout_seconds: int = 3600) -> dict:
+              timeout_seconds: int = 3600, cores: int | None = None) -> dict:
         if not command.strip():
             raise ValueError('empty job command')
         cwd_path = Path(cwd).resolve()
-        if not cwd_path.is_dir() or not cwd_path.is_relative_to(PROJECT_ROOT):
-            raise ValueError('job working directory must exist inside the project: ' + str(cwd_path))
+        if not cwd_path.is_dir() or not task_path_allowed(cwd_path, self.store.workspace, PROJECT_ROOT):
+            raise ValueError('job working directory must exist inside the project or current task: ' + str(cwd_path))
         stamp = time.strftime('%Y%m%dT%H%M%SZ', time.gmtime())
         job_id = f'{stamp}-{name}-{hashlib.sha256(command.encode()).hexdigest()[:8]}'
         job_dir = self.store.jobs_dir / job_id
@@ -77,6 +79,7 @@ class JobManager:
         log_path = job_dir / 'job.log'
         exit_code_path = job_dir / 'exit_code'
         finished_epoch_path = job_dir / 'finished_epoch'
+        exit_tmp = shlex.quote(str(job_dir / 'exit_code.tmp'))
         wrapper = job_dir / 'run.sh'
         wrapper.write_text(
             '#!/usr/bin/env bash\n'
@@ -84,20 +87,23 @@ class JobManager:
             f'cd {shlex.quote(str(cwd_path))}\n'
             f'{command}\n'
             'code=$?\n'
-            f'printf "%s\\n" "$code" > {shlex.quote(str(exit_code_path))}\n'
             f'date +%s.%N > {shlex.quote(str(finished_epoch_path))}\n'
+            f'printf "%s\\n" "$code" > {exit_tmp} && mv -- {exit_tmp} {shlex.quote(str(exit_code_path))}\n'
             'exit "$code"\n', encoding='utf-8')
         wrapper.chmod(0o755)
+        if cores is None:
+            cores = self.cores
         with open(log_path, 'wb') as log:
             process = subprocess.Popen(
                 ['bash', str(wrapper)], cwd=str(PROJECT_ROOT),
                 stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
+                env={**os.environ, 'NSBI_CORES': str(cores)} if cores is not None else None,
                 start_new_session=True, close_fds=True)
         record = {
             'job_id': job_id, 'name': name, 'command': command, 'cwd': str(cwd_path),
             'wrapper': str(wrapper), 'log': str(log_path), 'exit_code_file': str(exit_code_path),
             'finished_epoch_file': str(finished_epoch_path),
-            'pid': process.pid, 'pid_start': _process_identity(process.pid),
+            'host': socket.gethostname(), 'pid': process.pid, 'pid_start': _process_identity(process.pid),
             'started_at': utc_now(), 'started_epoch': time.time(),
             'timeout_seconds': timeout_seconds, 'expected_outputs': expected_outputs or [],
             'status': 'running', 'exit_code': None,
@@ -108,7 +114,7 @@ class JobManager:
         return record
 
     def status(self, record: dict) -> dict:
-        """Return the current state; ``status`` is running/finished/lost/timeout.
+        """Read the exit file on any host. Only inspect a live PID on its recorded host.
 
         Audit F6: for a finished job the duration is measured from the wrapper's
         finished timestamp (or the exit-code file mtime for old jobs), never from
@@ -133,11 +139,18 @@ class JobManager:
                 except OSError:
                     finished_epoch = now
         elapsed = round(max((finished_epoch if finished_epoch is not None else now) - started, 0.0), 1)
-        alive = _process_alive(record.get('pid'))
+        remote = record.get('host') and record['host'] != socket.gethostname()
+        log_tail = self.log_tail(record.get('job_id'), 2500)
         if exit_code is not None:
             status = 'finished'
-        elif alive:
+            if remote:
+                status = 'completed' if exit_code == 0 else 'failed'
+        elif remote or _process_alive(record.get('pid')):
             status = 'running'
+            if remote:
+                status = 'remote_running'
+                record['remote_host'] = record['host']
+                log_tail += f"\nWaiting for exit record from {record['host']}."
             timeout = int(record.get('timeout_seconds') or 0)
             if timeout and elapsed > timeout:
                 status = 'timeout'
@@ -145,11 +158,15 @@ class JobManager:
             status = 'lost'
         record.update(status=status, exit_code=exit_code, elapsed_s=elapsed,
                       finished_epoch=finished_epoch,
-                      log_tail=self.log_tail(record.get('job_id'), 2500))
+                      log_tail=log_tail)
         return record
 
     def cancel(self, record: dict) -> dict:
         pid = record.get('pid')
+        if record.get('host') and record['host'] != socket.gethostname():
+            self.store.event('job_cancel_host_mismatch', job_id=record.get('job_id'), pid=pid,
+                             host=record['host'], current_host=socket.gethostname())
+            return {**self.status(record), 'cancel_confirmed': False}
         identity = _process_identity(pid)
         if (identity is None or identity != record.get('pid_start')
                 or identity['session'] != pid or identity['group'] != pid):

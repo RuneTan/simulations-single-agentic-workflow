@@ -9,13 +9,14 @@ starting a second job.
 from __future__ import annotations
 
 import json
+import os
 import time
 from pathlib import Path
 
 from nsbi_agent.workflow.graph import TaskController
-from nsbi_agent.workflow.model_client import ModelClient, ModelConfig
+from nsbi_agent.workflow.model_client import ModelClient, ModelConfig, ModelConfigurationError, ModelError
 from nsbi_agent.workflow.parameters import check_values
-from nsbi_agent.workflow.state import PROJECT_ROOT, TaskStore, utc_now
+from nsbi_agent.workflow.state import PROJECT_ROOT, TaskStore, run_root, utc_now, workspace_root
 from nsbi_agent.workflow.trajectory import write_summary as write_trajectory_summary
 
 EXIT_COMPLETED = 0
@@ -76,11 +77,17 @@ def load_task_file(path: str | Path) -> dict:
     workspace = Path(task['workspace'])
     if not workspace.is_absolute():
         raise TaskFileError('task.workspace must be an absolute path')
-    allowed = (PROJECT_ROOT / 'workspace').resolve()
-    if not workspace.resolve().is_relative_to(allowed):
+    allowed = workspace_root(PROJECT_ROOT).resolve()
+    workspace = workspace.resolve()
+    if not workspace.is_relative_to(allowed) or (os.environ.get('NSBI_RUN_ROOT') and workspace == allowed):
         raise TaskFileError('task.workspace must live under %s' % allowed)
     runtime = dict(DEFAULT_RUNTIME)
     runtime.update(task.get('runtime') or {})
+    if 'NSBI_CORES' in os.environ:
+        try:
+            runtime['cores'] = int(os.environ['NSBI_CORES'])
+        except ValueError:
+            raise TaskFileError('NSBI_CORES must be a positive integer') from None
     for key in ('gates_enabled', 'require_card_review'):
         if type(runtime[key]) is not bool:
             raise TaskFileError(f'task.runtime.{key} must be a boolean')
@@ -186,6 +193,14 @@ def _resume_locked(task: dict, store: TaskStore) -> dict:
         state['stage'] = 'await_job'
     if state.get('stage') == 'awaiting_user' and state.get('question_return') == 'parameter_review':
         state.update(stage='plan_resolve', status='running', exit_code=None)
+    elif state.get('stage') == 'awaiting_user' and state.get('question_return') == 'await_job':
+        exit_file = (state.get('job') or {}).get('exit_code_file')
+        if exit_file and Path(exit_file).is_file():
+            state.update(stage='await_job', status='running', exit_code=None,
+                         user_questions=[], question_return=None,
+                         message='remote job exit record found; resuming check')
+        else:
+            return _finalise(store, dict(state), None, 0.0)
     elif state.get('stage') == 'awaiting_user' and state.get('question_return') == 'card_review':
         review = state['card_review']
         decision = task['user_decisions'].get(review['topic'], '').strip()
@@ -244,17 +259,22 @@ def _resume_locked(task: dict, store: TaskStore) -> dict:
 
 def _execute(task: dict, store: TaskStore, state: dict) -> dict:
     started = time.time()
+    try:
+        config = ModelConfig.from_environment(PROJECT_ROOT, run_root(PROJECT_ROOT))
+        if task['runtime'].get('agent_budget_multiplier', 1) is None:
+            config.max_tokens = None  # Omit max_tokens; use the model service's default.
+        client = ModelClient(config)
+        state['model'] = config.public()
+    except (ModelError, OSError, UnicodeError) as error:
+        return _error_summary(task['task_file'], str(error), EXIT_INVALID)
     store.trace('execution_started', task_id=task['task_id'], stage=state.get('stage'),
                 task_file=task.get('task_file'), user_request=state.get('user_request'),
                 runtime=task['runtime'])
-    config = ModelConfig.from_environment(PROJECT_ROOT)
-    if task['runtime'].get('agent_budget_multiplier', 1) is None:
-        config.max_tokens = None  # Omit max_tokens; use the model service's default.
-    client = ModelClient(config)
-    state['model'] = config.public()
-    controller = TaskController(store, client, task)
     try:
+        controller = TaskController(store, client, task)
         final = controller.start(state)
+    except ModelConfigurationError as error:
+        return _error_summary(task['task_file'], str(error), EXIT_INVALID)
     except Exception as error:  # noqa: BLE001 - the runner must always leave a record
         store.trace('execution_error', error_type=type(error).__name__, error=str(error))
         final = store.load_state() if store.exists() else dict(state)
