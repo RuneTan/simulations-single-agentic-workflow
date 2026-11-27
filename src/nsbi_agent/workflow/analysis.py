@@ -97,13 +97,7 @@ def plot_standard(directory):
             'program': str(program)}
 
 
-def check_custom_plot(path, table):
-    from PIL import Image
-
-    with Image.open(path) as image:
-        if image.format != 'PNG':
-            raise ValueError('The custom plot must be a PNG')
-        image.verify()
+def check_analysis_table(table):
     if not isinstance(table, dict) or not all(isinstance(table.get(key), str) and table[key].strip()
                                               for key in ('observable', 'selection')):
         raise ValueError('The custom numerical table must identify the observable, selection and normalization')
@@ -114,6 +108,20 @@ def check_custom_plot(path, table):
         raise ValueError('Identify the normalization convention in text or a normalization.convention field')
     if not isinstance(table.get('observable_unit'), str):
         raise ValueError('The custom numerical table must specify the axis unit (empty for dimensionless)')
+    metadata = {'observable', 'observable_unit', 'selection', 'normalization', 'units', 'case_id', 'task_id',
+                'metadata', 'seed', 'nevents', 'sample_label', 'event_file', 'file_sha256', 'pair_pdg_ids',
+                'edges', 'bin_edges', 'bin_width', 'range_GeV'}
+
+    def has_measurement(value):
+        if isinstance(value, dict):
+            return any(has_measurement(v) for k, v in value.items() if k not in metadata
+                       and not (k == 'bins' and isinstance(v, (int, float))))
+        if isinstance(value, list):
+            return any(has_measurement(v) for v in value)
+        return type(value) is int or (type(value) is float and math.isfinite(value))
+
+    if not has_measurement(table):
+        raise ValueError('The numerical table must contain a finite measured value')
 
 
 def write_readout(path, table, config, processes):

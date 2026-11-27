@@ -25,7 +25,7 @@ from nsbi_agent.card_checks import CUT_FIELDS
 from nsbi_agent.catalog import load_catalog, reference_sm_inputs
 from nsbi_agent.model_selection import select_identity, simulation_model_query
 from nsbi_agent.workflow import checks, experience
-from nsbi_agent.workflow.analysis import (analysis_config, check_custom_plot, is_standalone_decay, per_bin_spectrum, plot_standard,
+from nsbi_agent.workflow.analysis import (analysis_config, check_analysis_table, is_standalone_decay, per_bin_spectrum, plot_standard,
                                           sample_label, standard_plot, write_readout)
 from nsbi_agent.workflow.templates.analysis import read_init
 from nsbi_agent.workflow.card_review import checklist
@@ -1057,14 +1057,19 @@ class TaskController:
         record = shower.run(self.task.get('case_id') or state['task_id'], commands, lhe, destination, events, seed)
         return {'shower': {'directory': str(destination), **record}, 'stage': 'analyze_deliver'}
 
-    def _analysis_artifact(self, name, directory):
-        if not name or Path(name).is_absolute():
-            return self._inside(name, directory)
+    def _analysis_artifact(self, name, directory, *, root=None, optional=False):
+        root = root or directory
+        if not name:
+            if optional:
+                return None
+            raise StageError('missing artifact path')
         candidates = {(base / name).resolve() for base in (directory, self.store.workspace, PROJECT_ROOT)}
-        matches = [path for path in candidates if path.is_relative_to(directory.resolve()) and path.is_file()]
+        matches = [path for path in candidates if path.is_relative_to(root.resolve()) and path.is_file()]
         if len(matches) != 1:
+            if optional:
+                return None
             raise StageError('Ambiguous or missing analysis artifact: ' + str(name))
-        return self._inside(str(matches[0]), directory)
+        return matches[0]
 
     def _particle_spectrum(self, state, config, config_path):
         import subprocess
@@ -1072,7 +1077,7 @@ class TaskController:
         directory = config_path.parent
         prompt = (
             "Implement this particle-level measurement as a Python selector. The controller will "
-            "run it and draw the plot with nominal weights and statistical errors. Write selector.py in "
+            "run it and tabulate the spectrum with nominal weights and statistical errors. Write selector.py in "
             f"{directory}. Provide module constants OBSERVABLE and SELECTION (readable strings), and "
             "def select(ev) returning (one scalar or None, dict of boolean flags for every named marginal "
             "cut). Apply hard-generation cuts only at the hard stage. At particle level impose only the published fiducial cuts. At-least and exactly are distinct. All physics objects, origin requirements, cutflows and pair choices follow the public task. "
@@ -1115,7 +1120,10 @@ class TaskController:
         config = analysis_config(state['task_id'], request, event_file)
         particle = request['simulation'].get('stage') == 'particle'
         if particle:
-            bundle = Path(state['shower']['directory'])
+            record = state.get('shower') or {}
+            if not record.get('directory'):
+                raise StageError('Missing HepMC shower record')
+            bundle = Path(record['directory'])
             hepmc = self._inside(str(bundle / 'events.hepmc.gz'), self.store.workspace)
             config.update(event_file=str(hepmc), event_format='HepMC2', hard_event_file=event_file,
                           shower_decays=(request['simulation'].get('shower') or {}).get('decays', []),
@@ -1139,27 +1147,32 @@ class TaskController:
             artifacts = finished.get('artifacts') or {}
         delivery = {'plot_mode': 'template' if native else 'agent', 'analysis_config': str(config_path),
                     'analysis_config_sha256': sha256_file(config_path)}
-        for name in ('plot', 'table', 'program'):
-            path = (self._analysis_artifact(artifacts.get(name), directory) if not Path(artifacts.get(name) or '').is_absolute()
-                    else self._inside(artifacts.get(name), self.store.workspace))
+        for name in ('table', 'program'):
+            artifact = artifacts.get(name)
+            root = self.store.workspace if Path(artifact or '').is_absolute() else directory
+            path = self._analysis_artifact(artifact, directory, root=root)
             delivery[name] = str(path)
             delivery[name + '_sha256'] = sha256_file(path)
         table = read_json(Path(delivery['table']))
-        if not native:
-            check_custom_plot(delivery['plot'], table)
+        check_analysis_table(table)
         processes = table['init_processes'] if native else read_init(event_file, decay=config['standalone_decay'])
         summary = directory / 'summary.md'
         write_readout(summary, table, config, processes)
         delivery.update(summary=str(summary), summary_sha256=sha256_file(summary), init_processes=processes)
-        vector = Path(delivery['plot']).with_suffix('.svg')
-        if vector.is_file():
-            vector = self._inside(str(vector), self.store.workspace)
-            delivery.update(plot_vector=str(vector), plot_vector_sha256=sha256_file(vector))
+        plot = self._analysis_artifact(artifacts.get('plot'), directory, root=self.store.workspace, optional=True)
+        if plot:
+            delivery.update(plot=str(plot), plot_sha256=sha256_file(plot))
+            vector = self._analysis_artifact(plot.with_suffix('.svg'), directory, root=self.store.workspace, optional=True)
+            if vector:
+                delivery.update(plot_vector=str(vector), plot_vector_sha256=sha256_file(vector))
         delivery['events'] = event_file
         if particle:
-            delivery.update(hepmc=str(hepmc), shower=state['shower']['directory'])
+            digest = sha256_file(hepmc)
+            if digest != record.get('hepmc_sha256'):
+                raise StageError('HepMC SHA-256 does not match the shower record')
+            delivery.update(hepmc=str(hepmc), hepmc_sha256=digest, shower=record['directory'])
         quantity = 'partial widths' if config['standalone_decay'] else 'cross sections'
-        delivery['analysis_summary'] = f'Plot, numerical table and generator {quantity} are ready.'
+        delivery['analysis_summary'] = f'Numerical table and generator {quantity} are ready.'
         delivery['verified_configuration' if self.gates_enabled else 'requested_configuration'] = {
             'process': configuration.get('process'),
             'model': configuration.get('model'),

@@ -87,6 +87,8 @@ def run_stage(store: TaskStore, client: ModelClient, stage: str, prompt: str,
         assistant = {'role': 'assistant', 'content': response['content'] or None}
         if response.get('reasoning_content') is not None:
             assistant['reasoning_content'] = response['reasoning_content']
+        if 'provider_content_blocks' in response:
+            assistant['provider_content_blocks'] = response['provider_content_blocks']
         if response['tool_calls']:
             assistant['tool_calls'] = response['tool_calls']
         store.trace('model_response', stage=stage, stage_run=stage_run, step=step,
@@ -108,7 +110,6 @@ def run_stage(store: TaskStore, client: ModelClient, stage: str, prompt: str,
                 raise StageError('stage %s made no tool call in time' % stage)
             continue
 
-        images = []
         rejected_clarification = False
         rejected_review = None
         for call in response['tool_calls']:
@@ -168,19 +169,6 @@ def run_stage(store: TaskStore, client: ModelClient, stage: str, prompt: str,
             if toolbox.pending_question:
                 store.trace_messages(stage, conversation)
                 raise UserInputRequested(toolbox.pending_question)
-            if toolbox.pending_image:
-                image, toolbox.pending_image = toolbox.pending_image, None
-                images.append(image)
-        # A tool-call batch must receive all of its tool replies before another
-        # user message (including a plot attachment) enters the conversation.
-        for image in images:
-            conversation.append({'role': 'user', 'content': [
-                    {'type': 'text', 'text':
-                     'Image %s (%dx%d px) is attached. Review axis labels, units, error bars, '
-                     'bin widths, empty bins and readability; mention concrete observations.'
-                     % (image['path'], image['width'], image['height'])},
-                    {'type': 'image_url', 'image_url': {'url': image['data_url']}},
-            ]})
         _trim_old_tool_outputs(conversation)
         if rejected_review is not None and not rejected_review.feedback['retry_available']:
             store.trace_messages(stage, conversation)

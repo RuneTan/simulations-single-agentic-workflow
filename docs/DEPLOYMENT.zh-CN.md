@@ -2,6 +2,8 @@
 
 [English](DEPLOYMENT.md) · [README](../README.zh-CN.md)
 
+工作流根据用户请求和 SMEFTsim UFO 生成并核验 MadGraph LHE。粒子级任务继续用 Pythia 8 生成 HepMC2，最终交付经核验的事例样本、分析程序和数值表。图仅作辅助展示。如需探测器模拟，由用户在工作流之外手动完成。
+
 ## 在最终目录安装
 
 选择有足够空间存放生成过程和事件的 Linux x86_64 文件系统目录。项目的完整路径不能包含空格、制表符等空白字符。安装后保持目录位置，因为虚拟环境、原生编译产物和已保存任务包含绝对路径。更换机器时重新克隆并安装，任务历史归原安装使用。
@@ -18,7 +20,7 @@ cd simulations-single-agentic-workflow
 
 安装与运行前加载站点的 GCC/gfortran/make 工具链。簇射安装也需要 `wget`。启动入口保留站点模块的 `PATH` 与 `LD_LIBRARY_PATH`，同时隔离 Python 导入。`check_deployment.py` 检查依赖、模型和已安装的簇射组件版本，并编译、执行小型 Fortran 与 C++ 程序。可用 `MG5_PYTHON` 指定另一份 Python 3.10，默认使用项目独立安装的解释器。
 
-复制 `.env.example` 为 `.env.local`（可放在独立运行目录 `NSBI_RUN_ROOT` 或发布根目录，权限 `600`），按需选择 `NSBI_MODEL_PROVIDER`：`deepseek`（默认）、`openai`（标准 OpenAI 兼容 API）或 `local`（本地/集群 GPU 节点的 vLLM、Ollama 等 OpenAI 兼容端点，默认免密钥）。环境变量优先于 `.env.local`，运行 `./run.sh probe-model` 可查看脱敏配置并验证连通性。
+复制 `.env.example` 为 `.env.local`，放在 `NSBI_RUN_ROOT` 或发布根目录，权限设为 `600`。通过 `NSBI_MODEL_PROVIDER` 选择模型后端。本地模型使用 `local` 连接 vLLM 或 Ollama 等 OpenAI 兼容服务。Codex、Claude 和 Gemini 订阅分别使用 `codex-cli`、`claude-cli` 和 `gemini-cli`，复用已登录的 CLI。API 支持 `deepseek`（默认）、`openai` 和 `anthropic`。环境变量优先于 `.env.local`。运行 `./run.sh probe-model` 可查看脱敏配置并验证连通性。
 
 ## Nikhef 执行
 

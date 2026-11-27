@@ -4,7 +4,7 @@
 
 一个 Agent 将自然语言物理请求转化为 MadGraph 仿真和分析。LangGraph 管理执行阶段与持久状态，五个独立脚本在对应交接处检查环境、请求、原生卡片、事件样本和经验条目。
 
-Agent 使用通用文件和命令工具选择模型、配置卡片、生成事件、画图并修复问题。每个任务保存输入、检查反馈、可见执行轨迹、token 用量和输出。
+工作流根据用户请求和 SMEFTsim UFO 生成并核验 MadGraph LHE。粒子级任务继续用 Pythia 8 生成 HepMC2，最终交付经核验的事例样本、分析程序和数值表。图仅作辅助展示。如需探测器模拟，由用户在工作流之外手动完成。每个任务保存输入、检查反馈、执行轨迹和 token 用量。
 
 ## 快速开始
 
@@ -16,17 +16,17 @@ cd simulations-single-agentic-workflow
 ./scripts/setup.sh
 cp .env.example .env.local
 chmod 600 .env.local
-# 编辑 .env.local，填写自己的模型 API 密钥和模型名称。
+# 编辑 .env.local，选择后端并配置连接。
 ./run.sh chat
 ```
 
-当前模型客户端使用 DeepSeek 的 chat-completions API；通过环境变量或 `.env.local` 配置 `DEEPSEEK_API_KEY`、`DEEPSEEK_BASE_URL` 和 `DEEPSEEK_MODEL`。示例不含凭据，实际模型调用产生供应商用量。
+通过 `NSBI_MODEL_PROVIDER` 选择模型后端。本地模型使用 `local` 连接 vLLM 或 Ollama 等 OpenAI 兼容服务。Codex、Claude 和 Gemini 订阅分别使用 `codex-cli`、`claude-cli` 和 `gemini-cli`，复用已登录的 CLI。API 支持 `deepseek`（默认）、`openai` 和 `anthropic`。具体设置见 `.env.example`，可写入环境变量或 `.env.local`。
 
 直接输入中文或英文请求，Planner 会提取设置并填入参数表，遇到歧义时可以在同一窗口提问。`/tasks` 查看任务，`/resume task1` 继续任务，`/quit` 退出。完整请求示例见 [examples/request.txt](examples/request.txt)。
 
 也可以直接用 `/params` 从表单开始。`/list` 查看常用参数及来源，`/all` 查看完整表单，`/ufo cHW` 在当前模型中查询系数和默认值。用 `/set process p p > z h` 或 `/set nevents 2000` 修改字段，数组和对象用 JSON，例如 `/set coefficients {"cHW":1}`。`/text <补充说明>` 交给 Planner 提取文字中的设置。遇到冲突可用 `/keep <字段>` 保留手填值，或用 `/use <字段>` 采用文字。补齐待选项后，用 `/confirm` 查看完整配置并输入 `yes` 开始制卡。`/back` 保存草稿，之后可用 `/resume taskN` 继续。
 
-标准双粒子不变质量谱由固定程序直接从 LHE 生成。逐箱权重和统计误差保存在数值表，读数页单独列出 LHE 中各子过程的截面与积分误差。其他观测量、配对规则、分析切选或归一化要求可填写在 `analysis.plot_request`，由制图 Agent 完成。交付后直接输入问题即可讨论这份样本，输入 `/back` 返回任务窗口，`/quit` 退出。也可以用 `/resume taskN` 重新打开已完成任务并提问。
+标准双粒子不变质量谱由固定程序直接从 LHE 生成。逐箱权重和统计误差保存在数值表，读数页单独列出 LHE 中各子过程的截面与积分误差。其他观测量、配对规则、分析切选或归一化要求可填写在 `analysis.plot_request`，由分析 Agent 完成。交付后直接输入问题即可讨论这份样本，输入 `/back` 返回任务窗口，`/quit` 退出。也可以用 `/resume taskN` 重新打开已完成任务并提问。
 
 生成事例前会再次暂停，显示原始要求和实际卡片中的硬散射初态、别名、过程与衰变、束流、PDF、尺度、切选和模型参数。打开 Markdown 清单可以看全部原卡和切选钩子。用 `/run` 放行当前版本，`/revise <物理设定>` 退回规划，`/recard <卡片问题>` 退回制卡，或用 `/back` 保存并稍后审阅。使用 JSON 任务时可将对应命令写入 `user_decisions[card_review.topic]` 后恢复。无人值守实验可以显式设置 `runtime.require_card_review=false`。
 
@@ -40,7 +40,7 @@ chmod 600 .env.local
 
 生成设置描述过程、SMEFTsim 模型、参数点、耦合阶、束流、PDF、切选、事件数和种子；分析设置描述可观测量、粒子配对、筛选、分箱和归一化。仅指定过程时从 SM 点出发，其余仿真设置由 Agent 记录默认选择或向用户询问。
 
-任务自动编号并保存在 `workspace/tasks/taskN/`。`outputs.json` 索引 LHE 样本、图、数值表、分析程序和总结；`trajectory.jsonl` 与 `trajectory_summary.json` 记录可见决策、工具调用、检查、修复、耗时和 API token 用量。继续执行会向同一任务追加记录。
+任务自动编号并保存在 `workspace/tasks/taskN/`。`outputs.json` 索引 LHE 样本、粒子级任务的 HepMC2、数值表、分析程序、总结及可选图件；`trajectory.jsonl` 与 `trajectory_summary.json` 记录可见决策、工具调用、检查、修复、耗时和 API token 用量。继续执行会向同一任务追加记录。
 
 当前生成流程交付样本与分析，独立配卡交付是后续扩展方向。检查器负责明确配置与数值一致性，物理解释由 Agent 和用户复核。通用命令以运行工作流的操作系统账号权限执行。
 
@@ -72,11 +72,11 @@ Python 依赖由 `uv.lock` 锁定。Agent 使用 Python 3.12.12，MadGraph 2.9.2
 
 新装环境可从项目根目录启动 `./scripts/mg5.sh`，在 MadGraph 提示符执行 `install pythia8`。若需单独安装接口，执行 `install mg5amc_py8_interface`。本项目验证的组合是 Pythia 8.317 与 MG5aMC_PY8_interface 1.3。
 
-在参数表中将 `simulation.stage` 设为 `particle`。完成 MadGraph 硬事件检查后，工作流调用 Pythia 8.317 和 MG5aMC_PY8_interface 1.3，再把未过滤的 HepMC2 交给绘图阶段。公共 shower 使用项目约定的 12 条调谐命令。可用 `simulation.shower.seed` 指定独立的随机种子，用 `simulation.shower.decays` 按执行顺序列出逐粒子衰变设置。
+在参数表中将 `simulation.stage` 设为 `particle`。完成 MadGraph 硬事件检查后，工作流调用 Pythia 8.317 和 MG5aMC_PY8_interface 1.3，再把未过滤的 HepMC2 交给分析阶段。公共 shower 使用项目约定的 12 条调谐命令。可用 `simulation.shower.seed` 指定独立的随机种子，用 `simulation.shower.decays` 按执行顺序列出逐粒子衰变设置。
 
 任务工作区的 `shower/` 保存实际运行卡、日志、压缩 HepMC 和关联到原始 LHE 的 SHA-256 指纹。交付中的 `events` 为硬事件路径，`hepmc` 为粒子级事件路径。
 
-对于带权单变量谱，可在任务 JSON 中附上 `{"particle_spectrum":{"edges":[0,20,40,60],"units":"GeV","counters":[]}}`。绘图 Agent 编写物理选择函数，工作流逐事件运行它、记录上下溢，并用硬截面和名义权重绘制带统计误差的每箱截面。可用项目 Python 重放：
+对于带权单变量谱，可在任务 JSON 中附上 `{"particle_spectrum":{"edges":[0,20,40,60],"units":"GeV","counters":[]}}`。分析 Agent 编写物理选择函数，工作流逐事件运行它、记录上下溢，并用硬截面和名义权重绘制带统计误差的每箱截面。可用项目 Python 重放：
 
 ```bash
 python -m nsbi_agent.workflow.particle_analysis /path/to/analysis_config.json /path/to/selector.py

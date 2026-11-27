@@ -82,15 +82,12 @@ def test_checker_feedback_is_retained_in_trace(tmp_path):
     assert stats['check_results_by_status'][record['status']] == 1
 
 
-def test_image_follows_all_replies_in_tool_batch(tmp_path):
+def test_tool_batch_records_all_replies_before_next_call(tmp_path):
     store = TaskStore(tmp_path).create()
 
     class Box:
-        pending_question = pending_image = finished = None
+        pending_question = finished = None
         def execute(self, name, arguments):
-            if name == 'view_image':
-                self.pending_image = {'path': 'plot.png', 'width': 1, 'height': 1,
-                                      'data_url': 'data:image/png;base64,eA=='}
             if name == 'finish_stage':
                 self.finished = {'stage': 'analyze_deliver', 'complete': True}
             return {'ok': True}
@@ -100,10 +97,10 @@ def test_image_follows_all_replies_in_tool_batch(tmp_path):
         def chat(self, messages, **kwargs):
             self.calls += 1
             if self.calls == 1:
-                names = ['view_image', 'read_file']
+                names = ['list_dir', 'read_file']
             else:
                 assistant = next(i for i, m in enumerate(messages) if m.get('tool_calls'))
-                assert [m['role'] for m in messages[assistant + 1:assistant + 4]] == ['tool', 'tool', 'user']
+                assert [m['role'] for m in messages[assistant + 1:]] == ['tool', 'tool']
                 names = ['finish_stage']
             return {'content': '', 'tool_calls': [
                 {'id': str(i), 'type': 'function', 'function': {'name': name, 'arguments': '{}'}}

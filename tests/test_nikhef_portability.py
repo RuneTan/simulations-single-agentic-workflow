@@ -59,6 +59,7 @@ def test_provider_defaults_and_wire_request(release, monkeypatch, request_log, p
         'base_url': url, 'credential_variable': variable, 'credential_present': False,
         'auth_required': required, 'max_tokens': 1600, 'temperature': 0.0,
         'timeout_seconds': 240, 'thinking': thinking, 'credentials_loaded_from': [],
+        'transport': 'http', 'max_retries': 3, 'max_tokens_param': 'max_tokens', 'max_tokens_enforced': True,
     }
     if not model:
         with pytest.raises(ModelError, match='model name'):

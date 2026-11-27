@@ -67,7 +67,7 @@ def run_chat(*, tasks_root: Path | None = None, input_fn=None, output_fn=None,
                 _show_result(result, show)
                 if index:
                     show(f'Outputs / 输出索引：{index}')
-                if result.get('status') == 'completed' and (result.get('delivery') or {}).get('plot'):
+                if result.get('status') == 'completed' and (result.get('delivery') or {}).get('table'):
                     if not _plot_dialog(active, read, show):
                         break
                 active = None
@@ -87,7 +87,7 @@ def run_chat(*, tasks_root: Path | None = None, input_fn=None, output_fn=None,
 def _plot_dialog(path, read, show):
     history = []
     while True:
-        question = read('图已生成。直接提问，/back 返回任务窗口，/quit 退出 > ').strip()
+        question = read('数值表已生成。直接提问，/back 返回任务窗口，/quit 退出 > ').strip()
         if question.lower() in ('/quit', '/exit', 'quit', 'exit'):
             return False
         if question == '/back':
@@ -95,12 +95,12 @@ def _plot_dialog(path, read, show):
         if question == '/ask' or question.startswith('/ask '):
             question = question[4:].strip()
         if not question or question.startswith('/'):
-            show('请输入关于这张图的问题，或输入 /back、/quit。')
+            show('请输入关于当前样本的问题，或输入 /back、/quit。')
             continue
         try:
             answer = answer_question(path, question, history)
         except (ModelError, OSError, ValueError) as error:
-            show(f'本次问答未完成。图和数值表已保存。{error}')
+            show(f'本次问答未完成。数值表已保存。{error}')
             continue
         show(answer)
         history = [*history[-6:], {'role': 'user', 'content': question}, {'role': 'assistant', 'content': answer}]
@@ -170,7 +170,7 @@ def _show_result(result, show):
         show(str(result['message']))
     delivery = result.get('delivery') or {}
     for key, label in [('summary', 'Summary / 结果说明'), ('plot', 'Plot / 图'), ('table', 'Table / 数值表'),
-                       ('events', 'Events / 事件数据')]:
+                       ('events', 'LHE / 硬过程事件'), ('hepmc', 'HepMC2 / 粒子级事件')]:
         if delivery.get(key):
             show(f'{label}：{delivery[key]}')
     if result.get('workspace'):

@@ -1,9 +1,10 @@
 """Nominal-weight event accounting for user-defined HepMC observables."""
 from bisect import bisect_right
-from math import isfinite
+from math import isfinite, sqrt
 from pathlib import Path
 from functools import lru_cache
 import re
+import sys
 from particle import PDGID
 import pyhepmc
 
@@ -243,7 +244,10 @@ def render_selector(config_path, program):
     sigma = sum(x['cross_section_pb'] for x in read_init(cfg['hard_event_file']))
     if table['total_sumw'] == 0:
         raise ValueError('Undefined normalization for zero total nominal weight')
+    factor = sigma / table['total_sumw']
     table.update(observable=label,observable_unit=spec['units'],selection=selection,
+                 cross_section_per_bin_pb=[factor * weight for weight in table['sumw']],
+                 bin_uncertainty_pb=[abs(factor) * sqrt(square) for square in table['sumw2']],
                  normalization='hard cross section times bin sumw divided by all-event sumw, in pb per bin',
                  hard_cross_section_pb=sigma,bin_uncertainty='absolute normalization times sqrt(bin sumw2)')
     if any(re.search(r':onMode\s*=\s*(?:off|[023])\b|:(?:onIfAny|onIfAll|onIfMatch|oneChannel)\s*=', cmd, re.I)
@@ -251,22 +255,27 @@ def render_selector(config_path, program):
         table['forced_decays'] = True
         table['normalization'] += ' (conditional on forced Pythia decays, branching ratio not applied)'
     dest=Path(config_path).parent
-    plot_particle_spectrum(table, cfg['sample_label'], dest/'plot.png')
     (dest/'analysis.json').write_text(json.dumps(table,indent=2,allow_nan=False)+'\n')
+
+    plot = dest / 'plot.png'
+    try:
+        plot_particle_spectrum(table, cfg['sample_label'], plot)
+    except (ImportError, OSError, ValueError, RuntimeError) as error:
+        if plot.is_file():
+            plot.unlink()
+        print(f'Optional particle spectrum plot unavailable: {error}', file=sys.stderr)
 
 
 def plot_particle_spectrum(table, sample_label, destination):
     """Render the nominal bin weights, uncertainties and the full observable label."""
     import textwrap
-    from math import sqrt
     import matplotlib
     matplotlib.use('Agg')
     from matplotlib import pyplot as plt
 
     edges = table['edges']
-    factor = table['hard_cross_section_pb'] / table['total_sumw']
-    values = [factor * weight for weight in table['sumw']]
-    errors = [abs(factor) * sqrt(square) for square in table['sumw2']]
+    values = table['cross_section_per_bin_pb']
+    errors = table['bin_uncertainty_pb']
     unit = table['observable_unit']
     label = table['observable'].strip()
     if unit:
@@ -293,5 +302,4 @@ def plot_particle_spectrum(table, sample_label, destination):
 
 
 if __name__ == '__main__':
-    import sys
     render_selector(*sys.argv[1:])

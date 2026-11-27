@@ -26,6 +26,7 @@ import math
 import re
 import shutil
 import subprocess
+import sys
 import textwrap
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -139,10 +140,6 @@ def histogram(events, lo, hi, bins):
 
 
 def main():
-    import matplotlib
-    matplotlib.use('Agg')
-    import matplotlib.pyplot as plt
-
     config = json.loads(Path('analysis_config.json').read_text())
     event_file = config['event_file']
     settings = mass_settings(config)
@@ -201,15 +198,37 @@ def main():
     }
     Path('analysis.json').write_text(json.dumps(table, indent=2) + '\n', encoding='utf-8')
 
+    try:
+        plot_mass_spectrum(table, config.get('seed', 'n/a'))
+    except (ImportError, OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
+        for name in ('plot.svg', 'plot.png'):
+            if Path(name).is_file():
+                Path(name).unlink()
+        print(f'Optional mass plot unavailable: {error}', file=sys.stderr)
+
+    print(json.dumps({key: table[key] for key in
+                      ('events', 'selected_pairs', 'sumw', 'sumw2', 'bins',
+                       'range_GeV')}, indent=2))
+    print(quantity, rates)
+
+
+def plot_mass_spectrum(table, seed):
+    import matplotlib
+    matplotlib.use('Agg')
+    import matplotlib.pyplot as plt
+
+    lo, hi = table['range_GeV']
+    bins = table['bins']
+    edges = table['bin_edges']
     width = (hi - lo) / bins
     centers = [(edges[i] + edges[i + 1]) / 2 for i in range(bins)]
-    errors = [value if value > 0 else float('nan') for value in sqrt_sumw2]
+    errors = [value if value > 0 else float('nan') for value in table['sqrt_sumw2_per_bin']]
     fig, ax = plt.subplots(figsize=(7, 5))
-    ax.errorbar(centers, sumw, yerr=errors, fmt='o', capsize=3, color='tab:blue',
-                ecolor='tab:blue', label='%s events, seed %s' % (len(events), config.get('seed', 'n/a')))
-    ax.set_xlabel('%s [GeV]' % observable, parse_math=False).set_gid('observable-axis')
+    ax.errorbar(centers, table['sumw_per_bin'], yerr=errors, fmt='o', capsize=3, color='tab:blue',
+                ecolor='tab:blue', label='%s events, seed %s' % (table['events'], seed))
+    ax.set_xlabel('%s [GeV]' % table['observable'], parse_math=False).set_gid('observable-axis')
     ax.set_ylabel('Sum of nominal weights / bin (width %g GeV)' % width)
-    title = textwrap.fill(sample, width=75, break_long_words=False, break_on_hyphens=False)
+    title = textwrap.fill(table['sample_label'], width=75, break_long_words=False, break_on_hyphens=False)
     ax.set_title(title, fontsize=10, parse_math=False).set_gid('sample-title')
     ax.grid(alpha=0.3)
     ax.legend(loc='upper right', fontsize=8)
@@ -222,11 +241,6 @@ def main():
     else:
         fig.savefig('plot.png', dpi=130)
     plt.close(fig)
-
-    print(json.dumps({key: table[key] for key in
-                      ('events', 'selected_pairs', 'sumw', 'sumw2', 'bins',
-                       'range_GeV')}, indent=2))
-    print(quantity, rates)
 
 
 if __name__ == '__main__':

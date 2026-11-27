@@ -60,6 +60,8 @@ _OPERATING_RULES = """## Operating rules
 - If applicable experience is supplied in a stage prompt, use it and end that
   stage's summary with: "Applied experience <first 12 characters of its hash>: <what you did>".
 - Read log tails and grep specific fields; never paste whole logs into context.
+- At analysis delivery, verify the measurement against the LHE or showered HepMC2 events and write the numerical results
+  to analysis.json. Plots are optional illustrations.
 - Every number you report must come from a file you read or from a source
   record supplied in the stage prompt; quote the source path.
 - Do not describe settings other than those in the request/verified configuration
@@ -198,7 +200,7 @@ def _experience_block(experience: dict | None, stage: str) -> list:
 
 PLOT_REQUEST = ('Use the standard pair-mass fields for a nominal-weight spectrum of a unique final-state '
                 'pair, including its statistical errors. Only for a different observable, pairing rule, '
-                'analysis selection or normalization, put the specific drawing requirements in analysis.plot_request. '
+                'analysis selection or normalization, put the measurement requirements in analysis.plot_request. '
                 'A request to report the generator cross section uses the standard readout.')
 
 
@@ -529,28 +531,28 @@ def stage_dispositions(check_record: dict, context: dict | None = None,
 
 def stage_analysis(config: dict, configuration: dict, directory) -> str:
     return '\n'.join([
-        '## Stage: analyze_deliver (custom plot)',
-        'The standard program cannot express this plot. Implement the confirmed observable, selections, '
+        '## Stage: analyze_deliver (custom analysis)',
+        'The standard program cannot express this measurement. Implement the confirmed observable, selections, '
         f'units, binning, weights and uncertainties for the supplied {config.get("event_format", "LHE")}. '
-        'Use the hard LHE only for generator metadata when analyzing HepMC. Produce the plot and numerical data.',
+        'Use the hard LHE only for generator metadata when analyzing HepMC. Check the numerical results against the supplied event sample.',
         *(['For HepMC use pyhepmc, FastJet and particle from the project environment. '
            'nsbi_agent.workflow.particle_analysis.histogram(event_file, case_id, edges, select, counters=names) '
            'does weighted bin and flow accounting. Implement select(event) returning (value or None, '
            'all cut flags as a dict). The module also supplies ancestors(particle), is_hadron(pid), '
            'is_prompt(particle). pyhepmc uses HepMC status codes; Pythia internal status codes '
-           'may differ in the exported file. Use the public task selection and add the requested plot metadata.']
+           'may differ in the exported file. Use the public task selection and add the requested analysis metadata.']
           if config.get('event_format') == 'HepMC2' else []),
-        'Confirmed plotting parameters:', _json(config),
+        'Confirmed analysis parameters:', _json(config),
         'Generation settings from this task:', _json(configuration),
         f'The input configuration is in {directory}/analysis_config.json. Work in {directory}.',
         f'You may adapt {shlex.quote(str(PROJECT_ROOT / "src/nsbi_agent/workflow/templates/analysis.py"))}. '
         f'Run the finished program with {shlex.quote(str(PROJECT_ROOT / ".venv/bin/python"))} and verify the outputs.',
-        'Deliver a PNG, reproducible program and analysis.json with the plotted numerical data, '
+        'Deliver a reproducible program and analysis.json with the measured numerical data, '
         'observable, observable_unit (empty if dimensionless), selection, normalization and the uncertainty '
         'convention where applicable. Label the sample with sample_label. Omit physics interpretation. '
         'The workflow writes the factual readout and reads the generator cross section from the LHE.',
-        'Use finish_stage(stage="analyze_deliver", complete=true, artifacts={"plot":<png>, '
-        '"table":<analysis.json>, "program":<program>}, summary="Plot ready").',
+        'Use finish_stage(stage="analyze_deliver", complete=true, artifacts={'
+        '"table":<analysis.json>, "program":<program>}, summary="Numerical table ready"). Add a plot path only if you produced an auxiliary figure.',
     ])
 
 

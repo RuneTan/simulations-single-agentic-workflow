@@ -252,56 +252,6 @@ def load_script(name, path):
     return module
 
 
-def test_gentf_bundle_binds_sample_and_analysis_hashes(tmp_path):
-    prepare = load_script('prepare', 'deploy/nikhef/gentf/prepare.py')
-    store = TaskStore(tmp_path).create()
-    event = tmp_path / 'events.lhe'
-    event.write_text(sample_text())
-    state = {'job': {'expected_outputs': [str(event)], 'cwd': str(tmp_path)},
-             'request': {'simulation': {'generation': {'nevents': 2}}}}
-    sample = checks.run_sample_check(store, state, 1, required_weight_ids=[])
-    digest = sha256_file(event)
-    table = store.write_json('analysis.json', dict(task_id='t', events=2, file_sha256=digest))
-    delivery = dict(verified_configuration={'process': 'example', 'sample_reading': {'events': 2},
-                    'recorded_run_card': dict(ebeam1=6500, ebeam2=6500, lpp1=1, lpp2=1, nevents=2, iseed=7)},
-                    table_sha256=sha256_file(table), table=str(table), events=str(event))
-    report = dict(status='completed', exit_code=0, task_id='t', runtime={'require_card_review': True},
-                  checks={'sample': sample}, delivery=delivery)
-    args = SimpleNamespace(summary=store.write_json('summary.json', report), table=None, lhe=None,
-                           job_config='123456', release='AthGeneration,1.2.3', seed=42, max_events=None,
-                           output=tmp_path / 'good')
-    bundle = prepare.prepare(args)
-    manifest = json.loads((bundle / 'payload/manifest.json').read_text())
-    assert manifest['event_file_sha256'] == manifest['lhe_sha256'] == digest
-    custom = dict(observable='jet pT', observable_unit='GeV', selection='inclusive', normalization='pb/bin')
-    args.output = tmp_path / 'custom'
-    table.write_text(json.dumps(custom))
-    delivery['table_sha256'] = sha256_file(table)
-    store.write_json('summary.json', report)
-    bundle = prepare.prepare(args)
-    manifest = json.loads((bundle / 'payload/manifest.json').read_text())
-    assert (manifest['task'], manifest['input_events'], manifest['lhe_sha256']) == ('t', 2, digest)
-    args.output = tmp_path / 'bad'
-    for inconsistent in [dict(task_id='other'), dict(events=1)]:
-        table.write_text(json.dumps({**custom, **inconsistent}))
-        delivery['table_sha256'] = sha256_file(table)
-        store.write_json('summary.json', report)
-        with pytest.raises(ValueError):
-            prepare.prepare(args)
-    table.write_text(json.dumps(dict(task_id='t', events=2, file_sha256='0' * 64)))
-    delivery['table_sha256'] = sha256_file(table)
-    store.write_json('summary.json', report)
-    with pytest.raises(ValueError, match='checked analysis'):
-        prepare.prepare(args)
-    event.write_text(sample_text().replace('1.5 20', '2.5 20'))
-    table.write_text(json.dumps(dict(task_id='t', events=2, file_sha256=sha256_file(event))))
-    delivery['table_sha256'] = sha256_file(table)
-    store.write_json('summary.json', report)
-    with pytest.raises(ValueError, match='sample checker digest'):
-        prepare.prepare(args)
-    assert not args.output.exists()
-
-
 def test_unattended_trial_wait_and_unexpected_pause(tmp_path, monkeypatch):
     trials = load_script('trials', 'experiments/heptoolbench/run_trials.py')
     task = tmp_path / 'trial/task.json'

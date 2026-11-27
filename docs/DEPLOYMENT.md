@@ -2,6 +2,8 @@
 
 [中文](DEPLOYMENT.zh-CN.md) · [README](../README.md)
 
+MadGraph generates LHE events from the user request and SMEFTsim UFO. Particle-level tasks pass the checked LHE to Pythia 8 and deliver the verified LHE and HepMC2 samples, analysis program and numerical table. Figures are optional. Users run any detector simulation manually outside the workflow.
+
 ## Install in the final location
 
 Choose a Linux x86_64 filesystem location with sufficient space for generated processes and events. The full project path must contain no whitespace. Keep the checkout in that location after installation because virtual environments, native builds and saved tasks contain absolute paths. Clone again and reinstall when changing machines. Task histories belong to the installation that created them.
@@ -18,7 +20,7 @@ cd simulations-single-agentic-workflow
 
 Load the site's GCC/gfortran/make toolchain before installation and execution. The shower installer also uses `wget`. Launchers preserve `PATH` and `LD_LIBRARY_PATH` for site modules while isolating Python imports. `check_deployment.py` checks dependencies, models and installed shower versions, then compiles and executes tiny Fortran and C++ programs. `MG5_PYTHON` optionally selects another Python 3.10 executable. The default is the project-managed interpreter.
 
-Copy `.env.example` to `.env.local` (in either `NSBI_RUN_ROOT` or the release root, mode `600`) and choose `NSBI_MODEL_PROVIDER`: `deepseek` (default), `openai` (standard OpenAI-compatible API), or `local` (keyless-by-default OpenAI-compatible servers such as vLLM or Ollama). Exported environment variables take priority over `.env.local`. Run `./run.sh probe-model` to print the non-secret config and verify connectivity.
+Copy `.env.example` to `.env.local` in `NSBI_RUN_ROOT` or the release root and set mode `600`. Set `NSBI_MODEL_PROVIDER` to select a backend. Use `local` for a local model served by vLLM, Ollama or another OpenAI-compatible endpoint. Use `codex-cli`, `claude-cli` or `gemini-cli` with the corresponding signed-in subscription CLI. API providers are `deepseek` (default), `openai` and `anthropic`. Exported environment variables take priority over `.env.local`. Run `./run.sh probe-model` to verify connectivity.
 
 ## Nikhef execution
 

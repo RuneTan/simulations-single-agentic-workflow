@@ -100,12 +100,14 @@ def save_outputs(task_file: Path, result: dict) -> Path | None:
     workspace = task_file.parent.resolve()
     delivery = {**(result.get('delivery') or {}), **(result.get('trajectory') or {})}
     files = {}
-    for name in ('plot', 'plot_vector', 'table', 'events', 'summary', 'program', 'analysis_config', 'trajectory', 'trajectory_summary'):
+    for name in ('plot', 'plot_vector', 'table', 'events', 'hepmc', 'summary', 'program', 'analysis_config', 'trajectory', 'trajectory_summary'):
         if not delivery.get(name):
             continue
         artifact = Path(delivery[name]).resolve()
         if not artifact.is_relative_to(workspace):
             raise ValueError('任务产物应位于当前工作区：' + str(artifact))
+        if name in ('plot', 'plot_vector') and not artifact.is_file():
+            continue
         files[name] = str(artifact)
     if not files:
         return None

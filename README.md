@@ -4,7 +4,7 @@
 
 A single Agent turns a natural-language particle-physics request into a MadGraph simulation and an analysis. LangGraph manages the stages and saved state. Five independent scripts check the environment, request, native cards, event sample and experience entry at the corresponding handoffs.
 
-The Agent uses general file and shell tools to select a model, configure cards, generate events, plot results and repair errors. Each task retains its inputs, checker feedback, visible execution trajectory, token usage and outputs.
+MadGraph generates LHE events from the user request and SMEFTsim UFO. Particle-level tasks pass the checked LHE to Pythia 8 and deliver the verified LHE and HepMC2 samples, analysis program and numerical table. Figures are optional. Users run any detector simulation manually outside the workflow. Each task retains the inputs, checker feedback, execution trajectory and token usage.
 
 ## Quick start
 
@@ -16,11 +16,11 @@ cd simulations-single-agentic-workflow
 ./scripts/setup.sh
 cp .env.example .env.local
 chmod 600 .env.local
-# Edit .env.local to supply your model API key and model name.
+# Edit .env.local to select your provider and configure its connection.
 ./run.sh chat
 ```
 
-The current model client targets DeepSeek's chat-completions API; configure `DEEPSEEK_API_KEY`, `DEEPSEEK_BASE_URL` and `DEEPSEEK_MODEL` through the environment or `.env.local`. The example contains no credential. New model calls incur provider usage.
+Set `NSBI_MODEL_PROVIDER` to select a backend. Use `local` for a local model served by vLLM, Ollama or another OpenAI-compatible endpoint. Use `codex-cli`, `claude-cli` or `gemini-cli` with the corresponding signed-in subscription CLI. API providers are `deepseek` (default), `openai` and `anthropic`. The environment and `.env.local` supply the settings shown in `.env.example`.
 
 Enter a request in English or Chinese. The Planner extracts the settings into an editable form and can ask clarification questions in the same window. `/tasks` lists saved tasks, `/resume task1` resumes one, and `/quit` exits. For a fully specified starting request, see [examples/request.txt](examples/request.txt).
 
@@ -40,7 +40,7 @@ Before generating events the workflow pauses with the original request, actual i
 
 Generation settings describe the process, SMEFTsim model, parameter point, coupling orders, beams, PDFs, cuts, event count and seed. Analysis settings describe observables, particle pairing, selections, binning and normalization. A process-only request starts at the SM point; the Agent records or asks about additional simulation settings.
 
-Tasks are automatically numbered under `workspace/tasks/taskN/`. `outputs.json` indexes the LHE sample, plot, numerical table, analysis program and summary. `trajectory.jsonl` and `trajectory_summary.json` record the visible decisions, tool calls, checks, repairs, timing and API token usage. Resuming appends to the same task.
+Tasks are automatically numbered under `workspace/tasks/taskN/`. `outputs.json` indexes the LHE, the particle-level HepMC2 when requested, the numerical table, the analysis program, the summary and any auxiliary figure. `trajectory.jsonl` and `trajectory_summary.json` record the visible decisions, tool calls, checks, repairs, timing and API token usage. Resuming appends to the same task.
 
 The current generation route produces a sample and analysis. Dedicated card-only delivery is a future extension. Checkers cover explicit configuration and numerical consistency; physics interpretation remains part of Agent and user review. General shell commands execute with the operating-system permissions of the account running the workflow.
 

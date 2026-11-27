@@ -94,6 +94,10 @@ def test_toolbox_confines_writes_reads_lists_and_finishes(toolbox):
     assert toolbox.execute('finish_stage', declaration)['accepted'] is True
     assert toolbox.finished == declaration
 
+def test_visual_inspection_tool_is_absent():
+    assert 'view_image' not in {schema['function']['name'] for schema in tools.TOOL_SCHEMAS}
+
+
 # -- 4. background jobs ------------------------------------------------------
 def test_job_manager_sleep_job_runs_to_completion(tmp_path, monkeypatch):
     """A 1-second job is running at start, then finishes with exit code 0 recorded."""

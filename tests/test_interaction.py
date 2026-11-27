@@ -131,7 +131,7 @@ def test_output_index_keeps_plots_tables_and_event_data_in_the_task(tmp_path):
     path = tasks.create_task('generate', tmp_path)
     files = {}
     for name, relative in [('plot', 'analysis/plot.png'), ('table', 'analysis/analysis.json'),
-                            ('events', 'attempts/001/Events/events.lhe')]:
+                            ('hepmc', 'shower/events.hepmc.gz'), ('events', 'attempts/001/Events/events.lhe')]:
         target = path.parent / relative
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text('local artifact')
@@ -141,6 +141,9 @@ def test_output_index_keeps_plots_tables_and_event_data_in_the_task(tmp_path):
     with pytest.raises(ValueError, match='当前工作区'):
         tasks.save_outputs(path, {'status': 'completed', 'delivery': {'plot': str(tmp_path / 'other.png')}})
     assert payload(index)['files'] == files
+    Path(files['plot']).unlink()
+    index = tasks.save_outputs(path, {'status': 'completed', 'delivery': files})
+    assert payload(index)['files'] == {k: v for k, v in files.items() if k != 'plot'}
 
 
 def response(*calls):

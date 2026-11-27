@@ -4,7 +4,8 @@ from pathlib import Path
 import pytest
 
 from nsbi_agent.interaction import plot_questions, terminal
-from nsbi_agent.workflow import analysis, checks
+from nsbi_agent.workflow import analysis, checks, particle_analysis
+from nsbi_agent.workflow.agent import StageError
 from nsbi_agent.workflow.graph import TaskController
 from nsbi_agent.workflow.parameters import build_review
 from nsbi_agent.workflow.state import TaskStore, sha256_file
@@ -22,32 +23,152 @@ def test_custom_plot_keeps_full_request_and_has_no_mass_defaults():
     assert analysis.standard_plot({'observable': 'm_ee', 'bins': 25})
 
 
-def test_custom_plot_routes_and_reads_cross_section_from_sample(tmp_path, monkeypatch):
+@pytest.mark.parametrize(('stage', 'plot_name'), [
+    ('parton', 'preview.txt'), ('particle', None), ('particle', 'missing.png'), ('particle', 'preview.txt'),
+])
+def test_custom_analysis_delivery(tmp_path, monkeypatch, stage, plot_name):
     store = TaskStore(tmp_path).create()
     event = tmp_path / 'events.lhe'
     event.write_text('<LesHouchesEvents><init>1 1 5 5 0 0 0 0 3 2\n2 0.1 1 10\n3 0.2 1 11\n</init></LesHouchesEvents>')
     monkeypatch.setattr(checks, 'find_event_file', lambda _: str(event))
     controller = TaskController(store, None, {})
-    request = {'simulation': {'process': 'g g > t t~'}, 'analysis': {'plot_request': 'top rapidity'}}
+    request = {'simulation': {'process': 'g g > t t~', 'stage': stage}, 'analysis': {'plot_request': 'top rapidity'}}
     def custom(state, name, prompt):
         assert name == 'analyze_deliver' and 'top rapidity' in prompt and 'Omit physics interpretation' in prompt
-        paths = {}
-        for key, file in [('table','analysis.json'), ('plot','plot.png'), ('program','analysis.py')]:
-            path = tmp_path / 'analysis' / file
-            path.write_text(json.dumps({'observable':'y_top', 'observable_unit':'', 'bin_edges':[-1,0,1],
-                                        'bin_contents':[0,2], 'normalization':'counts', 'selection':'stable top'}))
-            if key == 'plot':
-                from PIL import Image
-                Image.new('RGB', (4, 4)).save(path)
-            paths[key] = str(path)
+        table = store.write_json('analysis/analysis.json', {
+            'observable': 'y_top', 'observable_unit': '', 'bin_edges': [-1, 0, 1],
+            'bin_contents': [0, 2], 'normalization': 'counts', 'selection': 'stable top',
+        })
+        program = table.with_name('analysis.py')
+        program.write_text('# custom analysis')
+        paths = {'table': str(table), 'program': str(program)}
+        if plot_name:
+            paths['plot'] = plot_name
+            if plot_name == 'preview.txt':
+                table.with_name(plot_name).write_text('auxiliary preview')
+                table.with_name('preview.svg').write_text('<svg/>')
         return {'artifacts': paths, 'summary': 'Unsolicited explanation.'}
+
     monkeypatch.setattr(controller, '_run_agent_stage', custom)
-    delivery = controller.node_analyze_deliver({'task_id':'trial', 'workspace':str(tmp_path),
-                                               'request':request})['delivery']
+    state = {'task_id': 'trial', 'workspace': str(tmp_path), 'request': request}
+    if stage == 'particle':
+        bundle = tmp_path / 'shower'
+        bundle.mkdir()
+        hepmc = bundle / 'events.hepmc.gz'
+        hepmc.write_bytes(b'shower fixture')
+        state['shower'] = {'directory': str(bundle), 'hepmc_sha256': sha256_file(hepmc)}
+    result = controller.node_analyze_deliver(state)
+    assert result['stage'] == 'done'
+    delivery = result['delivery']
+    if stage == 'particle':
+        assert delivery['hepmc'] == str(hepmc) and delivery['hepmc_sha256'] == sha256_file(hepmc)
+        assert delivery['shower'] == str(bundle)
+    if plot_name == 'preview.txt':
+        for key, filename in [('plot', plot_name), ('plot_vector', 'preview.svg')]:
+            path = tmp_path / 'analysis' / filename
+            assert delivery[key] == str(path) and delivery[key + '_sha256'] == sha256_file(path)
+    else:
+        assert not {'plot', 'plot_sha256', 'plot_vector', 'plot_vector_sha256'}.intersection(delivery)
     text = Path(delivery['summary']).read_text()
     assert delivery['plot_mode'] == 'agent' and 'y_top' in text and 'GeV' not in text
     assert 'Unsolicited' not in text and 'Unsolicited' not in delivery['analysis_summary']
     assert '2 ± 0.1 pb' in text and '3 ± 0.2 pb' in text
+
+
+@pytest.mark.parametrize('missing', ['observable', 'selection', 'normalization', 'observable_unit'])
+def test_analysis_table_requires_measurement_metadata(missing):
+    table = {'observable': 'rapidity', 'selection': 'inclusive', 'normalization': 'counts', 'observable_unit': '',
+             'counts': [0]}
+    del table[missing]
+    with pytest.raises(ValueError):
+        analysis.check_analysis_table(table)
+
+
+@pytest.mark.parametrize('fields', [{}, {'bins': 8, 'edges': [0, 1], 'task_id': 1, 'case_id': 2},
+                                    {'normalization': {'convention': 'counts', 'factor': 1}},
+                                    {'rows': [{'value': [None, True, '3', float('nan'), float('inf')]}]},
+                                    {'sumw': [], 'rates': {}}])
+def test_table_requires_finite_measurement(fields):
+    table = dict(observable='y', observable_unit='', selection='inclusive', normalization='counts')
+    with pytest.raises(ValueError, match='finite measured value'):
+        analysis.check_analysis_table({**table, **fields})
+
+
+@pytest.mark.parametrize('fields', [{'counts': [0]}, {'sumw': [-1.5]}, {'bin_contents': {'first': 0}},
+                                    {'cross_section_pb': 3}, {'rows': [{'value': 1.25}]}])
+def test_table_accepts_measured_zero_signed_and_nested_values(fields):
+    analysis.check_analysis_table(dict(observable='y', observable_unit='', selection='inclusive',
+                                       normalization='counts', **fields))
+
+
+@pytest.mark.parametrize('digest', ['missing', 'changed'])
+def test_particle_delivery_requires_recorded_hepmc(tmp_path, monkeypatch, digest):
+    store = TaskStore(tmp_path).create()
+    event = tmp_path / 'events.lhe'
+    event.write_text('<LesHouchesEvents><init>1 1 5 5 0 0 0 0 3 1\n2 0.1 1 10\n</init></LesHouchesEvents>')
+    hepmc = tmp_path / 'events.hepmc.gz'
+    hepmc.write_bytes(b'original')
+    record = {'directory': str(tmp_path)}
+    if digest == 'changed':
+        record['hepmc_sha256'] = sha256_file(hepmc)
+
+    def analyze(*args):
+        hepmc.write_bytes(b'replaced during analysis')
+        table = store.write_json('analysis/table.json', dict(observable='y', observable_unit='', value=0,
+                                                             selection='all', normalization='counts'))
+        program = table.with_name('selector.py')
+        program.touch()
+        return {'artifacts': {'table': str(table), 'program': str(program)}}
+
+    controller = TaskController(store, None, {})
+    monkeypatch.setattr(controller, '_run_agent_stage', analyze)
+    with pytest.raises(StageError, match='HepMC'):
+        controller.node_analyze_deliver({'task_id': 't', 'request': {'simulation': {'stage': 'particle'}},
+                                        'shower': record, 'job': {'expected_outputs': [str(event)]}})
+
+
+def test_plotless_particle_table_includes_signed_rates_and_errors(tmp_path, monkeypatch):
+    raw = dict(counts=[1, 2, 0], sumw=[2, -3, 0], sumw2=[4, 5, 0], total_sumw=-4,
+               underflow=-3, overflow=0, cutflow={'selected': 3})
+    monkeypatch.setattr(particle_analysis, 'histogram', lambda *args, **kwargs: raw.copy())
+    monkeypatch.setattr(analysis.template, 'read_init', lambda _: [{'cross_section_pb': 8}])
+    config = tmp_path / 'config.json'
+    config.write_text(json.dumps(dict(case_id='test', event_file='event', hard_event_file='hard', sample_label='sample',
+                                      spectrum=dict(edges=[0, 1, 2, 3], units='GeV', counters=['selected']))))
+    selector = tmp_path / 'selector.py'
+    selector.write_text("OBSERVABLE='energy'\nSELECTION='inclusive'\n")
+
+    def unavailable(table, sample, plot):
+        assert table == json.loads((tmp_path / 'analysis.json').read_text())
+        raise ImportError('no renderer')
+
+    monkeypatch.setattr(particle_analysis, 'plot_particle_spectrum', unavailable)
+    particle_analysis.render_selector(config, selector)
+    table = json.loads((tmp_path / 'analysis.json').read_text())
+    assert table['cross_section_per_bin_pb'] == [-4, 6, 0]
+    assert table['bin_uncertainty_pb'] == pytest.approx([4, 2 * 5**0.5, 0])
+    assert {k: table[k] for k in raw} == raw
+    assert not (tmp_path / 'plot.png').exists()
+
+
+def test_mass_spectrum_survives_unavailable_plot_renderer(tmp_path, monkeypatch):
+    from test_sample_experience import sample_text
+
+    monkeypatch.chdir(tmp_path)
+    event = tmp_path / 'events.lhe'
+    event.write_text(sample_text())
+    (tmp_path / 'analysis_config.json').write_text(json.dumps({
+        'event_file': str(event), 'pair_pdg_ids': [13, -13], 'bins': 1, 'range_GeV': [0, 30],
+    }))
+
+    def unavailable(*args):
+        raise ImportError('renderer unavailable')
+
+    monkeypatch.setattr(analysis.template, 'plot_mass_spectrum', unavailable)
+    analysis.template.main()
+    table = json.loads((tmp_path / 'analysis.json').read_text())
+    assert table['sumw_per_bin'] == [1.0] and table['sumw2_per_bin'] == [2.5]
+    assert not (tmp_path / 'plot.png').exists()
 
 
 @pytest.mark.parametrize('exit_text', ['quit', '/quit', '/back'])
@@ -59,13 +180,11 @@ def test_delivery_dialog_does_not_call_model_until_a_question(tmp_path, monkeypa
     assert not called
 
 
-def test_reopen_questions_with_local_evidence_and_no_rerun(tmp_path, monkeypatch):
+def test_reopen_questions_without_plot_uses_table_and_does_not_rerun(tmp_path, monkeypatch):
     store = TaskStore(tmp_path/'task1').create()
     task_file = store.write_json('task1.json', {})
     table = store.write_json('analysis/analysis.json', {'observable':'mass', 'sumw_per_bin':list(range(160))})
-    plot = store.workspace/'analysis/plot.png'
-    plot.write_bytes(b'plot')
-    delivery = {'plot':str(plot), 'table':str(table), 'table_sha256':sha256_file(table),
+    delivery = {'table':str(table), 'table_sha256':sha256_file(table),
                 'init_processes':[{'process_id':1,'cross_section_pb':1.5,'error_pb':0.01}]}
     state = {'status':'completed','delivery':delivery, 'request':{'simulation':{'process':'g g > z b b~'}}}
     store.save_state(state)

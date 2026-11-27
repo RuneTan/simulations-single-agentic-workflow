@@ -2,17 +2,15 @@
 
 The Agent gets the same kind of operations a careful operator would use:
 read/write files in its own task workspace, list directories, run shell
-commands, start/observe long background jobs, look at plots, and declare a
+commands, start/observe long background jobs, and declare a
 stage complete with structured artifacts.  Everything is bounded: outputs are
 truncated, writes are confined to the task workspace, command working
 directories stay within the project or the task workspace, and each call is logged.
 """
 from __future__ import annotations
 
-import base64
 import json
 import re
-import struct
 import subprocess
 import time
 import unicodedata
@@ -113,9 +111,6 @@ TOOL_SCHEMAS: list[dict] = [
                'timeout_seconds': {'type': 'integer'}}, ['name', 'command']),
     _function('job_status', 'Check a background job started by start_job.',
               {'job_id': {'type': 'string'}}, ['job_id']),
-    _function('view_image', 'Open a PNG image (plot) and inspect it visually. '
-                            'The image is attached to the next model message.',
-              {'path': {'type': 'string'}}, ['path']),
     clarification_tool(),
     _function('finish_stage', 'Declare the current stage complete with structured results.',
               {'stage': {'type': 'string'}, 'complete': {'type': 'boolean'},
@@ -143,7 +138,6 @@ class ToolBox:
         self.export_context = None
         self.exported = None
         self.export_count = 0
-        self.pending_image = None
         self.pending_question = None
         self.stage = None
         self.command_log_dir = store.logs_dir / 'commands'
@@ -190,7 +184,7 @@ class ToolBox:
         if not path.is_file():
             raise ToolError('not a regular file: ' + str(path))
         if path.suffix.lower() in {'.png', '.jpg', '.jpeg', '.gif', '.pdf'}:
-            raise ToolError('binary file; use view_image for pictures: ' + str(path))
+            raise ToolError('expected a text file: ' + str(path))
         limit = min(int(arguments.get('max_chars') or 8000), MAX_READ_CHARS)
         if needle := arguments.get('contains'):
             with path.open(encoding='utf-8', errors='replace') as stream:
@@ -317,19 +311,6 @@ class ToolBox:
                 'elapsed_s': record['elapsed_s'], 'log_tail': record['log_tail'],
                 'log': record['log']}
 
-    def tool_view_image(self, arguments: dict) -> dict:
-        path = self.resolve_read(arguments['path'])
-        if not path.is_file() or path.suffix.lower() != '.png':
-            raise ToolError('view_image expects a PNG file: ' + str(path))
-        width, height = png_size(path)
-        data = base64.b64encode(path.read_bytes()).decode('ascii')
-        self.pending_image = {'path': str(path), 'width': width, 'height': height,
-                              'data_url': 'data:image/png;base64,' + data}
-        self.store.event('view_image', path=str(path), width=width, height=height,
-                         sha256=sha256_file(path))
-        return {'path': str(path), 'width': width, 'height': height,
-                'attached': 'the image follows in the next user message'}
-
     def tool_finish_stage(self, arguments: dict) -> dict:
         if arguments.get('stage') is None:
             raise ToolError('finish_stage requires a stage name')
@@ -376,15 +357,6 @@ def _text(value: Any) -> str:
     if value is None:
         return ''
     return value if isinstance(value, str) else value.decode('utf-8', 'replace')
-
-
-def png_size(path: Path) -> tuple[int, int]:
-    """Read width/height from a PNG IHDR chunk without extra dependencies."""
-    raw = path.read_bytes()[:33]
-    if raw[:8] != b'\x89PNG\r\n\x1a\n' or raw[12:16] != b'IHDR':
-        raise ToolError('not a PNG file: ' + str(path))
-    width, height = struct.unpack('>II', raw[16:24])
-    return width, height
 
 
 def summarize_tool_result(result: dict, limit: int = 6000) -> str:
