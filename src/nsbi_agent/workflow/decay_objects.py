@@ -16,19 +16,19 @@ def _walk(particle, direction, through):
 
 
 def direct_parents(particle):
-    """Return physical production parents, tracing same-PDG copies of the particle."""
-    return _walk(particle, 'parents', lambda node: node.pid == particle.pid)
+    """Return a list of physical production parents, tracing same-PDG copies of the particle."""
+    return list(_walk(particle, 'parents', lambda node: node.pid == particle.pid))
 
 
 def decay_products(particle, *, intermediate_abs_ids=()):
-    """Immediate products after copies and explicitly allowed intermediate species."""
+    """Return a list of immediate products after copies and explicitly allowed intermediate species."""
     intermediate = set(intermediate_abs_ids)
-    return _walk(particle, 'children', lambda node: node.pid == particle.pid or abs(node.pid) in intermediate)
+    return list(_walk(particle, 'children', lambda node: node.pid == particle.pid or abs(node.pid) in intermediate))
 
 
 def stable_descendants(particle):
-    """Unique status-1 descendants of the chosen branch, including decay radiation."""
-    return _walk(particle, 'children', lambda node: node.status != 1)
+    """Return a list of unique status-1 descendants of the chosen branch, including decay radiation."""
+    return list(_walk(particle, 'children', lambda node: node.status != 1))
 
 
 def visible_decay_vector(event, particle, *, invisible_abs_ids=(12, 14, 16)):
@@ -46,7 +46,7 @@ def last_copy_pairs(event, first_pid, second_pid, common_from):
 
 
 def weak_decay_products(particle):
-    """Primary products of a charged-current decay, following virtual W intermediates."""
+    """Return a list of primary daughter Particle objects of a charged-current decay, following virtual W intermediates."""
     return decay_products(particle, intermediate_abs_ids=(24,))
 
 

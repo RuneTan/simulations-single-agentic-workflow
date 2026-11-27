@@ -2,7 +2,7 @@
 
 [中文](DEPLOYMENT.zh-CN.md) · [README](../README.md)
 
-MadGraph generates LHE events from the user request and SMEFTsim UFO. Particle-level tasks pass the checked LHE to Pythia 8 and deliver the verified LHE and HepMC2 samples, analysis program and numerical table. Figures are optional. Users run any detector simulation manually outside the workflow.
+MadGraph generates LHE events from the user request and SMEFTsim UFO. Particle-level tasks pass the checked LHE to Pythia 8 and deliver verified LHE and HepMC2 samples with a deterministic cross-section and event-count readout by default (skipping LLM-written custom particle analysis). Set `NSBI_PARTICLE_ANALYSIS=1` or `runtime.particle_analysis=true` to opt into custom particle-level analysis and auxiliary plotting (enabled automatically for benchmark spectra). Users run any detector simulation manually outside the workflow.
 
 ## Install in the final location
 

@@ -123,7 +123,7 @@ def _with_dimensionless_cut_units(values):
     for cut in cuts:
         observable = cut.get('observable') if isinstance(cut, dict) else None
         if (isinstance(observable, str) and CUTS.get(observable) == 'dimensionless'
-                and cut.get('unit') is None):
+                and (cut.get('unit') is None or (isinstance(cut.get('unit'), str) and not cut['unit'].strip()))):
             cut = {**cut, 'unit': CUTS[observable]}
         normalized.append(cut)
     return {**values, CUTS_FIELD: normalized}
@@ -209,8 +209,10 @@ def _index_cuts(cuts):
         unit = CUTS.get(observable)
         if ((bounds == [None, None])
                 or any(value is not None and (not number(value) or value < 0) for value in bounds)
-                or _inverted_cut(cut) or (unit is not None and cut.get('unit') != unit)):
-            raise ValueError(f'cuts.{index}.range 的界限或单位不合法：{observable}。')
+                or _inverted_cut(cut)):
+            raise ValueError(f'cuts.{index}.range 的界限不合法：{observable}。')
+        if unit is not None and cut.get('unit') != unit:
+            raise ValueError(f'cuts.{index}.range 的单位不合法：{observable} 期望单位 {unit}。')
         if 'parton_scope' in cut and (observable not in PARTON_CUTS or
                                      cut['parton_scope'] not in ('native_jets', 'all_hard_partons')):
             raise ValueError(f'cuts.{index}.parton_scope 不合法：{observable}。')
@@ -337,7 +339,11 @@ def build_review(entered, extracted, kept, seed, *, check_physics=True, include_
     except ValueError as error:
         errors.append('模型选择：' + str(error))
 
-    process = flat_process(values.get('simulation.process'))
+    raw_process = values.get('simulation.process')
+    has_command_prefix = isinstance(raw_process, str) and bool(
+        re.match(r'^\s*(?:generate|add\s+process)\b', raw_process, re.IGNORECASE)
+    )
+    process = None if has_command_prefix else flat_process(raw_process)
     implicit_p = (process and 'p' in process['initial_state'] + process['final_state']
                   and 'p' not in process['multiparticles'])
     if include_reference_inputs or implicit_p:
@@ -382,7 +388,8 @@ def build_review(entered, extracted, kept, seed, *, check_physics=True, include_
 
     required = ['simulation.process', MODEL + 'restriction', EFT + 'terms',
                 'production.qcd_order', 'production.qed_order']
-    if 'analysis.plot_request' not in values:
+    has_analysis = any(key.startswith('analysis.') for key in values)
+    if 'analysis.plot_request' not in values and (values.get('simulation.stage') != 'particle' or has_analysis):
         required.extend(['analysis.pair_pdg_ids', 'analysis.range_GeV'])
         if process and sorted(process['final_state']) == ['e+', 'e-']:
             default('analysis.pair_pdg_ids', [11, -11], '双电子分析模板')
@@ -544,7 +551,12 @@ def _input_errors(values):
         isinstance(process, dict) or isinstance(process, str) and process.strip()
     ):
         errors.append('simulation.process 需要过程字符串或 JSON 对象。')
-    if chain := parse_decay_chain(process):
+    if isinstance(process, str) and re.match(r'^\s*(?:generate|add\s+process)\b', process, re.IGNORECASE):
+        errors.append(
+            'simulation.process 不应包含 MadGraph 命令前缀（generate / add process）；'
+            '请直接写过程表达式本身，例如 "g g > z b b~, z > mu+ mu- QED=1"。'
+        )
+    elif chain := parse_decay_chain(process):
         production, decays = chain
         for decay in decays:
             parent = decay.initial_state[0]
@@ -626,8 +638,9 @@ def _input_errors(values):
     if 'analysis.plot_request' in values:
         if not isinstance(values['analysis.plot_request'], str) or not values['analysis.plot_request'].strip():
             errors.append(FIELDS['analysis.plot_request'])
-    elif not mass_observable(values.get('analysis.observable')):
-        errors.append(FIELDS['analysis.observable'])
+    elif values.get('simulation.stage') != 'particle' or 'analysis.observable' in values:
+        if not mass_observable(values.get('analysis.observable')):
+            errors.append(FIELDS['analysis.observable'])
     return errors
 
 

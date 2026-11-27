@@ -131,8 +131,9 @@ def write_readout(path, table, config, processes):
     lines = [f"Sample: `{config['sample_label']}`", f"Observable: `{axis}`"]
     for label, key in [('Selection', 'selection'), ('Normalization', 'normalization'),
                        ('Bin uncertainty', 'bin_uncertainty'), ('Events in the LHE', 'events'),
-                       ('Selected pairs', 'selected_pairs'), ('Bins', 'bins'),
-                       ('Histogram range (GeV)', 'range_GeV')]:
+                       ('Hard events', 'hard_events'), ('HepMC2 events', 'hepmc_events'),
+                       ('HepMC2 file', 'hepmc'), ('Selected pairs', 'selected_pairs'),
+                       ('Bins', 'bins'), ('Histogram range (GeV)', 'range_GeV')]:
         if key in table:
             lines.append(f'{label}: {table[key]}')
     if table.get('selected_pairs') == 0:

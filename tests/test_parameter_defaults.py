@@ -107,10 +107,11 @@ def test_pair_mass_template_checks_the_observable_before_confirmation(name, supp
     assert any('不变质量谱' in str(error) for error in review['errors']) is not supported
 
 
-def test_dimensionless_cuts_are_normalized_before_conflict_detection():
+@pytest.mark.parametrize('extracted_unit', [None, '', '  '])
+def test_dimensionless_cuts_are_normalized_before_conflict_detection(extracted_unit):
     cut = {'observable': 'abs_charged_lepton_rapidity', 'maximum': 2.5}
     entered = {**DILEPTON_FORM, CUTS_FIELD: [cut]}
-    extracted = {CUTS_FIELD: [{**cut, 'unit': None}]}
+    extracted = {CUTS_FIELD: [{**cut, 'unit': extracted_unit}]}
 
     review = build_review(entered, extracted, {}, 51)
 
@@ -119,7 +120,42 @@ def test_dimensionless_cuts_are_normalized_before_conflict_detection():
     assert review['values'][CUTS_FIELD] == [{**cut, 'unit': 'dimensionless'}]
     assert review['request']['simulation']['generation']['cuts'] == review['values'][CUTS_FIELD]
     assert 'unit' not in entered[CUTS_FIELD][0]
-    assert extracted[CUTS_FIELD][0]['unit'] is None
+    assert extracted[CUTS_FIELD][0]['unit'] == extracted_unit
+
+
+def test_repair_prompt_only_mentions_disputed_order_selectors_when_orders_conflict():
+    from nsbi_agent.workflow.prompts import NATIVE_PARTON_CUT_SCOPE, stage_parameter_text
+    assert 'maxjetflavor=4' in NATIVE_PARTON_CUT_SCOPE and 'b/b~' in NATIVE_PARTON_CUT_SCOPE
+    plot_only = stage_parameter_text(
+        'Generate tree-level W+ c~', {}, [],
+        review={'values': {}, 'sources': {}, 'missing': {}, 'errors': [],
+                'conflicts': {'analysis.plot_request': {'form': 'a', 'text': 'b'}}},
+    )
+    assert 'disputed production order selector' not in plot_only
+    order_conflict = stage_parameter_text(
+        'Generate tree-level W+ c~', {}, [],
+        review={'values': {}, 'sources': {}, 'missing': {}, 'errors': [],
+                'conflicts': {'production.qcd_order': {'form': None, 'text': 1}}},
+    )
+    assert 'disputed production order selector (production.qcd_order)' in order_conflict
+
+
+@pytest.mark.parametrize('proc', [
+    'generate g g > z b b~, z > mu+ mu- QED=1',
+    'generate u g > a u',
+    'add process u g > a u',
+])
+def test_process_command_prefix_is_rejected_at_parameter_review(proc):
+    review = build_review({**DILEPTON_FORM, 'simulation.process': proc}, {}, {}, 51, check_physics=False)
+    assert any('generate / add process' in err for err in review['errors'])
+
+
+def test_particle_stage_does_not_require_analysis_fields_when_omitted():
+    form = {k: v for k, v in DILEPTON_FORM.items() if not k.startswith('analysis.')}
+    form['simulation.stage'] = 'particle'
+    review = build_review(form, {}, {}, 51, check_physics=False)
+    assert not any(k.startswith('analysis.') for k in review['missing'])
+    assert not review['errors']
 
 
 @pytest.mark.parametrize('cut', [

@@ -69,13 +69,16 @@ def test_official_unrestricted_orders_match_between_writer_and_checker(card_case
     run.write_text(run.read_text().replace('0 = lpp', '1 = lpp').replace('125 = ebeam', '6500 = ebeam'))
     production = payload['request']['production'] = dict(qcd_order=None, qed_order=None)
     command, = native.process_commands(sim, production)[0]
-    assert 'QCD=99' in command and 'QED=99' in command
+    assert 'QCD' not in command and 'QED' not in command and 'NP=0' in command
     card = Path(payload['artifacts']['process_card'])
     model = card.read_text().splitlines()[0]
-    for selector, status in [('', 'pass'), (axis + '=99', 'pass'), (axis + '=0', 'fail'), (axis + '==2', 'fail')]:
-        card.write_text(model + '\n' + command.replace(axis + '=99', selector) + '\n')
+    for selector, status in [('', 'pass'), (' ' + axis + '=99', 'pass'), (' ' + axis + '=0', 'fail'),
+                             (' ' + axis + '==2', 'fail')]:
+        card.write_text(model + '\n' + command + selector + '\n')
         result = check(payload)
         assert next(c for c in result.checks if c.name == 'process_card.order.' + axis).status == status
+    with pytest.raises(native.UnsupportedCards, match=axis):
+        native.process_commands({**sim, 'process': f'u u~ > t t~ {axis}=1'}, production)
 
 
 @pytest.mark.parametrize('axis', ['NP', 'NPprop', 'SMHLOOP'])
@@ -124,12 +127,12 @@ def test_native_sm_distinguishes_absent_and_explicitly_unrestricted_orders(tmp_p
     request = {'simulation': sim, 'production': prod}
     files = native.prepare_confirmed(request, attempt)['artifacts']
     commands = (attempt / 'confirmed.mg5').read_text().splitlines()
-    assert commands[1:] == ['generate u u~ > t t~ QCD=99 QED=99', 'output native_lo']
+    assert commands[1:] == ['generate u u~ > t t~ QCD=2 QED=2', 'output native_lo']
     assert '1 processes with 3 diagrams' in (attempt / 'confirmed-export.log').read_text()
     payload = {'request': request, 'artifacts': files}
     assert not check(payload).errors
     card = Path(files['process_card'])
-    card.write_text(card.read_text().replace(' QCD=99 QED=99', ''))
+    card.write_text(card.read_text().replace(' QCD=2 QED=2', ''))
     assert {c.name for c in check(payload).checks if c.status == 'fail'} == {
         'process_card.order.QCD', 'process_card.order.QED'}
     card.write_text(card.read_text().replace('> t t~', '> t t~ QCD=2 QED=2'))

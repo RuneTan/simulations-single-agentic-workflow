@@ -26,7 +26,8 @@ EXIT_WAITING = 3
 EXIT_AWAITING_USER = 5
 
 DEFAULT_RUNTIME = {'max_repairs': 2, 'cores': 2, 'job_timeout_seconds': 3600,
-                   'gates_enabled': True, 'require_card_review': True}
+                   'gates_enabled': True, 'require_card_review': True,
+                   'particle_analysis': False}
 
 
 class TaskFileError(ValueError):
@@ -88,7 +89,12 @@ def load_task_file(path: str | Path) -> dict:
             runtime['cores'] = int(os.environ['NSBI_CORES'])
         except ValueError:
             raise TaskFileError('NSBI_CORES must be a positive integer') from None
-    for key in ('gates_enabled', 'require_card_review'):
+    if 'NSBI_PARTICLE_ANALYSIS' in os.environ:
+        raw_analysis = os.environ['NSBI_PARTICLE_ANALYSIS'].strip().lower()
+        if raw_analysis not in ('true', 'false', '1', '0'):
+            raise TaskFileError('NSBI_PARTICLE_ANALYSIS must be true, false, 1 or 0')
+        runtime['particle_analysis'] = raw_analysis in ('true', '1')
+    for key in ('gates_enabled', 'require_card_review', 'particle_analysis'):
         if type(runtime[key]) is not bool:
             raise TaskFileError(f'task.runtime.{key} must be a boolean')
     for key in ('max_repairs', 'cores', 'job_timeout_seconds', 'agent_budget_multiplier'):

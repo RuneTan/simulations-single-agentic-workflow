@@ -92,7 +92,9 @@ def test_dressed_pair_ranking_uses_shared_ancestor_identity_and_signed_species()
 
 def test_decay_tree_radiation_copies_and_secondary_branches():
     from types import SimpleNamespace
-    from nsbi_agent.workflow.decay_objects import direct_parents, decay_products, stable_descendants, visible_decay_vector
+    from nsbi_agent.workflow.decay_objects import (
+        decay_products, direct_parents, stable_descendants, visible_decay_vector, weak_decay_products,
+    )
     def particle(n, pid, status, *parents):
         p = SimpleNamespace(id=n, pid=pid, status=status, parents=parents, children=[])
         for parent in parents:
@@ -104,10 +106,70 @@ def test_decay_tree_radiation_copies_and_secondary_branches():
     observed = particle(4, 11, 1, lepton)
     photon = particle(5, 22, 1, lepton)
     neutrino = particle(6, -12, 1, intermediate)
-    assert list(direct_parents(observed)) == [intermediate]
-    assert {p.id for p in decay_products(parent, intermediate_abs_ids=[24])} == {lepton.id, neutrino.id}
-    assert {p.id for p in stable_descendants(parent)} == {observed.id, photon.id, neutrino.id}
+    parents = direct_parents(observed)
+    products = decay_products(parent, intermediate_abs_ids=[24])
+    weak = weak_decay_products(parent)
+    stable = stable_descendants(parent)
+    assert isinstance(parents, list) and parents == [intermediate]
+    assert isinstance(products, list) and {p.id for p in products} == {lepton.id, neutrino.id}
+    assert isinstance(weak, list) and {p.id for p in weak} == {lepton.id, neutrino.id}
+    assert isinstance(stable, list) and {p.id for p in stable} == {observed.id, photon.id, neutrino.id}
     assert visible_decay_vector(SimpleNamespace(vector=lambda p: p.id),parent) == observed.id + photon.id
+
+
+def test_particle_spectrum_sanity_rechecks_zero_selection_once(tmp_path, monkeypatch):
+    import json
+    import subprocess
+    from types import SimpleNamespace
+    from nsbi_agent.workflow.graph import TaskController
+    from nsbi_agent.workflow.state import TaskStore
+
+    store = TaskStore(tmp_path / 'ws').create()
+    controller = TaskController(store, None, {'runtime': {'gates_enabled': True}})
+    directory = store.workspace / 'analysis'
+    directory.mkdir(parents=True)
+    config_path = directory / 'analysis_config.json'
+    config = {'event_file': 'events.hepmc.gz', 'hard_event_file': 'events.lhe.gz',
+              'spectrum': {'edges': [0, 100], 'units': 'GeV', 'counters': ['sig']}}
+    config_path.write_text(json.dumps(config))
+    selector = directory / 'selector.py'
+    selector.write_text('OBSERVABLE = "x"\nSELECTION = "y"\n')
+
+    prompts = []
+    def fake_stage(_state, _name, prompt, **_kwargs):
+        prompts.append(prompt)
+        return {'artifacts': {'program': str(selector)}}
+
+    calls = {'n': 0}
+    def fake_run(*_args, **_kwargs):
+        calls['n'] += 1
+        selected = 0 if calls['n'] == 1 else 42
+        (directory / 'analysis.json').write_text(json.dumps({
+            'total_events': 200, 'selected_events': selected, 'cutflow': {'sig': selected},
+        }))
+        return SimpleNamespace(returncode=0, stderr='')
+
+    monkeypatch.setattr(controller, '_run_agent_stage', fake_stage)
+    monkeypatch.setattr(subprocess, 'run', fake_run)
+    artifacts, _ = controller._particle_spectrum({}, config, config_path)
+    assert calls['n'] == 2
+    assert 'Sanity check warning' in prompts[1]
+    assert 'direct_parents(p) -> list[Particle]' in prompts[0]
+    assert 'weak_decay_products(p) -> list[Particle]' in prompts[0]
+    assert artifacts['table'] == str(directory / 'analysis.json')
+
+    # A genuinely zero selection is accepted after the single sanity recheck (no infinite loop).
+    calls['n'] = 0
+    prompts.clear()
+    def always_zero(*_args, **_kwargs):
+        calls['n'] += 1
+        (directory / 'analysis.json').write_text(json.dumps({
+            'total_events': 200, 'selected_events': 0, 'cutflow': {'sig': 0},
+        }))
+        return SimpleNamespace(returncode=0, stderr='')
+    monkeypatch.setattr(subprocess, 'run', always_zero)
+    controller._particle_spectrum({}, config, config_path)
+    assert calls['n'] == 2
 
 def test_structured_process_cannot_silently_drop_extra_physics():
     from nsbi_agent.tools.spec import flat_process_field_error

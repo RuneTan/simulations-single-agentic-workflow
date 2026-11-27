@@ -2,7 +2,7 @@
 
 [English](DEPLOYMENT.md) · [README](../README.zh-CN.md)
 
-工作流根据用户请求和 SMEFTsim UFO 生成并核验 MadGraph LHE。粒子级任务继续用 Pythia 8 生成 HepMC2，最终交付经核验的事例样本、分析程序和数值表。图仅作辅助展示。如需探测器模拟，由用户在工作流之外手动完成。
+工作流根据用户请求和 SMEFTsim UFO 生成并核验 MadGraph LHE。粒子级任务继续用 Pythia 8 生成 HepMC2，默认在核验 LHE/HepMC2 后直接交付事例样本、确定性截面与计数汇总（跳过自定义粒子级分析脚本，零额外模型调用）；如需按需启用自定义粒子级分析与辅助绘图，设置 `NSBI_PARTICLE_ANALYSIS=1` 或任务 `runtime.particle_analysis=true`（基准测试自动启用）。如需探测器模拟，由用户在工作流之外手动完成。
 
 ## 在最终目录安装
 

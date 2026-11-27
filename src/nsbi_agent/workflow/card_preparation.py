@@ -66,11 +66,17 @@ def process_commands(sim, production):
         if order is not None:
             orders[name.upper()] = order['value'], ('exact' if order['mode'] == 'exact' else 'cap')
         elif collection in ('builtin', 'official') and name + '_order' in production:
-            if name.upper() + '^2' in head.selectors:
-                raise UnsupportedCards(f'Explicit squared {name.upper()} selector on an unrestricted order')
-            # Both pinned models have expansion_order=99 on these axes. An explicit
-            # cap disables MG5's automatic lowest-WEIGHTED-order selection.
-            orders[name.upper()] = (99, 'cap')
+            if name.upper() in head.selectors or name.upper() + '^2' in head.selectors:
+                raise UnsupportedCards(f'Explicit {name.upper()} selector on an unrestricted order')
+            if collection == 'builtin':
+                # In built-in SM, every tree vertex has order <= valence - 2, so no tree
+                # amplitude exceeds N_external - 2. Writing this bounded cap disables MG5's
+                # lowest-weighted-order default while staying within bounded order limits (<= 16).
+                # In official SMEFTsim, explicit EFT selectors already disable that default.
+                max_order = len(head.initial_state) + len(head.final_state) - 2
+                if max_order < 1 or max_order > 16:
+                    raise UnsupportedCards(f'Unrestricted SM tree cap out of bounded range ({max_order})')
+                orders[name.upper()] = (max_order, 'cap')
 
     def render(clause, required):
         if decays and (has_squared_decay_order(clause.selectors) or has_squared_decay_order(required)):

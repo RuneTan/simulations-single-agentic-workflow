@@ -31,7 +31,7 @@ def test_custom_analysis_delivery(tmp_path, monkeypatch, stage, plot_name):
     event = tmp_path / 'events.lhe'
     event.write_text('<LesHouchesEvents><init>1 1 5 5 0 0 0 0 3 2\n2 0.1 1 10\n3 0.2 1 11\n</init></LesHouchesEvents>')
     monkeypatch.setattr(checks, 'find_event_file', lambda _: str(event))
-    controller = TaskController(store, None, {})
+    controller = TaskController(store, None, {'runtime': {'particle_analysis': True}} if stage == 'particle' else {})
     request = {'simulation': {'process': 'g g > t t~', 'stage': stage}, 'analysis': {'plot_request': 'top rapidity'}}
     def custom(state, name, prompt):
         assert name == 'analyze_deliver' and 'top rapidity' in prompt and 'Omit physics interpretation' in prompt
@@ -120,11 +120,62 @@ def test_particle_delivery_requires_recorded_hepmc(tmp_path, monkeypatch, digest
         program.touch()
         return {'artifacts': {'table': str(table), 'program': str(program)}}
 
-    controller = TaskController(store, None, {})
+    controller = TaskController(store, None, {'runtime': {'particle_analysis': True}})
     monkeypatch.setattr(controller, '_run_agent_stage', analyze)
     with pytest.raises(StageError, match='HepMC'):
         controller.node_analyze_deliver({'task_id': 't', 'request': {'simulation': {'stage': 'particle'}},
                                         'shower': record, 'job': {'expected_outputs': [str(event)]}})
+
+
+def test_particle_delivery_defaults_to_hepmc_only_without_llm_analysis(tmp_path, monkeypatch):
+    from nsbi_agent.workflow import runner
+
+    store = TaskStore(tmp_path).create()
+    event = tmp_path / 'events.lhe'
+    event.write_text('<LesHouchesEvents><init>1 1 5 5 0 0 0 0 3 1\n2.5 0.1 1 10\n</init></LesHouchesEvents>')
+    bundle = tmp_path / 'shower'
+    bundle.mkdir()
+    hepmc = bundle / 'events.hepmc.gz'
+    hepmc.write_bytes(b'verified hepmc bytes')
+    digest = sha256_file(hepmc)
+    monkeypatch.setattr(checks, 'find_event_file', lambda _: str(event))
+    controller = TaskController(store, None, {})
+    monkeypatch.setattr(controller, '_run_agent_stage', lambda *args, **kwargs: pytest.fail('unexpected LLM analysis'))
+    monkeypatch.setattr(controller, '_particle_spectrum', lambda *args, **kwargs: pytest.fail('unexpected spectrum selector'))
+    state = {
+        'task_id': 'nikhef-hepmc',
+        'workspace': str(tmp_path),
+        'request': {'simulation': {'process': 'p p > t t~', 'stage': 'particle'}},
+        'shower': {'directory': str(bundle), 'hepmc_sha256': digest, 'hard_events': 100, 'hepmc_events': 100},
+    }
+    result = controller.node_analyze_deliver(state)
+    assert result['stage'] == 'done'
+    delivery = result['delivery']
+    assert delivery['plot_mode'] == 'hepmc_only'
+    assert delivery['hepmc'] == str(hepmc) and delivery['hepmc_sha256'] == digest
+    assert 'program' not in delivery and 'plot' not in delivery
+    table = json.loads(Path(delivery['table']).read_text())
+    assert table['hepmc_events'] == 100 and table['hepmc_sha256'] == digest
+    summary = Path(delivery['summary']).read_text()
+    assert '2.5 ± 0.1 pb' in summary and 'HepMC2 events: 100' in summary
+
+    # Tampered or missing digest still fails HepMC integrity check in hepmc_only mode.
+    state['shower']['hepmc_sha256'] = '0' * 64
+    with pytest.raises(StageError, match='HepMC SHA-256'):
+        controller.node_analyze_deliver(state)
+
+    # Env switch enables/disables runtime.particle_analysis cleanly.
+    task_file = tmp_path / 'task.json'
+    task_file.write_text(json.dumps({
+        'task_id': 't1', 'user_request': 'pp > tt~', 'workspace': str(runner.workspace_root(runner.PROJECT_ROOT) / 't1'),
+    }))
+    monkeypatch.delenv('NSBI_PARTICLE_ANALYSIS', raising=False)
+    assert runner.load_task_file(task_file)['runtime']['particle_analysis'] is False
+    monkeypatch.setenv('NSBI_PARTICLE_ANALYSIS', '1')
+    assert runner.load_task_file(task_file)['runtime']['particle_analysis'] is True
+    monkeypatch.setenv('NSBI_PARTICLE_ANALYSIS', 'invalid')
+    with pytest.raises(runner.TaskFileError, match='NSBI_PARTICLE_ANALYSIS'):
+        runner.load_task_file(task_file)
 
 
 def test_plotless_particle_table_includes_signed_rates_and_errors(tmp_path, monkeypatch):

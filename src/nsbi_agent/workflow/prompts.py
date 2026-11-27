@@ -110,7 +110,9 @@ PLANNER_DECISIONS = (
 NATIVE_PARTON_CUT_SCOPE = (
     'Put parton_scope inside the applicable cut object in simulation.generation.cuts. '
     'Use parton_scope="all_hard_partons" for all outgoing partons; parton_scope="native_jets" '
-    'selects the native maxjetflavor category. Below 5, drjl/drjlmax cannot cover b–lepton pairs. '
+    'selects the native maxjetflavor category (default production.maxjetflavor=4 covers u, d, s, c, g '
+    'and excludes b/b~ and t/t~, so native_jets cuts light partons while leaving outgoing b quarks uncut '
+    'unless maxjetflavor=5). Below 5, drjl/drjlmax cannot cover b–lepton pairs. '
     'Expand final-state aliases and compare the particles selected by each scope with the requested set. '
     'Use a scope that selects exactly those particles in this process. '
     'Example cut object (format only):\n'
@@ -324,8 +326,11 @@ def stage_parameter_text(request_text: str, fields: dict, clarifications: list, 
             'Check every external particle against the named flavour and charge before changing a field. Return '
             'the full revised extraction, including the valid entries you kept.',
         ]
-        if review.get('conflicts'):
-            lines.append("For a disputed selector, quote the user's words that set its value or mode. If only the "
+        disputed_orders = [field for field in ('production.qcd_order', 'production.qed_order')
+                           if field in (review.get('conflicts') or ())]
+        if disputed_orders:
+            lines.append("For a disputed production order selector (" + ', '.join(disputed_orders)
+                         + "), quote the user's words that set its value or mode. If only the "
                          "diagram fixes the vertex count, omit that inferred field and keep the form selector.")
     lines += [
         'Call finish_stage(stage="plan_resolve", complete=true, request={<field name>: <value>}, '
@@ -484,7 +489,9 @@ def stage_prepare_cards(request: dict, workspace: str, attempt: int,
             'The configuration above was confirmed by the user. Preserve its choices in the cards, '
             'including choice of UFO collection, restriction, maxjetflavor and bwcutoff. Use the '
             'registry matching the collection to find the UFO. Missing QCD or QED caps mean '
-            'unrestricted. Missing fixed scales mean retain the template dynamical switches.',
+            'unrestricted (in built-in SM without other production selectors, write explicit '
+            'tree-level caps equal to N_external - 2, e.g. QCD=2 QED=2 for 2->2, rather than 99). '
+            'Missing fixed scales mean retain the template dynamical switches.',
         ]
     lines += _experience_block(experience, 'prepare_cards')
     return '\n'.join(lines)
