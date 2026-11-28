@@ -1,0 +1,54 @@
+{
+  "updated_at": "2026-11-28",
+  "repository": "simulations-single-agentic-workflow",
+  "note": "Public curated summaries of local blind benchmark campaigns. Private benchmark answer cards, reference event files, raw LHE/HepMC samples, and full task trajectories remain outside Git.",
+  "benchmarks": {
+    "v2": {
+      "version": "mg5-pythia8-20-v2",
+      "cases": 20,
+      "candidate_events_per_case": 2000,
+      "local_manifest_sha256": "e1cc92737e0c856cbb68f3042fc3920bca5fd7a14dad92ba3c68f7e73fcc8d1a",
+      "verified_from_r10_sha256": "21e4af0277f79100fdeffa5b24087d50a52051c46c72d3cdccfcfb874e7ef64e",
+      "reasoning_ablation_summary_sha256": {
+        "r15_high": "770b4ab8ce783441106501094edf351766ab46c15f37a1c520aa54337c2bf1eb",
+        "r16_medium": "6984e2e6777f25c88214846e3bde519a0f15fa522068670614d9917bb62e5daa",
+        "r17_high_retest": "1236c9b1b8820066892380ec59d1f9f889edb8b49767041b26dda085212a512d",
+        "r18_medium_retest": "1236c9b1b8820066892380ec59d1f9f889edb8b49767041b26dda085212a512d",
+        "r19_low": "34cc73fe93b47bcfd2f8941f12c1750e79423e9ddac9b650c36b62390e295e62"
+      }
+    },
+    "v3": {
+      "version": "mg5-pythia8-24-v3",
+      "cases": 24,
+      "core_cases": 20,
+      "extended_cases": 4,
+      "candidate_events_range": [
+        5000,
+        16000
+      ],
+      "reference_events_range": [
+        20000,
+        64000
+      ],
+      "local_manifest_sha256": "0bea98a885fe34ac0a33c30b453fbb32cf5bd7b1a63fc08ff0af7f69a0918cd2",
+      "trial_summary_sha256": {
+        "v3_r1_medium": "1f94ed8c643ae8cb3776d2c31cd41981ab7623b7cebc25e937ccbad34c93f8f2",
+        "v3_r2_medium": "e8c04bc49c7743fd037e58a5d535dec85c1ddec3a7806f51f9b23456aece45be",
+        "v3_r3_low": "f6e2a22213695f0e376f3d0f9bb7cd44adc0c843091ff92cac4e86ddce37b43b"
+      }
+    }
+  },
+  "workflow_commits": {
+    "particle_workflow_intro": "4476639",
+    "nikhef_portability_and_offline_compute": "6f581a8",
+    "unified_llm_backends": "2a48ec8",
+    "hepmc_only_particle_default": "579a43a",
+    "benchmark_v3_fixes": "ef8719a",
+    "modular_package_refactor": "b422711",
+    "single_native_card_review": "044288c"
+  },
+  "verification": {
+    "workflow_pytest_passed": 1119,
+    "benchmark_v3_pytest_passed": 77
+  }
+}

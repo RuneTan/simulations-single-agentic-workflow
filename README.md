@@ -65,7 +65,7 @@ Installation creates `.venv/`, `.tools/`, `models/` and `backends/`. Execution c
 
 Python dependencies are locked in `uv.lock`. Agent Python is 3.12.12; MadGraph 2.9.27 uses a separate Python 3.10.12. Ten official SMEFTsim 3.0.2 variants are installed, plus the pinned reference collection that preserves existing process-only defaults. A scoped import hook converts legacy UFO support syntax in memory while preserving model source hashes.
 
-The [experiment index](experiments/README.md) separates historical pilot results from current portability checks. [Progress](docs/PROGRESS.md) records the latest release changes.
+The [experiment index](experiments/README.md) separates historical pilot results from particle-level benchmark evaluations (`mg5-pythia8-20-v2` and `mg5-pythia8-24-v3`) and portability checks. [Progress](docs/PROGRESS.md) records the latest release changes.
 
 No project license is specified. Third-party notices apply to the named upstream material and dependencies; see [attribution](docs/THIRD_PARTY_NOTICES.md).
 

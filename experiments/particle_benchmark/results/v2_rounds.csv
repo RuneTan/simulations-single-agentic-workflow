@@ -1,0 +1,20 @@
+round,phase,date,model,thinking,started,completed_graded,physics_compatible,full_pass,spectrum_only_fail,calls,total_tokens,scope
+r1,development,2026-11-23,deepseek-flash,high,20,7,2,1,1,876,21904628,20-case full run
+r2,development,2026-11-23,deepseek-flash,high,20,5,5,2,3,535,11920047,20-case full run
+r3,development,2026-11-23,deepseek-flash,high,20,7,7,5,2,276,3607458,20-case full run
+r4,development,2026-11-23,deepseek-flash,high,2,0,0,0,0,8,86218,2-case targeted rerun
+r5,development,2026-11-23,deepseek-flash,high,11,4,3,2,1,111,1014101,11-case targeted rerun
+r6,development,2026-11-23,deepseek-flash,high,20,14,14,9,5,368,4392578,20-case full run
+r7,development,2026-11-23,deepseek-flash,high,1,1,1,1,0,48,399396,1-case targeted rerun
+r8,development,2026-11-24,deepseek-flash,high,20,18,18,14,4,298,2868171,20-case full run
+r9,development,2026-11-24,deepseek-flash,high,20,19,19,15,4,323,3184105,20-case full run
+r10,development,2026-11-24,deepseek-flash,high,20,19,19,17,2,290,2794845,20-case full run
+r11,development,2026-11-24,deepseek-flash,high,2,2,2,1,1,16,146419,2-case targeted rerun
+r12,development,2026-11-24,deepseek-flash,high,1,1,1,1,0,12,129426,1-case targeted rerun
+r13,development,2026-11-24,deepseek-flash,high,1,0,0,0,0,84,1615113,1-case targeted rerun
+r14,development,2026-11-24,deepseek-flash,high,1,1,1,1,0,6,48400,1-case targeted rerun
+r15_high,reasoning_ablation,2026-11-27,deepseek-flash,high,20,17,16,14,2,330,3785037,full 20-case suite
+r16_medium,reasoning_ablation,2026-11-27,deepseek-flash,medium,20,17,14,14,0,244,2321279,full 20-case suite
+r17_high_retest,reasoning_ablation,2026-11-27,deepseek-flash,high,3,3,3,3,0,126,1139740,"3-case targeted retest (direct-photon-jet, invisible-z-recoil, w-charm-charge)"
+r18_medium_retest,reasoning_ablation,2026-11-27,deepseek-flash,medium,3,3,3,3,0,103,866348,"3-case targeted retest (direct-photon-jet, invisible-z-recoil, w-charm-charge)"
+r19_low,reasoning_ablation,2026-11-27,deepseek-flash,low,20,19,19,12,7,358,4076801,"full 20-case suite; 19/20 physics compatible, 7 failed custom spectrum selector only"

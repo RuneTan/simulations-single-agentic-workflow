@@ -65,7 +65,7 @@ chmod 600 .env.local
 
 Python 依赖由 `uv.lock` 锁定。Agent 使用 Python 3.12.12，MadGraph 2.9.27 使用单独的 Python 3.10.12。安装涵盖 SMEFTsim 3.0.2 的十个官方变体，以及维持现有过程默认值的固定参考模型。限定范围的导入兼容层在内存中转换旧 UFO 支持代码，保留模型源文件哈希。
 
-[实验索引](experiments/README.zh-CN.md)区分历史试验结果与当前可迁移性检查；[进度](docs/PROGRESS.zh-CN.md)记录本次发布改动。
+[实验索引](experiments/README.zh-CN.md)区分历史试验结果、粒子级基准评测（`mg5-pythia8-20-v2` 与 `mg5-pythia8-24-v3`）与当前可迁移性检查；[进度](docs/PROGRESS.zh-CN.md)记录最新改动。
 
 本项目未指定许可证。第三方声明只适用于列明的上游材料与依赖，见[来源说明](docs/THIRD_PARTY_NOTICES.zh-CN.md)。
 

@@ -46,3 +46,18 @@ flowchart LR
 ## 外部 benchmark 和后端验证
 
 HEPToolBench 三道 MadGraph 卡片题各跑一次有门控和无门控。六轮均未交付独立卡片。后端完成数分别为 2/3 和 3/3。task17 的实际 banner 符合六项设置，官方评分为 1.00。现有生成流程把卡片请求继续推进到仿真和分析。task16 在 `U35_alphaScheme` 的模型导入处失败。随后单独扩展 Python 3 兼容层，十个官方 UFO 变体各完成 100 个 SM 双轻子事件的运行检查。[HEPToolBench 报告](../experiments/heptoolbench/README.zh-CN.md) · [UFO 运行验证](../experiments/ufo_compatibility/summary.json)
+
+## 粒子级基准测试（v2 与 v3）
+
+工作流随后使用 MadGraph 2.9.27、Pythia 8.317 与 MG5aMC_PY8_interface 1.3 在两代粒子级基准上开展了端到端评测（`deepseek-flash`，`gates=on`）。
+
+1. **Benchmark v2（`mg5-pythia8-20-v2`，20 题，每题 2,000 事件）**：开发迭代（`r1`–`r14`）使单轮完整通过率达到 17/20（`r10`，其中 19/20 物理样本一致），自 `r10` 起叠加复跑累计独立验证通过 20/20（正负评分对照 20/20 与 20/20，题外 $e^+e^- \to \mu^+\mu^-$ 迁移测试通过）。随后的推理强度对照（`r15_high`–`r19_low`）显示，即便在 `low` 强度（`r19_low`）下仍有 19/20 题通过硬过程与 fiducial 物理一致性检验，但有 7 题仅因模型手写粒子级谱选择器出错被拒，由此确立粒子级默认仅交付核验 HepMC2 的设计（`579a43a`）。
+2. **Benchmark v3（`mg5-pythia8-24-v3`，24 题 = 20 核心 + 4 扩展，候选 5,000–16,000 事件，参考 4 倍规模）**：
+
+| 轮次 | 推理强度 | 完成数 | 物理通过 | 核心题 | 扩展题 | API 调用 | 总 token |
+|---|---|---:|---:|---:|---:|---:|---:|
+| `v3_r1_medium` | `medium` | 18/24 | 17/24 | 14/20 | 3/4 | 391 | 7,010,728 |
+| `v3_r2_medium` | `medium` | 22/24 | 22/24 | 19/20 | 3/4 | 156 | 2,386,885 |
+| `v3_r3_low` | `low` | 24/24 | 23/24 | 19/20 | 4/4 | 291 | 5,064,264 |
+
+`v3_r2_medium` 中 22/22 份已完成交付全部通过硬过程、shower 与 fiducial 评分。在提交 `ef8719a` 完成组合模型后缀规范化与零截面自动回退后，`v3_r3_low` 完成 24/24、物理通过 23/24（全部 4 道扩展 SMEFT/干涉/CP-odd/QCD 探针均通过），唯一失败的 `wwz-born` 是因低推理强度将粒子级切选误写入生成阶段切选（导致 `cut_decays=True`）。跨 `v3_r2_medium` 与 `v3_r3_low` 合计 24/24 道不同题目均取得完整物理通过。[粒子级基准报告](../experiments/particle_benchmark/README.zh-CN.md)

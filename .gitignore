@@ -19,6 +19,7 @@ __pycache__/
 !/experiments/heptoolbench/
 !/experiments/ufo_compatibility/
 !/experiments/portability/
+!/experiments/particle_benchmark/
 /experiments/**/runs/
 dist/
 *.egg-info/
