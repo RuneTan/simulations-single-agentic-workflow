@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import pytest
 
 from nsbi_agent.interaction import tasks, terminal
-from nsbi_agent.workflow import checks, runner
+from nsbi_agent.workflow import checks, graph, runner
 from nsbi_agent.optional import experience
 from nsbi_agent.workflow.agent import StageError, UserInputRequested, run_stage
 from nsbi_agent.workflow.graph import TaskController
@@ -375,7 +375,7 @@ def test_chat_cli_opens_and_exits_without_creating_a_task():
     assert '自然语言任务窗口' in result.stdout and '已退出' in result.stdout
     startup, prompt, _ = result.stdout.partition('You / 你：')
     assert prompt
-    assert '直接输入自然语言' in startup and '填入参数表供你确认' in startup
+    assert '直接输入自然语言' in startup and '审阅实际卡片后再启动' in startup
     assert '/params [补充说明]' in startup
     assert '进入 /params 后可用' in startup
     for command in ('/list', '/all', '/set', '/reset', '/ufo', '/text',
@@ -384,13 +384,18 @@ def test_chat_cli_opens_and_exits_without_creating_a_task():
 
 
 @pytest.fixture
-def parameter_tasks(tmp_path, monkeypatch):
+def task_root(tmp_path, monkeypatch):
     project = tmp_path / 'project'
     monkeypatch.setattr(runner, 'PROJECT_ROOT', project)
     monkeypatch.setattr(experience, 'ENTRY_DIR', tmp_path / 'empty-memory')
     monkeypatch.setattr(runner.ModelConfig, 'from_environment', lambda project_root, run_root: SimpleNamespace(public=lambda: {}))
     monkeypatch.setattr(checks, 'run_environment_check', lambda _: {
         'number': 1, 'status': 'succeeded', 'errors': [], 'summary': {}})
+    return project / 'workspace/tasks'
+
+
+@pytest.fixture
+def parameter_tasks(task_root, monkeypatch):
     cards = []
 
     def record_card_stage(self, state):
@@ -401,7 +406,7 @@ def parameter_tasks(tmp_path, monkeypatch):
         return {'stage': 'done'}
 
     monkeypatch.setattr(TaskController, 'node_prepare_cards', record_card_stage)
-    return project / 'workspace/tasks', cards
+    return task_root, cards
 
 
 def test_parameter_form_waits_for_missing_eft_choices_and_confirmation(parameter_tasks, monkeypatch):
@@ -446,6 +451,133 @@ def parameter_response(values):
     }))
 
 
+def write_test_cards(request, target):
+    cards = target / 'Cards'
+    cards.mkdir(parents=True)
+    artifacts = {'param_card': cards / 'param_card.dat', 'run_card': cards / 'run_card.dat',
+                 'process_card': cards / 'proc_card_mg5.dat'}
+    artifacts['param_card'].write_text('Block mass\n 23 91.1876 # MZ\n')
+    artifacts['run_card'].write_text(f"{request['simulation']['generation']['nevents']} = nevents\n")
+    artifacts['process_card'].write_text('generate p p > e+ e-\n')
+    script = target / 'launch.sh'
+    script.write_text('exit 0\n')
+    return {'artifacts': artifacts, 'proposed_job': {'script': str(script), 'cwd': str(target)}}
+
+
+@pytest.mark.parametrize('require_review', [False, True])
+def test_chat_reviews_native_cards_and_rebuilds_after_edits(task_root, monkeypatch, require_review):
+    request = 'Generate electron pairs at tree level.'
+    fields = {'simulation.process': 'p p > e+ e-', 'simulation.model.restriction': 'full',
+              'production.qcd_order': 0, 'production.qed_order': 2}
+    client = Client([parameter_response(fields), parameter_response({**fields, 'analysis.bins': 12})])
+    monkeypatch.setattr(runner, 'ModelClient', lambda _: client)
+    monkeypatch.setattr(graph, 'prepare_confirmed', write_test_cards)
+    monkeypatch.setattr(checks, 'run_card_check', lambda *_: {'number': 3, 'status': 'succeeded'})
+    store = TaskStore(task_root / 'task1')
+
+    def chat(*commands):
+        terminal.run_chat(tasks_root=task_root, output_fn=lambda _: None, input_fn=reader([*commands, '/back', '/quit']))
+        return store.load_state()
+
+    state = chat('/params ' + request if require_review else request)
+    if require_review:
+        assert state['question_return'] == 'parameter_review' and state['attempts'] == 0
+        assert not any(state['parameter_review'][key] for key in ('missing', 'conflicts', 'errors'))
+        state = chat('/resume task1', '/confirm', 'yes')
+    assert state['question_return'] == 'card_review' and state['attempts'] == 1
+    assert state['human_interventions'] == int(require_review)
+    assert state['parameter_confirmation_mode'] == ('user' if require_review else 'auto')
+    assert store.read_json('parameter_confirmation.json')['confirmation_mode'] == state['parameter_confirmation_mode']
+    assert state['prepared_request_sha256'] == state['request_sha256']
+    first_topic = state['card_review']['topic']
+
+    # Changing the JSON on resume cannot change the original parameter-review policy.
+    path = tasks.task_path('task1', task_root)
+    task = payload(path)
+    task.setdefault('runtime', {})['require_parameter_review'] = not require_review
+    path.write_text(json.dumps(task))
+    state = chat('/resume task1', '/params')
+    assert state['question_return'] == 'parameter_review' and state['parameter_review_requested']
+    assert state['card_approval'] is None and state['parameter_confirmation_mode'] is None
+    assert state['human_interventions'] == 1 + int(require_review)
+    state = chat('/resume task1', '/set nevents 42', '/confirm', 'yes')
+    assert state['question_return'] == 'card_review' and state['card_review']['topic'] != first_topic
+    assert state['parameter_confirmation_mode'] == 'user' and not state['parameter_review_requested']
+    assert 'nevents=42' in state['card_review']['preview']
+    second_sha = state['prepared_request_sha256']
+
+    state = chat('/resume task1', '/revise use 12 analysis bins')
+    assert 'use 12 analysis bins' in client.inputs[-1]['messages'][1]['content']
+    if require_review:
+        assert state['question_return'] == 'parameter_review'
+        state = chat('/resume task1', '/confirm', 'yes')
+    assert state['question_return'] == 'card_review' and state['attempts'] == 3
+    assert state['request']['analysis']['bins'] == 12
+    assert state['prepared_request_sha256'] == state['request_sha256'] != second_sha
+    assert state['parameter_confirmation_mode'] == ('user' if require_review else 'auto')
+    assert state['human_interventions'] == 3 + 2 * int(require_review) and state['job_launches'] == 0
+    kinds = [event['kind'] for event in store.events()]
+    assert kinds.count('native_cards_prepared') == 3
+    assert kinds.count('parameter_auto_confirmed') == (0 if require_review else 2)
+    assert len(client.inputs) == 2
+
+
+def test_native_fallback_requires_parameter_confirmation_before_card_agent(task_root, monkeypatch):
+    client = Client([parameter_response({'simulation.process': 'p p > e+ e-', 'simulation.model.restriction': 'full',
+                                         'production.qcd_order': 0, 'production.qed_order': 2})])
+    monkeypatch.setattr(runner, 'ModelClient', lambda _: client)
+    reason = 'Unsupported generation cuts'
+
+    def reject(request, target):
+        raise ValueError(reason)
+
+    def agent_stage(controller, state, stage, prompt, **options):
+        if stage == 'prepare_cards':
+            assert state['parameter_confirmation_mode'] == 'user' and reason in prompt
+            return write_test_cards(state['request'], controller.store.workspace / 'agent_export')
+        return run_stage(controller, state, stage, prompt, **options)
+
+    run_stage = TaskController._run_agent_stage
+    monkeypatch.setattr(TaskController, '_run_agent_stage', agent_stage)
+    monkeypatch.setattr(graph, 'prepare_confirmed', reject)
+    monkeypatch.setattr(checks, 'run_card_check', lambda *_: {'number': 3, 'status': 'succeeded'})
+    path = tasks.create_task('Generate electron pairs.', task_root, parameter_form=True)
+    store = TaskStore(path.parent)
+    paused = runner.run_task(str(path))
+    review = paused['parameter_review']
+    assert paused['exit_code'] == 5 and paused['attempts'] == paused['human_interventions'] == 0
+    assert review['fallback_notice'] == reason and not any(review[key] for key in ('missing', 'conflicts', 'errors'))
+    messages = []
+    assert terminal.edit_review(path, review, reader(['/confirm', 'yes']), messages.append)
+    assert any(reason in message and '/confirm' in message for message in messages)
+    resumed = runner.run_resume(str(path))
+    assert resumed['card_review'] and resumed['job_launches'] == 0
+    assert resumed['attempts'] == resumed['human_interventions'] == 1
+    state = store.load_state()
+    assert state['parameter_confirmation_mode'] == 'user'
+    assert state['native_fallback_notice'] is None and not state['parameter_review_requested']
+    assert [event['kind'] for event in store.events() if event['kind'] in
+            ('native_card_fallback', 'parameter_confirmed', 'parameter_auto_confirmed')] == [
+                'parameter_auto_confirmed', 'native_card_fallback', 'parameter_confirmed', 'native_card_fallback']
+
+
+def test_reopening_confirmed_form_without_spec_versions_requires_fresh_confirmation(task_root, monkeypatch):
+    monkeypatch.setattr(runner, 'ModelClient', lambda _: Client([]))
+    monkeypatch.setattr(graph, 'prepare_confirmed', write_test_cards)
+    path = tasks.create_task('', task_root, parameter_form=True,
+                             runtime={'gates_enabled': False, 'require_parameter_review': True})
+    form = {'values': {'simulation.process': 'p p > e+ e-', 'simulation.model.restriction': 'full',
+                       'production.qcd_order': 0, 'production.qed_order': 2}}
+    tasks.save_parameter_form(path, form)
+    token = runner.run_task(str(path))['parameter_review']['confirmation']
+    tasks.save_parameter_form(path, {**form, 'confirmation': token})
+    cards = runner.run_resume(str(path))['card_review']
+    tasks.save_answer(path, cards['topic'], '/params')
+    reopened = runner.run_resume(str(path))
+    assert reopened['parameter_review']['confirmation'] != token
+    assert runner.run_resume(str(path))['parameter_review'] == reopened['parameter_review']
+
+
 @pytest.mark.parametrize('gates_enabled', [True, False])
 @pytest.mark.parametrize('finish_first', [False, True])
 def test_status_only_clarification_returns_feedback_and_planner_finishes(
@@ -475,7 +607,7 @@ def test_status_only_clarification_returns_feedback_and_planner_finishes(
     ])
     monkeypatch.setattr(runner, 'ModelClient', lambda _: client)
     path = tasks.create_task('Generate a tree-level electron pair.', root, parameter_form=True,
-                             runtime={'gates_enabled': gates_enabled})
+                             runtime={'gates_enabled': gates_enabled, 'require_parameter_review': True})
     form = {'values': {'production.qcd_order': 0, 'production.qed_order': 2}}
     tasks.save_parameter_form(path, form)
 
@@ -619,7 +751,7 @@ def test_tree_level_prose_uses_prefilled_production_orders(parameter_tasks, monk
     })])
     monkeypatch.setattr(runner, 'ModelClient', lambda _: client)
     path = tasks.create_task('Generate a tree-level Drell–Yan electron pair.', root,
-                             parameter_form=True)
+                             parameter_form=True, runtime={'require_parameter_review': True})
     form = {'values': orders}
     tasks.save_parameter_form(path, form)
 
@@ -672,7 +804,7 @@ def test_inferred_order_in_native_production_clause_receives_repair_feedback(par
     repaired = 'p p > z, z > e+ e- QED=1'
     client = Client([parameter_response(draft), parameter_response({**draft, 'simulation.process': repaired})])
     monkeypatch.setattr(runner, 'ModelClient', lambda _: client)
-    path = tasks.create_task('Generate a tree-level Z sample decaying to an electron pair.', root, parameter_form=True)
+    path = tasks.create_task('Generate a tree-level Z sample decaying to an electron pair.', root, parameter_form=True, runtime={'require_parameter_review': True})
     tasks.save_parameter_form(path, {'values': {field: 2, 'production.qcd_order': 0}})
     review = runner.run_task(str(path))['parameter_review']
     feedback = parameter_prompt_section(client, 1, 'Current merged form and validation feedback')
@@ -688,7 +820,7 @@ def test_missing_production_orders_can_be_inferred_on_repair(parameter_tasks, mo
     client = Client([parameter_response(draft), parameter_response({**draft, **orders})])
     monkeypatch.setattr(runner, 'ModelClient', lambda _: client)
     path = tasks.create_task('Generate a tree-level Drell–Yan electron pair.', root,
-                             parameter_form=True)
+                             parameter_form=True, runtime={'require_parameter_review': True})
 
     review = runner.run_task(str(path))['parameter_review']
     feedback = parameter_prompt_section(client, 1, 'Current merged form and validation feedback')
@@ -745,9 +877,6 @@ def test_explicit_production_order_difference_requires_confirmation(parameter_ta
     assert not review['errors'] and not review['missing']
     assert declaration in client.inputs[-1]['messages'][1]['content']
     assert terminal.edit_review(path, review, reader(['/use qed_order']), lambda _: None)
-    review = runner.run_resume(str(path))['parameter_review']
-    assert not review['conflicts'] and review['values'][field] == text_order
-    assert terminal.edit_review(path, review, reader(['/confirm', 'yes']), lambda _: None)
     assert runner.run_resume(str(path))['status'] == 'completed'
     assert len(client.inputs) == len(responses)
     assert cards[0]['production']['qed_order'] == text_order
@@ -762,7 +891,7 @@ def test_editing_order_presence_refreshes_cached_inference(parameter_tasks, monk
     client = Client([parameter_response(inferred), parameter_response(draft), parameter_response(inferred)])
     monkeypatch.setattr(runner, 'ModelClient', lambda _: client)
     path = tasks.create_task('Generate a tree-level Drell–Yan electron pair.', root,
-                             parameter_form=True)
+                             parameter_form=True, runtime={'require_parameter_review': True})
     tasks.save_parameter_form(path, {'values': {'production.qcd_order': 0}})
 
     review = runner.run_task(str(path))['parameter_review']
@@ -800,7 +929,7 @@ def test_parameter_text_repairs_invalid_cut_before_confirmation(parameter_tasks,
     client = Client([parameter_response(draft), parameter_response(repaired)])
     monkeypatch.setattr(runner, 'ModelClient', lambda _: client)
     path = tasks.create_task('Generate a Drell–Yan electron pair above 42 GeV.', root,
-                             parameter_form=True)
+                             parameter_form=True, runtime={'require_parameter_review': True})
     tasks.save_parameter_form(path, form)
 
     paused = runner.run_task(str(path))
@@ -837,7 +966,7 @@ def test_parameter_repair_sends_invalid_process_legs_and_expected_type_to_model(
     invalid = {**valid, 'simulation.process': {**process, 'final_state': [-11, 11]}}
     client = Client([parameter_response(invalid), parameter_response(valid)])
     monkeypatch.setattr(runner, 'ModelClient', lambda _: client)
-    path = tasks.create_task('Generate a Drell–Yan electron pair.', root, parameter_form=True)
+    path = tasks.create_task('Generate a Drell–Yan electron pair.', root, parameter_form=True, runtime={'require_parameter_review': True})
     tasks.save_parameter_form(path, {'values': {
         'simulation.generation.beam_types': [1, 1],
         'simulation.generation.nevents': 137,
@@ -891,10 +1020,6 @@ def test_parameter_text_failed_repair_waits_for_user_edits_without_retrying(para
 
     form = {'values': {'production.qed_order': 2}}
     tasks.save_parameter_form(path, form)
-    review = runner.run_resume(str(path))['parameter_review']
-    assert not review['errors'] and not review['missing']
-    assert len(client.inputs) == 2
-    tasks.save_parameter_form(path, {**form, 'confirmation': review['confirmation']})
     assert runner.run_resume(str(path))['status'] == 'completed'
     assert len(client.inputs) == 2 and cards[0]['production']['qed_order'] == 2
 
@@ -915,7 +1040,7 @@ def test_follow_up_clarification_resumes_same_parameter_repair(parameter_tasks, 
         parameter_response({**draft, 'production.qed_order': 2}),
     ])
     monkeypatch.setattr(runner, 'ModelClient', lambda _: client)
-    path = tasks.create_task('Generate an electron pair.', root, parameter_form=True)
+    path = tasks.create_task('Generate an electron pair.', root, parameter_form=True, runtime={'require_parameter_review': True})
     form = {'values': {'simulation.generation.nevents': 137}}
     tasks.save_parameter_form(path, form)
 
@@ -967,7 +1092,7 @@ def test_reset_restores_explicit_text_and_clarification_values(parameter_tasks, 
     client = Client(responses)
     monkeypatch.setattr(runner, 'ModelClient', lambda _: client)
     path = tasks.create_task('Generate exactly 5000 Drell–Yan electron pair events.', root,
-                             parameter_form=True)
+                             parameter_form=True, runtime={'require_parameter_review': True})
     tasks.save_parameter_form(path, {'values': {event_count: requested[event_count]}})
     paused = runner.run_task(str(path))
     assert paused['user_questions'][0]['question'] == question
@@ -1047,7 +1172,7 @@ def test_parameter_text_conflict_requires_a_choice(parameter_tasks, monkeypatch,
     messages = []
     request_text = 'Generate 50 Zh events and plot invariant mass.'
     if entry == 'chat':
-        commands = [request_text, 'full', '/set nevents 25']
+        commands = [f'/params {request_text}', 'full', '/set nevents 25']
     else:
         commands = ['/params', '/set nevents 25', f'/text {request_text}', 'full']
     terminal.run_chat(tasks_root=root, output_fn=messages.append, input_fn=reader([
@@ -1103,9 +1228,6 @@ def test_cut_conflict_resolution_preserves_independent_cuts(parameter_tasks, mon
     assert form_cut['observable'] == text_cut['observable'] == mass_cut['observable']
     assert (form_cut['minimum'], text_cut['minimum']) == (45, 40)
     assert terminal.edit_review(path, review, reader([choice]), lambda _: None)
-    review = runner.run_resume(str(path))['parameter_review']
-    assert not review['conflicts'] and not review['missing'] and not review['errors']
-    assert terminal.edit_review(path, review, reader(['/confirm', 'yes']), lambda _: None)
     assert runner.run_resume(str(path))['status'] == 'completed'
     request, = cards
     assert request['production']['qcd_order'] == 0
@@ -1120,7 +1242,7 @@ def test_revised_parameter_form_invalidates_old_confirmation_even_without_gates(
     root, cards = parameter_tasks
     client = Client([])
     monkeypatch.setattr(runner, 'ModelClient', lambda _: client)
-    path = tasks.create_task('', root, parameter_form=True, runtime={'gates_enabled': False})
+    path = tasks.create_task('', root, parameter_form=True, runtime={'gates_enabled': False, 'require_parameter_review': True})
     form = {'values': {
         'simulation.process': 'p p > e+ e-',
         'simulation.model.restriction': 'full',

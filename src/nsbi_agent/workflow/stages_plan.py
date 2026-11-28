@@ -150,7 +150,7 @@ class PlanStages:
         seed = state.get('parameter_seed') or (randbelow(900_000) + 1)
         updates = {'parameter_extraction': extraction, 'clarifications': clarifications,
                    'user_request': user_text, 'parameter_seed': seed, 'parameter_review': None,
-                   'parameter_confirmation': None}
+                   'parameter_confirmation': None, 'parameter_confirmation_mode': None}
 
         def review_defaults(review):
             return {key: {'value': review['values'][key], 'source': source}
@@ -251,31 +251,43 @@ class PlanStages:
         corrections = [item['answer'] for item in clarifications if item.get('topic', '').startswith('card_review_')]
         if corrections:
             review['card_review_feedback'] = corrections
-        review['confirmation'] = json_fingerprint({
+        if state.get('native_fallback_notice'):
+            review['fallback_notice'] = state['native_fallback_notice']
+        binding = {
             'form': review, 'request_sha256': request_sha,
             'text_version': text_version, 'spec_version': state.get('spec_version', 0),
-        })
+        }
+        if state.get('parameter_review_requested'):
+            # Reopening the form needs fresh consent even when spec checks are disabled.
+            binding['card_version'] = state.get('card_version', 0)
+        review['confirmation'] = json_fingerprint(binding)
         ready = not (review['missing'] or review['conflicts'] or review['errors'])
-        if not ready or form.get('confirmation') != review['confirmation']:
+        explicit = form.get('confirmation') == review['confirmation']
+        require_review = ((self.task.get('runtime') or {}).get('require_parameter_review', False)
+                          or state.get('parameter_review_requested'))
+        if not ready or (require_review and not explicit):
             return {**updates, 'stage': 'awaiting_user', 'status': 'awaiting_user', 'exit_code': 5,
                     'question_return': 'parameter_review', 'user_questions': [],
                     'parameter_review': review, 'message': '等待编辑或确认仿真参数。'}
 
+        confirmation_mode = 'user' if explicit else 'auto'
         defaults = review_defaults(review)
         request_path = self.store.write_json('request.json', request)
         self.store.write_json('defaults.json', defaults)
         self.store.write_json('parameter_confirmation.json', {
-            **review, 'request_sha256': request_sha, 'confirmed_at': utc_now(),
+            **review, 'request_sha256': request_sha, 'confirmed_at': utc_now(), 'confirmation_mode': confirmation_mode,
             'clarifications': clarifications, 'kept': form.get('kept', {}),
         })
         text_path = self.store.workspace / 'request.txt'
         text_path.write_text(user_text, encoding='utf-8')
-        self.store.event('parameter_confirmed', request_sha256=request_sha,
+        self.store.event('parameter_confirmed' if explicit else 'parameter_auto_confirmed', request_sha256=request_sha,
                          confirmation=review['confirmation'])
         return {**updates, 'request': request, 'request_file': str(request_path),
                 'request_sha256': request_sha, 'original_request_sha256': sha256_file(text_path),
                 'defaults': defaults, 'parameter_confirmation': review['confirmation'],
-                'human_interventions': int(state.get('human_interventions') or 0) + 1,
+                'parameter_confirmation_mode': confirmation_mode,
+                'parameter_review_requested': False, 'native_fallback_notice': None,
+                'human_interventions': int(state.get('human_interventions') or 0) + int(explicit),
                 'question_return': None, 'user_questions': [], 'repair_feedback': None,
                 'stage': 'check_spec' if self.gates_enabled else 'prepare_cards',
                 'message': '已确认仿真参数。'}

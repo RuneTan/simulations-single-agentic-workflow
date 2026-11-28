@@ -92,6 +92,7 @@ def test_invalid_plan_requires_repair_and_fresh_confirmation(
                    'analysis.pair_pdg_ids': [11, -11], 'analysis.range_GeV': [60, 120]},
     }
     controller.task.update(user_request=user_text, parameter_form=form)
+    controller.task['runtime']['require_parameter_review'] = True
     state = {'task_id': 'beam-repair', 'stage': 'plan_resolve', 'status': 'running',
              'parameter_seed': 17, 'user_request': user_text}
     if resume_old_confirmation:

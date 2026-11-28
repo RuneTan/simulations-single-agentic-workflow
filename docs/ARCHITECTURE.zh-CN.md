@@ -8,8 +8,8 @@
 
 | 阶段模块 | 启用人工审卡时的主链路 |
 |---|---|
-| [stages_plan.py](../src/nsbi_agent/workflow/stages_plan.py) | `allocate → check_environment → plan_resolve → check_spec`。分配工作区、检查环境、解析请求。使用参数表的任务在这里确认填写结果，再校验物理请求。 |
-| [stages_cards.py](../src/nsbi_agent/workflow/stages_cards.py) | `prepare_cards → inject_fixture → check_cards → launch`。生成原生卡片，逐项与请求对照。仅配置测试夹具时才会注入改动。人工审卡开启时，启动作业需要与本次卡片相符的确认记录。 |
+| [stages_plan.py](../src/nsbi_agent/workflow/stages_plan.py) | `allocate → check_environment → plan_resolve → check_spec`。分配工作区、检查环境、解析请求。参数齐全无误时自动进入请求校验。缺项、冲突、校验错误、显式 `/params` 或审卡任务的原生制卡回退会触发参数表复核。 |
+| [stages_cards.py](../src/nsbi_agent/workflow/stages_cards.py) | `prepare_cards → inject_fixture → check_cards → launch`。生成原生卡片，逐项与请求对照。仅配置测试夹具时才会注入改动。默认只需在启动前人工确认一次，确认记录绑定本次实际卡片。 |
 | [stages_run.py](../src/nsbi_agent/workflow/stages_run.py) | `await_job → check_sample`。MadGraph 2.9.27 写出 LHE，随后检查样本，并用 banner 复核实际运行配置。粒子级请求还会进入 `shower`，由 Pythia 8.317 生成 HepMC2。 |
 | [stages_deliver.py](../src/nsbi_agent/workflow/stages_deliver.py) | `analyze_deliver → done`。默认粒子级交付会核对 HepMC2 哈希，报告事件计数与 LHE 积分结果。要求起草经验条目的任务可在结束前进入 `experience`。 |
 

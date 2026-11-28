@@ -148,6 +148,10 @@ class TaskState(TypedDict, total=False):
     card_review: dict | None
     card_approval: str | None
     parameter_confirmation: str | None
+    parameter_confirmation_mode: str | None
+    parameter_review_requested: bool
+    native_fallback_notice: str | None
+    prepared_request_sha256: str | None
     banner: str
     model: dict
     checks: dict         # check name -> latest retained evidence record

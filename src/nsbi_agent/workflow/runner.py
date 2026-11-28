@@ -26,7 +26,7 @@ EXIT_WAITING = 3
 EXIT_AWAITING_USER = 5
 
 DEFAULT_RUNTIME = {'max_repairs': 2, 'cores': 2, 'job_timeout_seconds': 3600,
-                   'gates_enabled': True, 'require_card_review': True,
+                   'gates_enabled': True, 'require_parameter_review': False, 'require_card_review': True,
                    'particle_analysis': False}
 
 
@@ -94,7 +94,7 @@ def load_task_file(path: str | Path) -> dict:
         if raw_analysis not in ('true', 'false', '1', '0'):
             raise TaskFileError('NSBI_PARTICLE_ANALYSIS must be true, false, 1 or 0')
         runtime['particle_analysis'] = raw_analysis in ('true', '1')
-    for key in ('gates_enabled', 'require_card_review', 'particle_analysis'):
+    for key in ('gates_enabled', 'require_parameter_review', 'require_card_review', 'particle_analysis'):
         if type(runtime[key]) is not bool:
             raise TaskFileError(f'task.runtime.{key} must be a boolean')
     for key in ('max_repairs', 'cores', 'job_timeout_seconds', 'agent_budget_multiplier'):
@@ -189,8 +189,9 @@ def _resume_locked(task: dict, store: TaskStore) -> dict:
         raise TaskFileError('the parameter form is missing from this task')
     # A resume picks up the current task file (runtime may be extended),
     # but keeps the original request and history from the checkpoint.
-    if 'require_card_review' in (state.get('runtime') or {}):
-        task['runtime']['require_card_review'] = state['runtime']['require_card_review']
+    for key in ('require_parameter_review', 'require_card_review'):
+        if key in (state.get('runtime') or {}):
+            task['runtime'][key] = state['runtime'][key]
     state['runtime'] = task['runtime']
     state['fixtures'] = task['fixtures']
     state['experience_policy'] = task['experience']
@@ -213,6 +214,9 @@ def _resume_locked(task: dict, store: TaskStore) -> dict:
         action, _, feedback = decision.partition(' ')
         if decision == '/run':
             state.update(stage='launch', card_approval=review['token'])
+        elif decision == '/params' and ('parameter_form' in task or state.get('parameter_extraction') is not None):
+            state.update(stage='plan_resolve', parameter_confirmation=None, parameter_confirmation_mode=None,
+                         parameter_review_requested=True, card_approval=None, native_fallback_notice=None)
         elif action in ('/revise', '/recard') and feedback.strip():
             if action == '/revise':
                 clarification = {'topic': review['topic'], 'question': 'Requested correction at card review',
@@ -223,7 +227,8 @@ def _resume_locked(task: dict, store: TaskStore) -> dict:
                     for key in ('values', 'error', 'repair_review'):
                         extraction.pop(key, None)
                     state['parameter_extraction'] = extraction
-                state.update(stage='plan_resolve', parameter_confirmation=None)
+                state.update(stage='plan_resolve', parameter_confirmation=None, parameter_confirmation_mode=None,
+                             parameter_review_requested=False, native_fallback_notice=None)
             else:
                 state.update(stage='prepare_cards', repair_feedback={'check': 3, 'record': {
                     'number': 3, 'failed_checks': [['user_card_review', feedback.strip(), review['path']]]}})

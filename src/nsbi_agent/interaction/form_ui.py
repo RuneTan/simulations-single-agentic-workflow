@@ -61,6 +61,8 @@ def _field(name):
 
 def edit_review(path, review, read, show, *, display=True):
     """Return when the draft changes or receives explicit confirmation."""
+    if review.get('fallback_notice'):
+        show('原生制卡未能直接处理当前设置：' + review['fallback_notice'] + '。请核对参数，或输入 /confirm 继续。')
     if display:
         for correction in review.get('card_review_feedback', []):
             show('上次审卡时要求修改：' + correction)

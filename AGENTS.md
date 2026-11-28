@@ -23,7 +23,7 @@ Focus strictly on **P0/P1 correctness, physics validity, workflow safety, and po
 - **Checker independence**: checkers must fail loudly on real mismatches rather than silently passing, fabricating values, or relaxing physical assertions without justification.
 
 ### 2. Workflow State & Interaction Safety
-- Verify LangGraph state transitions and pause/resume gates in `src/nsbi_agent/workflow/graph.py`, `state.py`, and `interaction/` so card-review confirmation (`runtime.require_card_review`) cannot be bypassed unintentionally.
+- Verify LangGraph state transitions and pause/resume gates in `src/nsbi_agent/workflow/graph.py`, `state.py`, and `interaction/` so card-review confirmation (`runtime.require_card_review`) cannot be bypassed unintentionally. Routine tasks require only native card review. Check that missing values, conflicts, errors, native card fallback and explicit `/params` requests still trigger parameter review in reviewed runs.
 - Flag silent exception swallowing, unguarded shell interpolation, or non-deterministic behavior that breaks task reproducibility under `workspace/tasks/`.
 
 ### 3. Portability, Secrets & Anti-Overengineering

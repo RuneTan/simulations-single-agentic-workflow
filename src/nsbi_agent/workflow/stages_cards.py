@@ -39,7 +39,8 @@ class CardStages:
             len(row) == 3 and row[0] == 'sample.event_count'
             and str(row[1]).isdigit() and str(row[2]).isdigit() and 0 < int(row[2]) < int(row[1])
             for row in failed)
-        if confirmed and ((not feedback and attempt == 1) or short_run):
+        request_changed = state.get('prepared_request_sha256') != state.get('request_sha256')
+        if confirmed and ((not feedback and (attempt == 1 or request_changed)) or short_run):
             try:
                 target = self.store.workspace / 'attempts' / f'{attempt:03d}'
                 if short_run:
@@ -60,6 +61,11 @@ class CardStages:
                 prompt += '\nMadGraph rejected the confirmed process:\n' + str(error)
             except (KeyError, TypeError, ValueError, OSError, TimeoutExpired) as error:
                 self.store.event('native_card_fallback', reason=str(error))
+                if (state.get('parameter_confirmation_mode') == 'auto'
+                        and (self.task.get('runtime') or {}).get('require_card_review', True)
+                        and 'parameter_form' in self.task):
+                    return {'stage': 'plan_resolve', 'parameter_confirmation': None, 'parameter_confirmation_mode': None,
+                            'parameter_review_requested': True, 'native_fallback_notice': str(error)}
                 prompt += '\nThe native LO preparation deferred this task: ' + str(error)
             else:
                 self.store.event('native_cards_prepared', attempt=attempt)
@@ -90,6 +96,7 @@ class CardStages:
         updates = {
             'attempts': attempt,
             'card_version': attempt,
+            'prepared_request_sha256': state.get('request_sha256'),
             'cards': cards,
             'proposed_job': {'script': str(script), 'cwd': str(cwd), 'expected_outputs': expected,
                              'process_card_sha256': sha256_file(Path(cards['process_card'])),

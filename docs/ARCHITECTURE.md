@@ -8,8 +8,8 @@ Start with `./run.sh chat` for an interactive request, or `./run.sh task <task.j
 
 | Stage module | Path through the default reviewed run |
 |---|---|
-| [stages_plan.py](../src/nsbi_agent/workflow/stages_plan.py) | `allocate → check_environment → plan_resolve → check_spec`. The planner resolves the request and presents the parameter form when the task uses one. The spec checker checks the resulting physics request. |
-| [stages_cards.py](../src/nsbi_agent/workflow/stages_cards.py) | `prepare_cards → inject_fixture → check_cards → launch`. The fixture node applies a test case only when configured. The card checker compares the native cards to the request. With card review enabled, launch requires confirmation for the reviewed files. |
+| [stages_plan.py](../src/nsbi_agent/workflow/stages_plan.py) | `allocate → check_environment → plan_resolve → check_spec`. A complete, valid form advances automatically. Missing values, conflicts, validation errors, an explicit `/params` request or a native card fallback during a reviewed run trigger parameter review. The spec checker checks the resulting physics request. |
+| [stages_cards.py](../src/nsbi_agent/workflow/stages_cards.py) | `prepare_cards → inject_fixture → check_cards → launch`. The fixture node applies a test case only when configured. The card checker compares the native cards to the request. By default, approval of these files is the only human confirmation before launch. |
 | [stages_run.py](../src/nsbi_agent/workflow/stages_run.py) | `await_job → check_sample`. MadGraph 2.9.27 writes the LHE. The workflow checks the sample and rechecks the configuration recorded in its banner. Particle-level requests then enter `shower`, which runs Pythia 8.317 and produces HepMC2. |
 | [stages_deliver.py](../src/nsbi_agent/workflow/stages_deliver.py) | `analyze_deliver → done`. The default particle delivery verifies the HepMC2 hash and reports event counts and the LHE integration result. Requests to draft a lesson can enter `experience` before completion. |
 

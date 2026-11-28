@@ -153,17 +153,20 @@ def test_check_spec_repairs_then_fails_at_budget(tmp_path, monkeypatch):
     assert exhausted['status'] == 'failed' and exhausted['stage'] == 'failed'
 
 
-def _confirmed_form_with_failed_spec(tmp_path, monkeypatch, client, *, user_text='Generate electron pairs.'):
+def _confirmed_form_with_failed_spec(tmp_path, monkeypatch, client, *, user_text='Generate electron pairs.',
+                                     require_review=False):
     controller = _controller(tmp_path, client)
     form = {'values': {'simulation.process': 'p p > e+ e-', 'simulation.model.restriction': 'full',
                        'production.qcd_order': 0, 'production.qed_order': 2}}
     controller.task.update(user_request=user_text, parameter_form=form)
+    controller.task['runtime']['require_parameter_review'] = require_review
     state = {'task_id': 't', 'parameter_seed': 7, 'repairs': 0}
     state.update(controller.node_plan_resolve(state))
-    review = state['parameter_review']
-    assert not (review['errors'] or review['conflicts'] or review['missing'])
-    form['confirmation'] = review['confirmation']
-    state.update(controller.node_plan_resolve(state))
+    if require_review:
+        review = state['parameter_review']
+        assert not (review['errors'] or review['conflicts'] or review['missing'])
+        form['confirmation'] = review['confirmation']
+        state.update(controller.node_plan_resolve(state))
     assert state['stage'] == 'check_spec'
 
     actual = state['request']['simulation']['generation']['nevents']
@@ -196,7 +199,7 @@ def test_form_spec_feedback_reaches_model_and_survives_clarification(tmp_path, m
                                                     'question': 'How many events should be generated?'})}
     revised = _finish_response('plan_resolve', request={'simulation.generation.nevents': 1200})
     client = FakeClient([original, question, revised])
-    controller, state = _confirmed_form_with_failed_spec(tmp_path, monkeypatch, client)
+    controller, state = _confirmed_form_with_failed_spec(tmp_path, monkeypatch, client, require_review=True)
     state.update(controller.node_plan_resolve(state))
     assert state['question_return'] == 'plan_resolve'
     assert state['user_questions'][0]['question'] == 'How many events should be generated?'
@@ -220,7 +223,8 @@ def test_form_spec_repair_is_one_time_and_bound_to_checked_request(tmp_path, mon
     original = _finish_response('plan_resolve', request={'simulation.generation.nevents': 1000})
     client = FakeClient([] if case == 'manual-only' else [original, original])
     user_text = '' if case == 'manual-only' else 'Generate electron pairs.'
-    controller, state = _confirmed_form_with_failed_spec(tmp_path, monkeypatch, client, user_text=user_text)
+    controller, state = _confirmed_form_with_failed_spec(tmp_path, monkeypatch, client, user_text=user_text,
+                                                         require_review=case == 'edited')
 
     if case == 'edited':
         controller.task['parameter_form']['values']['analysis.bins'] = 14

@@ -22,13 +22,13 @@ chmod 600 .env.local
 
 通过 `NSBI_MODEL_PROVIDER` 选择模型后端。本地模型使用 `local` 连接 vLLM 或 Ollama 等 OpenAI 兼容服务。Codex、Claude 和 Gemini 订阅分别使用 `codex-cli`、`claude-cli` 和 `gemini-cli`，复用已登录的 CLI。API 支持 `deepseek`（默认）、`openai` 和 `anthropic`。具体设置见 `.env.example`，可写入环境变量或 `.env.local`。
 
-直接输入中文或英文请求，Planner 会提取设置并填入参数表，遇到歧义时可以在同一窗口提问。`/tasks` 查看任务，`/resume task1` 继续任务，`/quit` 退出。完整请求示例见 [examples/request.txt](examples/request.txt)。
+直接输入中文或英文请求，Planner 会提取设置，遇到歧义时可以提问。参数齐全无误时，默认只需在真实卡片复核时确认一次。存在缺项、冲突、校验错误或原生制卡回退时，会打开参数表。`/tasks` 查看任务，`/resume task1` 继续任务，`/quit` 退出。完整请求示例见 [examples/request.txt](examples/request.txt)。
 
-也可以直接用 `/params` 从表单开始。`/list` 查看常用参数及来源，`/all` 查看完整表单，`/ufo cHW` 在当前模型中查询系数和默认值。用 `/set process p p > z h` 或 `/set nevents 2000` 修改字段，数组和对象用 JSON，例如 `/set coefficients {"cHW":1}`。`/text <补充说明>` 交给 Planner 提取文字中的设置。遇到冲突可用 `/keep <字段>` 保留手填值，或用 `/use <字段>` 采用文字。补齐待选项后，用 `/confirm` 查看完整配置并输入 `yes` 开始制卡。`/back` 保存草稿，之后可用 `/resume taskN` 继续。
+用 `/params [补充说明]` 可先打开参数表。带参数表的 JSON 任务可设置 `runtime.require_parameter_review=true`。`/list` 查看常用参数及来源，`/all` 查看完整表单，`/ufo cHW` 在当前模型中查询系数和默认值。用 `/set process p p > z h` 或 `/set nevents 2000` 修改字段，数组和对象用 JSON，例如 `/set coefficients {"cHW":1}`。`/text <补充说明>` 交给 Planner 提取文字中的设置。遇到冲突可用 `/keep <字段>` 保留手填值，或用 `/use <字段>` 采用文字。表单提示需要确认时，用 `/confirm` 查看完整配置并输入 `yes` 开始制卡。`/back` 保存草稿，之后可用 `/resume taskN` 继续。
 
 标准双粒子不变质量谱由固定程序直接从 LHE 生成。逐箱权重和统计误差保存在数值表，读数页单独列出 LHE 中各子过程的截面与积分误差。其他观测量、配对规则、分析切选或归一化要求可填写在 `analysis.plot_request`，由分析 Agent 完成。交付后直接输入问题即可讨论这份样本，输入 `/back` 返回任务窗口，`/quit` 退出。也可以用 `/resume taskN` 重新打开已完成任务并提问。
 
-生成事例前会再次暂停，显示原始要求和实际卡片中的硬散射初态、别名、过程与衰变、束流、PDF、尺度、切选和模型参数。打开 Markdown 清单可以看全部原卡和切选钩子。用 `/run` 放行当前版本，`/revise <物理设定>` 退回规划，`/recard <卡片问题>` 退回制卡，或用 `/back` 保存并稍后审阅。使用 JSON 任务时可将对应命令写入 `user_decisions[card_review.topic]` 后恢复。无人值守实验可以显式设置 `runtime.require_card_review=false`。
+生成事例前会暂停，显示原始要求和实际卡片中的硬散射初态、别名、过程与衰变、束流、PDF、尺度、切选和模型参数。打开 Markdown 清单可以看全部原卡和切选钩子。用 `/run` 放行当前版本，`/params` 打开参数表修改，`/revise <物理设定>` 退回规划，`/recard <卡片问题>` 退回制卡，或用 `/back` 保存并稍后审阅。使用 JSON 任务时可将对应命令写入 `user_decisions[card_review.topic]` 后恢复。无人值守实验可以显式设置 `runtime.require_card_review=false`。
 
 ```bash
 ./run.sh inspect

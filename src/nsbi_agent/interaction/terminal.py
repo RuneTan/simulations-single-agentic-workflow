@@ -9,7 +9,7 @@ from nsbi_agent.workflow import runner
 
 HELP = (
     '\n聊天命令\n'
-    '  直接输入自然语言，Planner 会把提取到的设置填入参数表供你确认。\n'
+    '  直接输入自然语言，参数齐全无误时默认直接制卡，审阅实际卡片后再启动。\n'
     '  /params [补充说明]  打开参数表，也可以在同一行附上自然语言\n'
     '  /tasks  查看任务  /resume taskN  继续任务\n'
     '  /help  显示命令  /quit  退出\n'
@@ -56,7 +56,8 @@ def run_chat(*, tasks_root: Path | None = None, input_fn=None, output_fn=None,
                     continue
                 else:
                     request = text.removeprefix('/params').strip() if parameter_command else text
-                    active = create_task(request, tasks_root, parameter_form=True)
+                    active = create_task(request, tasks_root, parameter_form=True,
+                                         runtime={'require_parameter_review': True} if parameter_command else None)
                     show(f'Created / 已创建 {active.parent.name}：{active}')
                     if request:
                         show('Planner 正在提取参数，请稍候。')
@@ -119,13 +120,13 @@ def _continue_task(path, result, read, show, resume, sleep):
             show(review['preview'])
             show('完整清单和原卡：' + review['path'])
             while True:
-                action = read('/run 启动，/revise <物理设定> 退回规划，/recard <卡片问题> 退回制卡，/back 稍后再审 > ').strip()
+                action = read('/run 启动，/params 参数表修改，/revise <物理设定> 退回规划，/recard <卡片问题> 退回制卡，/back 稍后再审 > ').strip()
                 if action in ('/quit', '/exit'):
                     raise EOFError
                 if action == '/back':
                     return result
-                if action == '/run' or (action.partition(' ')[0] in ('/revise', '/recard')
-                                        and action.partition(' ')[2].strip()):
+                if action in ('/run', '/params') or (action.partition(' ')[0] in ('/revise', '/recard')
+                                                      and action.partition(' ')[2].strip()):
                     break
                 show('请输入上述命令，退回时请写出要修改的内容。')
             save_answer(path, review['topic'], action)
