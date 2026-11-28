@@ -1,56 +1,37 @@
-# Particle-level benchmark campaigns (v2 and v3)
+# Benchmark v3 and gate ablation
 
-[中文](README.zh-CN.md) · [Experiments](../README.md) · [Workflow review](../../docs/REVIEW.md)
+[中文](README.zh-CN.md) · [Experiments](../README.md)
 
-This directory summarizes the particle-level benchmark campaigns evaluating **Simulations Single Agentic Workflow** end to end across MadGraph5_aMC@NLO 2.9.27, Pythia 8.317, and MG5aMC_PY8_interface 1.3 under symmetric 6.5 TeV pp collisions (`nn23lo1`).
+Benchmark v3 (`mg5-pythia8-24-v3`) contains 24 cases (20 core and 4 extended). Each case uses 5,000–16,000 candidate events and a reference sample of 20,000–64,000 events. The generator stack uses MadGraph 2.9.27, Pythia 8.317 and MG5aMC_PY8_interface 1.3 with two 6.5 TeV proton beams. A physics pass requires passing independent hard-process, shower and fiducial checks.
 
-Two benchmark revisions were run locally with an isolated blind runner (`deepseek-flash`, `gates=on`):
-1. **Benchmark v2 (`mg5-pythia8-20-v2`)**: 20 ATLAS-JO-derived particle-level tasks at 2,000 hard events each, grading both the HepMC2 event sample and an LLM-written particle spectrum selector (`r1`–`r14` development runs plus `r15_high`–`r19_low` reasoning-effort trials).
-2. **Benchmark v3 (`mg5-pythia8-24-v3`)**: expanded 24-case suite (20 core + 4 extended physics probes) with 5,000–16,000 candidate events per case, 4× larger frozen reference samples (20,000–64,000 events, zero empty bins across all 24 cases), independent per-case seeds, and HepMC2-only physics grading (`physics_pass = hard_pass ∧ shower_pass ∧ fiducial_pass`).
+`v3_ablation_low_on` and `v3_ablation_low_off` used the same frozen code (`044288c/b1308c3`), `deepseek-flash`, `thinking=low` and matched hard-process and shower seeds for each case. Both arms retained a structured `parameter_form` as the first layer of safeguards, and deterministic native card generation through `prepare_confirmed` with a fixed Pythia 8 interface as the second. These shared safeguards help explain the 22/24 passes with gates off. The ablation measures the marginal contribution of the third layer, comprising five automatic checkers and their feedback and repairs. `v3_r3_low` (`ef8719a`, `gates=on`) provides a pre-refactor comparison on the same benchmark.
 
-Private benchmark answer cards, frozen reference samples, raw LHE/HepMC2 outputs, and task trajectories stay outside Git. Only sanitized summary tables, provenance hashes of local manifests/summaries, and overview figures are published here.
+## Pass rates and usage
 
-## Benchmark v3 (`mg5-pythia8-24-v3`)
+| Run | Completed | Physics pass | Core | Extended | Silent physics failures | Check records | API calls | Total tokens |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `gates=on` | 23/24 | **23/24** | 19/20 | 4/4 | 0 | 119 | 169 | 2,782,027 |
+| `gates=off` | 23/24 | **22/24** | 18/20 | 4/4 | 1 | 0 | 145 | 1,810,493 |
+| `v3_r3_low` | 24/24 | **23/24** | 19/20 | 4/4 | 1 | 123 | 291 | 5,064,264 |
 
-| Round | Date (CET) | Model / effort | Workflow ref | Completed | Physics pass | Core | Extended | API calls | Total tokens (cached) | Wall time |
-|---|---|---|---|---:|---:|---:|---:|---:|---:|---:|
-| `v3_r1_medium` | 2026-11-28 | `deepseek-flash` / `medium` | post-`579a43a` | 18/24 | **17/24** | 14/20 | 3/4 | 391 | 7,010,728 (5,912,320) | 872 s |
-| `v3_r2_medium` | 2026-11-28 | `deepseek-flash` / `medium` | pre-`ef8719a` | 22/24 | **22/24** | 19/20 | 3/4 | 156 | 2,386,885 (1,803,520) | 1,092 s |
-| `v3_r3_low` | 2026-11-28 | `deepseek-flash` / `low` | `ef8719a` | 24/24 | **23/24** | 19/20 | 4/4 | 291 | 5,064,264 (4,201,846) | 1,398 s |
+The union of the two paired arms covers **24/24** distinct physics passes. A silent physics failure is a delivery that the workflow reported as complete but that failed independent physics grading.
 
-- **Cross-round coverage**: **24/24** distinct cases passed full physics grading (`hard_pass`, `shower_pass`, and `fiducial_pass`) across `v3_r2_medium` ∪ `v3_r3_low` (21/24 passed in both `r2` and `r3`; 15/24 passed in all three rounds).
-- **Extended probes (4/4 in `v3_r3_low`)**: `top-chromodipole` (gluon-fusion $t\bar{t}$ chromodipole SMEFT), `wz-ow-interference` (signed $O_W$ interference with signed bin $\chi^2$, positive/negative yields, and $\cos 2\phi_Z$ angular moment), `vbf-h-cpodd` (CP-odd VBF Higgs signed $\Delta\phi_{jj}$ asymmetry), and `sm-zjj-qcd` (QCD $Zjj$ scalar jet $p_T$ sum).
-- **Failure diagnosis across rounds**:
-  - `v3_r1_medium` (7 failures): three slower jobs hit the initial runner poll cap (`ew-ss-emu-vvjj`, `wwz-born`, `wz-ow-interference`), two hadronic VBS tasks hit the 48-step `prepare_cards` limit on `cut_decays` (`ew-os-wwjj`, `ew-wzjj`), `ew-4ljj` paused on `analysis.pair_pdg_ids=null`, and `qg-dijet` failed hard channel/order checking.
-  - `v3_r2_medium` (2 failures, 22/22 completed deliveries passed physics): `sm-wz-trilepton` paused at parameter review on the combined model suffix `sm-zeromass_ckm`; `vbf-h-cpodd` hit the 48-step `prepare_cards` limit. Both were addressed in commit `ef8719a` (combined `<model>-<restriction>` normalization and zero-cross-section rerouting back to `plan_resolve`).
-  - `v3_r3_low` (1 failure, 24/24 completed): `wwz-born` failed hard grading (`Run card cut_decays: expected False, got True`) because the low-effort planner placed particle-level fiducial jet cuts into generation cuts. The same case passed in `v3_r2_medium`.
+Across all 24 cases, gates on used 2,782,027 tokens and gates off used 1,810,493. The gated `ew-os-wwjj` case alone consumed 1,479,785 tokens (1.48M) through timeout and retry. Among the **21 cases that passed in both arms**, gates on used **103 calls and 1,172,427 tokens**, versus **116 calls and 1,344,044 tokens** with gates off, a **12.8%** token reduction. Summed case durations were 4,181.22 s and 4,358.48 s, respectively. For `invisible-z-recoil`, token use fell from 332,186 with gates off to 54,325 with gates on. The savings apply to this shared-pass subset.
 
-![Benchmark v3 round progression and token usage](figures/v3_round_progression.png)
+The pre-refactor baseline passed 23/24 using 5.06M tokens. On the 22 cases that also passed in the post-refactor gated arm, token use fell from 4,265,956 to 1,229,757. This comparison reflects the combined change after package refactoring and adoption of a single default native-card review.
 
-![Benchmark v3 24-case outcome matrix](figures/v3_case_matrix.png)
+## Three discordant cases
 
-## Preceding Benchmark v2 (`mg5-pythia8-20-v2`)
+- `ew-4ljj` passed with gates on. With gates off, `qed_order=2` bypassed Gate 2 and the workflow fell back to model-written cards. It reported a completed delivery that failed independent hard-process channel/order grading.
+- `wwz-born` passed with gates on. With gates off, the parameter form lacked `production.qed_order` and the task paused. The pre-refactor baseline put particle-level fiducial jet cuts into generation and failed hard grading on `cut_decays`.
+- `ew-os-wwjj` passed with gates off. With gates on, the low-effort Planner inverted `drjj > 0.3` into `drjjmax = 0.3`. The syntax was valid, but integration timed out at 3,600 s and triggered a `prepare_cards` retry. The runner reached its poll cap before any sample was delivered. Correcting this kind of semantic cut inversion still requires human card review or a cross-stage return to `plan_resolve`.
 
-The 20-case v2 campaign (2,000 hard events per case, requiring both HepMC2 delivery and an LLM-written particle spectrum selector) ran across 14 iterative development rounds (`r1`–`r14`, 2026-11-23–24) and 5 reasoning-effort trials (`r15_high`–`r19_low`, 2026-11-27):
+## Public data
 
-| Round | Date (CET) | Model / effort | Started | Graded | Physics compatible | Full pass | Spectrum-only fail | Calls | Total tokens |
-|---|---|---|---:|---:|---:|---:|---:|---:|---:|
-| `r10` | 2026-11-24 | `deepseek-flash` / `high` | 20 | 19 | 19/20 | 17/20 | 2 | 290 | 2,794,845 |
-| `r15_high` | 2026-11-27 | `deepseek-flash` / `high` | 20 | 17 | 16/20 | 14/20 | 2 | 330 | 3,785,037 |
-| `r16_medium` | 2026-11-27 | `deepseek-flash` / `medium` | 20 | 17 | 14/20 | 14/20 | 0 | 244 | 2,321,279 |
-| `r17_high_retest` | 2026-11-27 | `deepseek-flash` / `high` | 3 | 3 | 3/3 | 3/3 | 0 | 126 | 1,139,740 |
-| `r18_medium_retest` | 2026-11-27 | `deepseek-flash` / `medium` | 3 | 3 | 3/3 | 3/3 | 0 | 103 | 866,348 |
-| `r19_low` | 2026-11-27 | `deepseek-flash` / `low` | 20 | 19 | 19/20 | 12/20 | 7 | 358 | 4,076,801 |
+Round timestamps span the earliest case start in state through the latest state or trajectory timestamp. `wall_seconds` measures that observed span. Summed case durations include concurrent work. Prompt tokens include cache hits. Check records count the final `check_history` entries, parameter repairs count `parameter_repair_started` events, and stage repairs come from the final state `repairs` counter. Source hashes identify the original local files. Private answer cards, definitions, reference samples and raw trajectories stay local.
 
-- **v2 development convergence**: single-round full pass rose from 1/20 (`r1`) to 9/20 (`r6`), 14/20 (`r8`), 15/20 (`r9`), and 17/20 (`r10`); targeted reruns (`r11`, `r12`, `r14`) achieved **20/20** cumulative independent verification from `r10` onward. Separate grader controls accepted 20/20 positive controls and rejected 20/20 negative controls, and an out-of-suite transfer smoke test ($e^+e^- \to \mu^+\mu^-$, 37 events) passed end to end (controls and transfer smoke tests are not counted as agent benchmark passes).
-- **Motivation for HepMC2-only default (`579a43a`) and v3**: in `r19_low`, 19/20 cases produced hard- and fiducial-compatible HepMC2 samples with zero hard-physics failures, yet 7 of those 19 failed exclusively due to bugs in LLM-written custom particle selectors. Defaulting particle-level workflow delivery to verified LHE + HepMC2 (with custom analysis opt-in) separates sample generation fidelity from ad-hoc downstream plotting code.
+[Round CSV](results/v3_ablation_rounds.csv) · [Case CSV](results/v3_ablation_cases.csv) · [Trial CSV](results/v3_ablation_trials.csv) · [Summary JSON](results/v3_ablation_summary.json) · [Provenance](provenance.json)
 
-## Scope and caveats
+![Physics passes and API token usage](figures/v3_ablation_overview.png)
 
-These campaigns participated in iterative workflow engineering (commits `4476639` through `ef8719a`), so single-round scores and cross-round unions measure verified coverage on the 24 benchmark topologies rather than out-of-sample generalization on unseen JobOptions. Unseen-process generalization requires evaluating a frozen workflow revision on newly authored tasks with independent random seeds.
-
-## Published data files
-
-- [Benchmark v3 round summary (CSV)](results/v3_rounds.csv) · [24-case matrix (CSV)](results/v3_cases.csv) · [72-trial table (CSV)](results/v3_trials.csv) · [Full v3 JSON summary](results/v3_summary.json)
-- [Benchmark v2 round table (CSV)](results/v2_rounds.csv) · [v2 JSON summary](results/v2_summary.json)
-- [Provenance and local manifest hashes](provenance.json)
+![Case outcome matrix grouped by core and extended tiers](figures/v3_ablation_matrix.png)

@@ -15,7 +15,6 @@ __pycache__/
 /experiments/*
 !/experiments/README.md
 !/experiments/README.zh-CN.md
-!/experiments/gate_ablation/
 !/experiments/heptoolbench/
 !/experiments/ufo_compatibility/
 !/experiments/portability/

@@ -95,7 +95,7 @@ Outputs: admission=ready/review/revise, entry and entry_sha256. entry binds the 
 
 For daily use, enter natural language through `./run.sh chat`. It creates `workspace/tasks/taskN/taskN.json` above the highest existing number, automatically filling task_id, workspace and user_request. The manual entrypoints below remain available.
 
-Planning's ask_user accepts `{question, choices?}`: one question and optional choices. The window saves answers in user_decisions; resume supplies them as clarifications to planning in the same task, preserving the original request separately. Deferred review questions can also be answered in the window. Final plots, tables and event files stay under that taskN; outputs.json indexes their actual locations through plot, table, events, summary and program.
+Planning's ask_user accepts `{question, choices?}`: one question and optional choices. The window saves answers in user_decisions; resume supplies them as clarifications to planning in the same task, preserving the original request separately. Deferred review questions can also be answered in the window. Final artifacts stay under that taskN. `outputs.json` indexes LHE, the numerical table and summary through `events`, `table` and `summary`. Particle-level HepMC2 is indexed through `hepmc`. The delivery mode determines whether `plot` and `program` are produced, as in default parton-level delivery or when custom analysis is enabled.
 
 `./run.sh task /absolute/path/task.json` starts one task; `./run.sh resume /absolute/path/task.json` continues the saved task. `workspace` must be an absolute path under the project `workspace/` directory. Only task_id, user_request and workspace are required; omitted runtime fields use the defaults below.
 
@@ -180,4 +180,4 @@ When a response reaches its output limit before making a tool call, the next tur
 
 `runtime.max_repairs` defaults to 2. Set it to `null` for unlimited automatic repairs. Total tokens are the sum of API-reported input and output across calls, including cache hits in input. There is no separate total-token cap. The `stage_budget` trajectory record contains the effective limits. See [Review](REVIEW.md) for measured usage.
 
-See the [Gate ablation comparison](../experiments/gate_ablation/README.md) for paired inputs/outputs, usage and contribution checks; failed runs retain their artifacts.
+See the [Gate ablation comparison](../experiments/particle_benchmark/README.md) for paired inputs/outputs, usage and contribution checks; failed runs retain their artifacts.

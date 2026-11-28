@@ -1,0 +1,25 @@
+case_id,tier,title,candidate_events,reference_events,units,on_physics_pass,on_status,on_calls,on_tokens,on_elapsed_s,off_physics_pass,off_status,off_calls,off_tokens,off_elapsed_s,r3_baseline_pass
+single-top-tchan-5f,core,Five-flavour t-channel single top and antitop,5000,20000,dimensionless,True,completed,7,77562,147.15,True,completed,6,76364,130.87,True
+ew-os-wwjj,core,Electroweak opposite-sign WW with two tagging jets,5000,20000,GeV,False,waiting_job,54,1479785,4456.64,True,completed,8,93031,596.93,True
+ew-wzjj,core,Electroweak WZ with a bottom-quark Z decay,5000,20000,dimensionless,True,completed,6,61281,419.35,True,completed,5,51504,454.35,True
+ew-4ljj,core,Electroweak ZZ in the four-lepton channel,5000,20000,GeV,True,completed,5,57330,453.14,False,completed,17,332608,625.13,True
+vbf-h-tautau,core,Vector-boson fusion with a visible ditau decay,16000,64000,GeV,True,completed,5,57163,295.7,True,completed,4,42322,300.47,True
+ew-ss-emu-vvjj,core,Same-sign electroweak eμ production with two jets,5000,20000,GeV,True,completed,4,45445,479.28,True,completed,3,33798,484.46,True
+boosted-zbb,core,Boosted dimuon production with two b jets,10000,40000,GeV,True,completed,5,51732,217.71,True,completed,2,22275,217.76,True
+w-charm-charge,core,Charge-correlated open charm in W production,16000,64000,GeV,True,completed,5,55161,258.63,True,completed,3,33451,252.66,True
+tthh-4gamma,core,Top pair plus a Higgs pair in four photons,5000,20000,GeV,True,completed,2,22731,114.39,True,completed,7,75862,148.71,True
+sm-ttbar,core,Semileptonic top pairs with a large-radius truth jet,8000,32000,GeV,True,completed,6,75590,201.96,True,completed,3,30197,175.15,True
+sm-wz-trilepton,core,Electron momentum asymmetry in longitudinal WZ production,5000,20000,dimensionless,True,completed,6,73447,169.92,True,completed,2,19178,135.85,True
+wz-mixed-helicity,core,Visible W tau in transverse-W longitudinal-Z production,5000,20000,GeV,True,completed,6,69877,203.63,True,completed,5,51016,198.68,True
+sm-ww-decays,core,Dilepton mass from transversely polarized WW,5000,20000,GeV,True,completed,5,48706,122.76,True,completed,7,82812,153.21,True
+eft-zh-combined,core,Neutral-current Higgs production at a nonzero cHW point,5000,20000,GeV,True,completed,3,36452,111.09,True,completed,6,63492,137.91,True
+charged-wh-eft,core,Charged-current Higgs production at a nonzero cHq3 point,5000,20000,GeV,True,completed,4,48720,112.17,True,completed,4,57276,128.34,True
+qg-dijet,core,Quark–gluon dijet production,10000,40000,GeV,True,completed,4,46431,186.97,True,completed,2,18929,192.09,True
+wwz-born,core,Born WWZ with a hadronic Z,5000,20000,GeV,True,completed,7,72485,216.11,False,awaiting_user,4,40810,39.0,False
+direct-photon-jet,core,Isolated prompt photon recoiling against a jet,10000,40000,GeV,True,completed,4,41148,172.51,True,completed,7,74415,190.47,True
+sm-dilepton-cut,core,Drell–Yan dielectrons above a hard mass threshold,5000,20000,GeV,True,completed,6,66136,118.08,True,completed,4,38036,114.7,True
+invisible-z-recoil,core,Missing momentum from invisible Z production,5000,20000,GeV,True,completed,5,54325,127.83,True,completed,25,332186,188.56,True
+top-chromodipole,extended,Top chromodipole in gluon-fusion dilepton production,5000,20000,GeV,True,completed,5,63978,128.11,True,completed,5,51202,145.03,True
+wz-ow-interference,extended,Signed WZ interference in the Z helicity frame,10000,40000,dimensionless,True,completed,9,114911,267.22,True,completed,8,92524,281.46,True
+vbf-h-cpodd,extended,Signed tagging-jet azimuth with a CP-odd Higgs coupling,10000,40000,rad,True,completed,4,42934,185.74,True,completed,4,50152,184.14,True
+sm-zjj-qcd,extended,Scalar jet pT sum in QCD dimuon plus dijet production,5000,20000,GeV,True,completed,2,18697,141.02,True,completed,4,47053,143.61,True

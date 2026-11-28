@@ -4,7 +4,7 @@
 
 A single Agent turns a natural-language particle-physics request into a MadGraph simulation and an analysis. LangGraph manages the stages and saved state. Five independent scripts check the environment, request, native cards, event sample and experience entry at the corresponding handoffs.
 
-MadGraph generates LHE events from the user request and SMEFTsim UFO. Particle-level tasks pass the checked LHE to Pythia 8 and deliver the verified LHE and HepMC2 samples, analysis program and numerical table. Figures are optional. Users run any detector simulation manually outside the workflow. Each task retains the inputs, checker feedback, execution trajectory and token usage.
+MadGraph generates LHE events from the user request and SMEFTsim UFO. Particle-level tasks pass the checked LHE to Pythia 8 and deliver verified LHE and HepMC2 samples with a deterministic numerical summary by default. Custom analysis programs and figures can be enabled when needed. Users run any detector simulation manually outside the workflow. Each task retains the inputs, checker feedback, execution trajectory and token usage.
 
 ## Quick start
 
@@ -40,9 +40,9 @@ Before generating events the workflow pauses with the original request, actual i
 
 Generation settings describe the process, SMEFTsim model, parameter point, coupling orders, beams, PDFs, cuts, event count and seed. Analysis settings describe observables, particle pairing, selections, binning and normalization. A process-only request starts at the SM point; the Agent records or asks about additional simulation settings.
 
-Tasks are automatically numbered under `workspace/tasks/taskN/`. `outputs.json` indexes the LHE, the particle-level HepMC2 when requested, the numerical table, the analysis program, the summary and any auxiliary figure. `trajectory.jsonl` and `trajectory_summary.json` record the visible decisions, tool calls, checks, repairs, timing and API token usage. Resuming appends to the same task.
+Tasks are automatically numbered under `workspace/tasks/taskN/`. `outputs.json` indexes the LHE, particle-level HepMC2, numerical table and summary, along with any analysis program and figure produced by the delivery mode. `trajectory.jsonl` and `trajectory_summary.json` record the visible decisions, tool calls, checks, repairs, timing and API token usage. Resuming appends to the same task.
 
-The current generation route produces a sample and analysis. Dedicated card-only delivery is a future extension. Checkers cover explicit configuration and numerical consistency; physics interpretation remains part of Agent and user review. General shell commands execute with the operating-system permissions of the account running the workflow.
+The current generation route delivers event samples and numerical readouts, with custom analysis on request. Dedicated card-only delivery is a future extension. Checkers cover explicit configuration and numerical consistency. The Agent and user review the physics interpretation. General shell commands execute with the operating-system permissions of the account running the workflow.
 
 ## Repository map
 
@@ -65,10 +65,12 @@ Installation creates `.venv/`, `.tools/`, `models/` and `backends/`. Execution c
 
 Python dependencies are locked in `uv.lock`. Agent Python is 3.12.12; MadGraph 2.9.27 uses a separate Python 3.10.12. Ten official SMEFTsim 3.0.2 variants are installed, plus the pinned reference collection that preserves existing process-only defaults. A scoped import hook converts legacy UFO support syntax in memory while preserving model source hashes.
 
-The [experiment index](experiments/README.md) separates historical pilot results from particle-level benchmark evaluations (`mg5-pythia8-20-v2` and `mg5-pythia8-24-v3`) and portability checks. [Progress](docs/PROGRESS.md) records the latest release changes.
+The [experiment index](experiments/README.md) covers the Benchmark v3 (`mg5-pythia8-24-v3`) gate ablation, historical pilots and portability checks. [Progress](docs/PROGRESS.md) records the latest release changes.
 
 No project license is specified. Third-party notices apply to the named upstream material and dependencies; see [attribution](docs/THIRD_PARTY_NOTICES.md).
 
 ## Particle-level delivery
 
-Set `simulation.stage` to `particle` to shower checked hard events with Pythia 8.317 before analysis. The task may set `simulation.shower.seed` and ordered `simulation.shower.decays`. The workflow records the actual card, log, event counts and file hashes beside the compressed HepMC. The delivery retains both hard and showered events. A one-dimensional measurement may supply a `particle_spectrum` object with finite ordered `edges`, `units` and optional cutflow `counters`. The plotting agent writes the physics selection and the workflow renders the spectrum with statistical errors.
+Set `simulation.stage` to `particle` to shower checked hard events with Pythia 8.317 and MG5aMC_PY8_interface 1.3. The task may set `simulation.shower.seed` and ordered `simulation.shower.decays`. The workflow records the actual card, log, event counts and file hashes beside the compressed HepMC. The default delivery includes verified LHE, unfiltered HepMC2, and deterministic readouts of event counts and generator cross sections.
+
+Set `runtime.particle_analysis=true` to enable custom analysis. For a one-dimensional measurement, supplying a `particle_spectrum` object with finite ordered `edges`, `units` and optional cutflow `counters` also enables analysis. The plotting agent writes the physics selection and the workflow renders the spectrum with statistical errors.

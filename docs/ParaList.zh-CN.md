@@ -95,7 +95,7 @@ nominal 是 XWGTUP；weights 按 wgt ID 或 initrwgt 对应的压缩权重排列
 
 日常使用 `./run.sh chat` 输入自然语言。交互层按最大已有编号递增创建 `workspace/tasks/taskN/taskN.json`，自动填写 task_id、workspace 和 user_request；也可继续使用下述手动入口。
 
-规划阶段的 ask_user 接收 `{question, choices?}`：一个问题及可选选项。回答由窗口写入 user_decisions，恢复后作为 clarifications 交给同一任务的规划阶段；原始请求单独保留。审阅阶段的 deferred 问题也可直接在窗口回答。完成后，图／表／事件文件均位于该 taskN 下，outputs.json 用 plot、table、events、summary、program 字段索引实际位置。
+规划阶段的 ask_user 接收 `{question, choices?}`：一个问题及可选选项。回答由窗口写入 user_decisions，恢复后作为 clarifications 交给同一任务的规划阶段；原始请求单独保留。审阅阶段的 deferred 问题也可直接在窗口回答。完成后，产物位于该 taskN 下。`outputs.json` 通过 `events`、`table`、`summary` 索引 LHE、数值表和总结，粒子级 HepMC2 通过 `hepmc` 索引。默认部分子级交付或启用自定义分析时，按交付模式生成并索引 `plot` 和 `program`。
 
 `./run.sh task /绝对路径/task.json` 启动一项任务；`./run.sh resume /绝对路径/task.json` 从保存状态继续。`workspace` 必须是项目 `workspace/` 目录下的绝对路径。仅 task_id、user_request、workspace 为必需字段；省略的 runtime 字段采用下表默认值。
 
@@ -180,4 +180,4 @@ analysis 独立保存样本／对象、观测量、单位、配对、分析选�
 
 `runtime.max_repairs` 默认为 2，设为 `null` 可取消自动修复次数上限。总 token 按每次 API 返回的输入和输出累加，缓存命中仍计入输入 token。总量没有单独上限。实际生效的限制记录在轨迹的 `stage_budget` 中。测得用量见[审阅说明](REVIEW.zh-CN.md)。
 
-消融试验输入／输出、消耗与贡献核对见[门控消融对比报告](../experiments/gate_ablation/README.zh-CN.md)；失败运行保留现场。
+消融试验输入／输出、消耗与贡献核对见[门控消融对比报告](../experiments/particle_benchmark/README.zh-CN.md)；失败运行保留现场。

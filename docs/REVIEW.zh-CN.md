@@ -16,7 +16,7 @@ flowchart LR
     F --> G[按需检查经验候选]
 ```
 
-检查成功后推进。可修复的问题回到规划或配卡并复检。`needs_review` 由 Agent 针对对应检查编号、版本、阶段和指纹逐项处理。`accepted` 推进，`repaired` 复检，`deferred` 保存问题并等待用户。默认允许两次自动修复，完整预算见参数表。当前生成流程的交付包括事件、图、表、分析程序和说明。
+检查成功后推进。可修复的问题回到规划或配卡并复检。`needs_review` 由 Agent 针对对应检查编号、版本、阶段和指纹逐项处理。`accepted` 推进，`repaired` 复检，`deferred` 保存问题并等待用户。默认允许两次自动修复，完整预算见参数表。粒子级默认交付经核验的 LHE、HepMC2 与确定性读数和数值表。自定义分析程序与图件按需启用。
 
 ## 执行与复核
 
@@ -31,33 +31,12 @@ flowchart LR
 ./.venv/bin/python -I -B scripts/check_deployment.py
 ```
 
-## 门控消融
+## Benchmark v3 与门控消融
 
-| 指标 | 有门控 task1–4 | 无门控 task5–8 |
-|---|---:|---:|
-| 运行完成 | 4/4 | 2/4 |
-| 生成设置符合请求，且数值复算一致 | 4/4 | 0/4 |
-| 合计 token | 639,321 | 525,994 |
+Benchmark v3（`mg5-pythia8-24-v3`）在 `deepseek-flash`、`thinking=low`、相同代码和逐题匹配种子下运行配对消融。开启门控通过 23/24，记录 119 条自动检查、0 例静默物理失败。关闭门控通过 22/24，记录 0 条自动检查，`ew-4ljj` 静默交付错误样本，`wwz-born` 因缺少表单参数暂停。开启门控的 `ew-os-wwjj` 超时并达到轮询上限。两组通过题目覆盖 24/24。
 
-四对分别是 SM 双轻子、`clq1` 双轻子、`cHW` 的 \(Zh\) 和 `cuGRe` 顶对。每项目标 20,000 事件。task5 配卡预算耗尽，task6 后端生成失败，task7／8 各生成 20,000 个纯维六平方项事件，偏离组合预测请求。事后用实际 banner 重放卡片检查③得到 `needs_review`，这一差异当时交给 Agent 判断。task1 的卡片和样本核对通过，文字中的“辐射尾”解释有误。
-
-四个过程各跑一次配对，使用当时各任务的预算。每个过程另有 100,000 个独立配卡、独立种子的同设置 LO 参考事件。成本与输入输出、五张图、复算数据集中在实验目录，原始轨迹在本地保留。[门控消融资料](../experiments/gate_ablation/README.zh-CN.md)
+在双方共同通过的 21 题中，开启门控使用 103 次调用和 1,172,427 token，关闭门控使用 116 次调用和 1,344,044 token。开启门控在此子集节省 12.8% token，全量用量受 `ew-os-wwjj` 超时重试影响。重构前同基准对照 `v3_r3_low`（`ef8719a`）通过 23/24。[Benchmark v3 报告](../experiments/particle_benchmark/README.zh-CN.md)
 
 ## 外部 benchmark 和后端验证
 
 HEPToolBench 三道 MadGraph 卡片题各跑一次有门控和无门控。六轮均未交付独立卡片。后端完成数分别为 2/3 和 3/3。task17 的实际 banner 符合六项设置，官方评分为 1.00。现有生成流程把卡片请求继续推进到仿真和分析。task16 在 `U35_alphaScheme` 的模型导入处失败。随后单独扩展 Python 3 兼容层，十个官方 UFO 变体各完成 100 个 SM 双轻子事件的运行检查。[HEPToolBench 报告](../experiments/heptoolbench/README.zh-CN.md) · [UFO 运行验证](../experiments/ufo_compatibility/summary.json)
-
-## 粒子级基准测试（v2 与 v3）
-
-工作流随后使用 MadGraph 2.9.27、Pythia 8.317 与 MG5aMC_PY8_interface 1.3 在两代粒子级基准上开展了端到端评测（`deepseek-flash`，`gates=on`）。
-
-1. **Benchmark v2（`mg5-pythia8-20-v2`，20 题，每题 2,000 事件）**：开发迭代（`r1`–`r14`）使单轮完整通过率达到 17/20（`r10`，其中 19/20 物理样本一致），自 `r10` 起叠加复跑累计独立验证通过 20/20（正负评分对照 20/20 与 20/20，题外 $e^+e^- \to \mu^+\mu^-$ 迁移测试通过）。随后的推理强度对照（`r15_high`–`r19_low`）显示，即便在 `low` 强度（`r19_low`）下仍有 19/20 题通过硬过程与 fiducial 物理一致性检验，但有 7 题仅因模型手写粒子级谱选择器出错被拒，由此确立粒子级默认仅交付核验 HepMC2 的设计（`579a43a`）。
-2. **Benchmark v3（`mg5-pythia8-24-v3`，24 题 = 20 核心 + 4 扩展，候选 5,000–16,000 事件，参考 4 倍规模）**：
-
-| 轮次 | 推理强度 | 完成数 | 物理通过 | 核心题 | 扩展题 | API 调用 | 总 token |
-|---|---|---:|---:|---:|---:|---:|---:|
-| `v3_r1_medium` | `medium` | 18/24 | 17/24 | 14/20 | 3/4 | 391 | 7,010,728 |
-| `v3_r2_medium` | `medium` | 22/24 | 22/24 | 19/20 | 3/4 | 156 | 2,386,885 |
-| `v3_r3_low` | `low` | 24/24 | 23/24 | 19/20 | 4/4 | 291 | 5,064,264 |
-
-`v3_r2_medium` 中 22/22 份已完成交付全部通过硬过程、shower 与 fiducial 评分。在提交 `ef8719a` 完成组合模型后缀规范化与零截面自动回退后，`v3_r3_low` 完成 24/24、物理通过 23/24（全部 4 道扩展 SMEFT/干涉/CP-odd/QCD 探针均通过），唯一失败的 `wwz-born` 是因低推理强度将粒子级切选误写入生成阶段切选（导致 `cut_decays=True`）。跨 `v3_r2_medium` 与 `v3_r3_low` 合计 24/24 道不同题目均取得完整物理通过。[粒子级基准报告](../experiments/particle_benchmark/README.zh-CN.md)
