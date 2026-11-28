@@ -1,6 +1,6 @@
 # Independent checkers
 
-[中文](ToolList.zh-CN.md) · [README](../README.md) · [Architecture](REVIEW.md) · [Parameters](ParaList.md)
+[中文](ToolList.zh-CN.md) · [README](../README.md) · [Architecture](ARCHITECTURE.md) · [Parameters](ParaList.md)
 
 The workflow calls these five modules automatically. Their CLI forms also support independent checks of existing files.
 
@@ -21,7 +21,7 @@ The scope is environment identity, independent SMEFTsim inputs, MG5 2.9.27 confi
 Artifact readers use absolute paths. This command fills the example templates with paths from your checkout and creates the two-event sample report:
 
 ```bash
-./.venv/bin/python -I -B scripts/prepare_examples.py
+./.venv/bin/python -I -B scripts/verify/prepare_examples.py
 ./run.sh validate-spec examples/request_sm.json
 ./run.sh validate-cards .cache/examples/check_existing_cards.json
 ./run.sh check-sample .cache/examples/check_sample.json
@@ -32,4 +32,4 @@ The JSON files in `examples/` use `{PROJECT_ROOT}` and `{EXAMPLE_OUTPUT}` as tem
 
 ## Local manual lookup
 
-Planner and Card Agent can call `search_manual(query, section)` for `commands`, `run_card`, `workflow`, or all three. The offline keyword index combines the installed MG5 2.9.27 command help and native LO run-card registry with the current editable fields, supported cut mappings and the request-parameter table. MG5 native defaults and workflow settings have separate sources. Each query returns up to three cited excerpts in 2,400 characters. Each stage retains the latest three lookup responses in full. The corpus excludes task records and reference answers. Rebuild the pinned MG5 data with `.tools/mg5-venv/bin/python scripts/build_mg5_manual.py`; see `docs/third_party/MadGraph-NCSA.txt`.
+Planner and Card Agent can call `search_manual(query, section)` for `commands`, `run_card`, `workflow`, or all three. The offline keyword index combines the installed MG5 2.9.27 command help and native LO run-card registry with the current editable fields, supported cut mappings and the request-parameter table. MG5 native defaults and workflow settings have separate sources. Each query returns up to three cited excerpts in 2,400 characters. Each stage retains the latest three lookup responses in full. The corpus excludes task records and reference answers. Rebuild the pinned MG5 data with `.tools/mg5-venv/bin/python scripts/setup/build_mg5_manual.py`; see `docs/third_party/MadGraph-NCSA.txt`.

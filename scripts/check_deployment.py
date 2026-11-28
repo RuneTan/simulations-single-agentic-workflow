@@ -7,9 +7,9 @@ import shutil
 import subprocess
 import tempfile
 
-from nsbi_agent.contracts import EnvironmentRequest
-from nsbi_agent.model_store import inspect_local_model
-from nsbi_agent.tools.environment import inspect_environment
+from nsbi_agent.checkers.contracts import EnvironmentRequest
+from nsbi_agent.models.store import inspect_local_model
+from nsbi_agent.checkers.gate1_environment import inspect_environment
 
 ROOT = Path(__file__).resolve().parents[1]
 

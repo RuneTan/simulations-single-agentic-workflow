@@ -1,6 +1,6 @@
 import pytest
 
-from nsbi_agent.polarization import production_head
+from nsbi_agent.physics.polarization import production_head
 from nsbi_agent.workflow.parameters import build_review
 
 

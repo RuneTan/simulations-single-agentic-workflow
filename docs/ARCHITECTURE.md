@@ -1,0 +1,33 @@
+# From a physics request to an event sample
+
+[中文](ARCHITECTURE.zh-CN.md) · [Parameter reference](ParaList.md) · [Checker contracts](ToolList.md)
+
+Start with `./run.sh chat` for an interactive request, or `./run.sh task <task.json>` for a prepared task. Both reach `workflow/runner.py`. Its `run_task` and `run_resume` functions drive the same LangGraph controller. The task workspace holds the confirmed request, actual cards, checker records, events and delivery summary.
+
+## Follow one task
+
+| Stage module | Path through the default reviewed run |
+|---|---|
+| [stages_plan.py](../src/nsbi_agent/workflow/stages_plan.py) | `allocate → check_environment → plan_resolve → check_spec`. The planner resolves the request and presents the parameter form when the task uses one. The spec checker checks the resulting physics request. |
+| [stages_cards.py](../src/nsbi_agent/workflow/stages_cards.py) | `prepare_cards → inject_fixture → check_cards → launch`. The fixture node applies a test case only when configured. The card checker compares the native cards to the request. With card review enabled, launch requires confirmation for the reviewed files. |
+| [stages_run.py](../src/nsbi_agent/workflow/stages_run.py) | `await_job → check_sample`. MadGraph 2.9.27 writes the LHE. The workflow checks the sample and rechecks the configuration recorded in its banner. Particle-level requests then enter `shower`, which runs Pythia 8.317 and produces HepMC2. |
+| [stages_deliver.py](../src/nsbi_agent/workflow/stages_deliver.py) | `analyze_deliver → done`. The default particle delivery verifies the HepMC2 hash and reports event counts and the LHE integration result. Requests to draft a lesson can enter `experience` before completion. |
+
+`workflow/graph.py` registers these nodes and routes their results. A mismatch can return to the stage that owns the repair. Review items pass through `dispositions`, and `awaiting_user` pauses for input. Each node saves the task state. If the foreground exits while MadGraph runs, `./run.sh resume <task.json>` polls the saved job. The workspace's `checks/` directory holds the versioned evidence and `state.json` records the next stage. [Graph](../src/nsbi_agent/workflow/graph.py) · [TaskStore](../src/nsbi_agent/workflow/state.py)
+
+## Where to look in the code
+
+| Package under `src/nsbi_agent/` | Responsibility |
+|---|---|
+| [physics/](../src/nsbi_agent/physics) | Deterministic decay-chain, order, polarization, scale and boson-cut rules, plus artifact readers. |
+| [models/](../src/nsbi_agent/models) | Select a UFO identity and collection, verify installed sources, read parameter catalogs and resolve restrictions. The installed model files live in the repository-root `models/`. |
+| [checkers/](../src/nsbi_agent/checkers) | Gates 1–4, typed request and result contracts, native-card rules and standalone checker graph entry points. |
+| [interaction/](../src/nsbi_agent/interaction) | Terminal commands, editable parameter forms, task creation and output collection. |
+| [workflow/](../src/nsbi_agent/workflow) | Orchestration, agent calls, persistence, native cards, background jobs, showering and reviewed offline compute bundles. Its `templates/` directory contains the three baseline MG5 cards. |
+| [optional/](../src/nsbi_agent/optional) | Standalone LHE plotting, custom particle selectors, plot questions and experience memory. |
+
+Particle-level tasks default to `hepmc_only`. Set `runtime.particle_analysis` or supply a `particle_spectrum` to request analysis. Parton-level tasks retain their LHE analysis. Each plotting run uses its task's `analysis_config.json`. Existing admitted memory entries remain available during planning. Checker 5 binds a drafted lesson to its evidence before admission.
+
+## Running, installing and verifying
+
+The top level of `scripts/` contains the stable setup, task, batch, MG5, deployment and release commands. `scripts/setup/` holds installer implementations, source pins and catalog/manual builders. `scripts/verify/` holds independent checks for LHE analyses, MG5 banners and UFO execution, plus the example preparer. [Script index](../scripts/README.md) · [Nikhef deployment](DEPLOYMENT.md)

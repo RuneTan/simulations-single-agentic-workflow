@@ -8,7 +8,8 @@ from types import SimpleNamespace
 import pytest
 
 from nsbi_agent.interaction import tasks, terminal
-from nsbi_agent.workflow import checks, experience, runner
+from nsbi_agent.workflow import checks, runner
+from nsbi_agent.optional import experience
 from nsbi_agent.workflow.agent import StageError, UserInputRequested, run_stage
 from nsbi_agent.workflow.graph import TaskController
 from nsbi_agent.workflow.jobs import JobManager

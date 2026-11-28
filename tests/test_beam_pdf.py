@@ -1,7 +1,7 @@
 import pytest
 
-from nsbi_agent.tools.spec import validate_spec
-from nsbi_agent.validation_contracts import IntentRequest
+from nsbi_agent.checkers.gate2_spec import validate_spec
+from nsbi_agent.checkers.contracts import IntentRequest
 from nsbi_agent.workflow.parameters import build_review
 
 

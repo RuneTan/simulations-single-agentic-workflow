@@ -7,12 +7,12 @@ import sys
 
 import pytest
 
-from nsbi_agent import model_store
-from nsbi_agent.contracts import EnvironmentRequest
-from nsbi_agent.tools.card_validator import validate_cards
-from nsbi_agent.tools.environment import PROJECT_ROOT, inspect_environment
-from nsbi_agent.tools.spec import validate_spec
-from nsbi_agent.validation_contracts import CardValidationRequest, IntentRequest
+from nsbi_agent.models import store as model_store
+from nsbi_agent.checkers.contracts import EnvironmentRequest
+from nsbi_agent.checkers.gate3_cards import validate_cards
+from nsbi_agent.checkers.gate1_environment import PROJECT_ROOT, inspect_environment
+from nsbi_agent.checkers.gate2_spec import validate_spec
+from nsbi_agent.checkers.contracts import CardValidationRequest, IntentRequest
 from test_catalog import copy_official_default
 from test_verification_architecture import card_case
 
@@ -368,7 +368,7 @@ def test_model_loops_are_structured_through_all_tools_and_cli(tmp_path, monkeypa
         assert any(e.code == 'UNSAFE_MODEL_PATH' for e in result.errors)
     runner = '''import runpy,sys
 from pathlib import Path
-from nsbi_agent import model_store
+from nsbi_agent.models import store as model_store
 model_store.STORE_ROOT=Path(sys.argv.pop(1))
 sys.argv[0]='nsbi_agent'
 runpy.run_module('nsbi_agent',run_name='__main__')

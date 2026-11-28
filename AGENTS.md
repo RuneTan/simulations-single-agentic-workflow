@@ -18,8 +18,8 @@ Python dependencies are locked in `uv.lock` (agent Python 3.12; MadGraph backend
 Focus strictly on **P0/P1 correctness, physics validity, workflow safety, and portability regressions**.
 
 ### 1. Physics & Checker Correctness
-- **Process, coupling orders & cards**: carefully review changes in `src/nsbi_agent/card_checks.py`, `order_checks.py`, `tools/card_validator.py`, `ufo_catalog.py`, and `model_selection.py` for wrong MadGraph order semantics (`=` vs `==`, `NP`, `NP^2`, `NPprop`, `SMHLOOP`), invalid restriction/parameter handling, or broken cut validation.
-- **Event & spectrum analysis**: check `src/nsbi_agent/workflow/templates/analysis.py` and `artifact_readers.py` for LHE/HepMC parsing bugs, wrong weight normalization, broken bin-edge/overflow handling, or invalid statistical error propagation.
+- **Process, coupling orders & cards**: carefully review changes in `src/nsbi_agent/checkers/gate3_card_rules.py`, `src/nsbi_agent/physics/orders.py`, `src/nsbi_agent/checkers/gate3_cards.py`, `src/nsbi_agent/models/catalog.py`, and `src/nsbi_agent/models/selection.py` for wrong MadGraph order semantics (`=` vs `==`, `NP`, `NP^2`, `NPprop`, `SMHLOOP`), invalid restriction/parameter handling, or broken cut validation.
+- **Event & spectrum analysis**: check `src/nsbi_agent/optional/analysis_template.py` and `src/nsbi_agent/physics/readers.py` for LHE/HepMC parsing bugs, wrong weight normalization, broken bin-edge/overflow handling, or invalid statistical error propagation.
 - **Checker independence**: checkers must fail loudly on real mismatches rather than silently passing, fabricating values, or relaxing physical assertions without justification.
 
 ### 2. Workflow State & Interaction Safety

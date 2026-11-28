@@ -8,10 +8,10 @@ import subprocess
 
 import pytest
 
-from nsbi_agent.tools.sample import check_sample
-from nsbi_agent.tools.experience import check_experience
-from nsbi_agent.tools.environment import PROJECT_ROOT
-from nsbi_agent.validation_contracts import SampleRequest, ExperienceRequest
+from nsbi_agent.checkers.gate4_sample import check_sample
+from nsbi_agent.optional.experience import check_experience
+from nsbi_agent.checkers.gate1_environment import PROJECT_ROOT
+from nsbi_agent.checkers.contracts import SampleRequest, ExperienceRequest
 
 PARTICLES = '''11 -1 0 0 0 0 0 0 10 10 0 0 9
 -11 -1 0 0 0 0 0 0 -10 10 0 0 9
@@ -106,7 +106,7 @@ def test_experience_admission_uses_evidence_and_review(tmp_path, mode, expected)
 
 
 def test_issues_are_grouped_and_extension_context_stays_separate():
-    from nsbi_agent.validation import Report
+    from nsbi_agent.checkers.contracts import Report
     report = Report('check_sample')
     for i in range(100): report.unknown(f'weights.{i}', i, 'Review IDs')
     result = report.result()

@@ -3,8 +3,10 @@ from pathlib import Path
 
 import pytest
 
-from nsbi_agent.interaction import plot_questions, terminal
-from nsbi_agent.workflow import analysis, checks, particle_analysis
+from nsbi_agent.optional import plot_questions
+from nsbi_agent.interaction import terminal
+from nsbi_agent.optional import analysis_delivery as analysis, particle_analysis
+from nsbi_agent.workflow import checks
 from nsbi_agent.workflow.agent import StageError
 from nsbi_agent.workflow.graph import TaskController
 from nsbi_agent.workflow.parameters import build_review
@@ -225,7 +227,7 @@ def test_mass_spectrum_survives_unavailable_plot_renderer(tmp_path, monkeypatch)
 @pytest.mark.parametrize('exit_text', ['quit', '/quit', '/back'])
 def test_delivery_dialog_does_not_call_model_until_a_question(tmp_path, monkeypatch, exit_text):
     called = []
-    monkeypatch.setattr(terminal, 'answer_question', lambda *args: called.append(args))
+    monkeypatch.setattr(plot_questions, 'answer_question', lambda *args: called.append(args))
     entries = iter(['', exit_text])
     assert terminal._plot_dialog(tmp_path, lambda _: next(entries), lambda _: None) == (exit_text == '/back')
     assert not called

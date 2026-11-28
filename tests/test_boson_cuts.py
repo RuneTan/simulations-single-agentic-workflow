@@ -1,7 +1,7 @@
 import pytest
 
-from nsbi_agent import boson_cuts
-from nsbi_agent.boson_cuts import boson_pt_targets, install_boson_pt_hook, match_card_targets
+from nsbi_agent.physics import boson_cuts
+from nsbi_agent.physics.boson_cuts import boson_pt_targets, install_boson_pt_hook, match_card_targets
 from nsbi_agent.workflow.parameters import _index_cuts, _merge_cuts
 
 

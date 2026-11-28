@@ -467,7 +467,7 @@ def test_card_prompt_preserves_local_orders_and_enables_cuts_on_decay_products()
 
 
 def test_confirmed_process_and_measured_pair_are_independent(tmp_path):
-    from nsbi_agent.workflow.analysis import analysis_config, write_readout, sample_label
+    from nsbi_agent.optional.analysis_delivery import analysis_config, write_readout, sample_label
     request = {'simulation': {'process': 'u d > z{0} z u d QED=4, z > e+ e- QED=1, z > mu+ mu- QED=1'},
                'analysis': {'observable': 'm_mumu', 'pair_pdg_ids': [13, -13]}}
     config = analysis_config('run', request, 'events.lhe')
@@ -482,7 +482,7 @@ def test_confirmed_process_and_measured_pair_are_independent(tmp_path):
 
 
 def test_legacy_analysis_defaults_do_not_assign_electrons_to_other_pairs():
-    from nsbi_agent.workflow.templates.analysis import mass_settings
+    from nsbi_agent.optional.analysis_template import mass_settings
     assert mass_settings({})['pair_pdg_ids'] == [11, -11]
     assert mass_settings({'observable': 'm_bb'})['pair_pdg_ids'] is None
     assert mass_settings({'pair_pdg_ids': [13, -15]})['range_GeV'] is None
@@ -526,7 +526,7 @@ def test_analysis_template_honours_supplied_bins_and_range(tmp_path, pair, obser
     }), encoding='utf-8')
     environment = dict(os.environ, MPLCONFIGDIR=str(tmp_path / 'mpl'))
     completed = subprocess.run([sys.executable, '-I', '-B',
-                                str(PROJECT_ROOT / 'src/nsbi_agent/workflow/templates/analysis.py')],
+                                str(PROJECT_ROOT / 'src/nsbi_agent/optional/analysis_template.py')],
                                cwd=tmp_path, env=environment, text=True,
                                capture_output=True, timeout=90)
     assert completed.returncode == 0, completed.stderr

@@ -7,15 +7,15 @@ from contextlib import nullcontext
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from nsbi_agent.artifact_readers import parse_lha, read_run_card
-from nsbi_agent.boson_cuts import BOSON_PT, install_boson_pt_hook
-from nsbi_agent.card_checks import CUT_FIELDS, decay_cut_required
-from nsbi_agent.catalog import coefficient_names, load_catalog
-from nsbi_agent.tools.spec import reference_sm_inputs, restriction_rows
-from nsbi_agent.decay_chain import DECAY_ORDER_ERROR, ORDER_SELECTOR, all_decays, channel_key, clause_key, has_squared_decay_order, parse_decay_chain, process_aliases, process_channels
-from nsbi_agent.model_selection import select_identity, simulation_model_query
-from nsbi_agent.model_store import inspect_local_model
-from nsbi_agent.order_checks import COMBINED_NP_CAPS, REFERENCE_SELECTORS, normalize_production_order
+from nsbi_agent.physics.readers import parse_lha, read_run_card
+from nsbi_agent.physics.boson_cuts import BOSON_PT, install_boson_pt_hook
+from nsbi_agent.checkers.gate3_card_rules import CUT_FIELDS, decay_cut_required
+from nsbi_agent.models.catalog import coefficient_names, load_catalog
+from nsbi_agent.checkers.gate2_spec import reference_sm_inputs, restriction_rows
+from nsbi_agent.physics.decay_chain import DECAY_ORDER_ERROR, ORDER_SELECTOR, all_decays, channel_key, clause_key, has_squared_decay_order, parse_decay_chain, process_aliases, process_channels
+from nsbi_agent.models.selection import select_identity, simulation_model_query
+from nsbi_agent.models.store import inspect_local_model
+from nsbi_agent.physics.orders import COMBINED_NP_CAPS, REFERENCE_SELECTORS, normalize_production_order
 from nsbi_agent.workflow.state import PROJECT_ROOT
 
 

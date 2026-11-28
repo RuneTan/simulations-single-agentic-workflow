@@ -12,8 +12,8 @@ from __future__ import annotations
 import json
 import shlex
 
-from nsbi_agent.order_checks import normalize_production_order
-from nsbi_agent.tools.spec import CUTS
+from nsbi_agent.physics.orders import normalize_production_order
+from nsbi_agent.checkers.gate2_spec import CUTS
 from nsbi_agent.workflow.dispositions import top_level_topics
 from nsbi_agent.workflow.state import PROJECT_ROOT
 
@@ -28,7 +28,7 @@ _ENVIRONMENT = f"""## Project environment (paths below are relative to the proje
   Never edit files under models/ or backends/.
 - Baseline cards (adapt to the current request):
   src/nsbi_agent/workflow/templates/proc_card.mg5, run_card.dat, param_card.dat
-- Analysis program template: src/nsbi_agent/workflow/templates/analysis.py
+- Analysis program template: src/nsbi_agent/optional/analysis_template.py
   with analysis_config.json. It plots the invariant mass of the selected pair
   of final-state particles. The confirmed process and its decay chains name the sample.
 
@@ -562,7 +562,7 @@ def stage_analysis(config: dict, configuration: dict, directory) -> str:
         f'units, binning, weights and uncertainties for the supplied {config.get("event_format", "LHE")}. '
         'Use the hard LHE only for generator metadata when analyzing HepMC. Check the numerical results against the supplied event sample.',
         *(['For HepMC use pyhepmc, FastJet and particle from the project environment. '
-           'nsbi_agent.workflow.particle_analysis.histogram(event_file, case_id, edges, select, counters=names) '
+           'nsbi_agent.optional.particle_analysis.histogram(event_file, case_id, edges, select, counters=names) '
            'does weighted bin and flow accounting. Implement select(event) returning (value or None, '
            'all cut flags as a dict). The module also supplies ancestors(particle), is_hadron(pid), '
            'is_prompt(particle). pyhepmc uses HepMC status codes; Pythia internal status codes '
@@ -571,7 +571,7 @@ def stage_analysis(config: dict, configuration: dict, directory) -> str:
         'Confirmed analysis parameters:', _json(config),
         'Generation settings from this task:', _json(configuration),
         f'The input configuration is in {directory}/analysis_config.json. Work in {directory}.',
-        f'You may adapt {shlex.quote(str(PROJECT_ROOT / "src/nsbi_agent/workflow/templates/analysis.py"))}. '
+        f'You may adapt {shlex.quote(str(PROJECT_ROOT / "src/nsbi_agent/optional/analysis_template.py"))}. '
         f'Run the finished program with {shlex.quote(str(PROJECT_ROOT / ".venv/bin/python"))} and verify the outputs.',
         'Deliver a reproducible program and analysis.json with the measured numerical data, '
         'observable, observable_unit (empty if dimensionless), selection, normalization and the uncertainty '

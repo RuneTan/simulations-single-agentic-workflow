@@ -7,7 +7,7 @@ All ten official SMEFTsim 3.0.2 variants generated 100 SM dilepton events each w
 Repeat with fresh local evidence:
 
 ```bash
-./.venv/bin/python -I -B scripts/verify_ufo_runtime.py experiments/ufo_compatibility/runs/new-run
+./.venv/bin/python -I -B scripts/verify/verify_ufo_runtime.py experiments/ufo_compatibility/runs/new-run
 ```
 
 This is a backend execution test at one SM point per variant. Other processes and EFT points are tested through their own task evidence.

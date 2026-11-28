@@ -1,6 +1,6 @@
 # Simulations Single Agentic Workflow
 
-[中文](README.zh-CN.md) · [Architecture and results](docs/REVIEW.md) · [Parameters](docs/ParaList.md) · [Checkers](docs/ToolList.md) · [Linux / Nikhef setup](docs/DEPLOYMENT.md) · [Experiments](experiments/README.md)
+[中文](README.zh-CN.md) · [Architecture](docs/ARCHITECTURE.md) · [Results](docs/REVIEW.md) · [Parameters](docs/ParaList.md) · [Checkers](docs/ToolList.md) · [Linux / Nikhef setup](docs/DEPLOYMENT.md) · [Experiments](experiments/README.md)
 
 A single Agent turns a natural-language particle-physics request into a MadGraph simulation and an analysis. LangGraph manages the stages and saved state. Five independent scripts check the environment, request, native cards, event sample and experience entry at the corresponding handoffs.
 
@@ -49,7 +49,8 @@ The current generation route produces a sample and analysis. Dedicated card-only
 | Location | Purpose |
 |---|---|
 | `src/nsbi_agent/workflow/` | LangGraph stages, model client, tools, jobs, state and trajectories |
-| `src/nsbi_agent/tools/` | Five independent checkers |
+| `src/nsbi_agent/checkers/` | Environment, spec, native-card and sample checks |
+| `src/nsbi_agent/optional/` | Plotting, plot questions and experience admission (checker 5) |
 | `src/nsbi_agent/interaction/` | Task allocation and terminal questions |
 | `scripts/` | Installation, backend launchers and reusable verification |
 | `tests/` | Modular regressions and small independent fixtures |

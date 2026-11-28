@@ -45,9 +45,9 @@ Input: `{simulation, production?, analysis?, ...}`. A process-only request uses 
 | production.renormalization_scale_GeV/factorization_scale_GeV | Positive fixed μR/μF; μF may be null |
 | production.maxjetflavor/bwcutoff | Nonnegative jet-flavour cap/positive resonance-window width multiple |
 
-Complete names, coordinates, defaults and units: [model inventory exporter](../scripts/export_model_inventory.py). Wilson external counts: general 2499, U35 85, MFV 130, top 275, topU3l 182; each has two EW schemes.
+Complete names, coordinates, defaults and units: [model inventory exporter](../scripts/setup/export_model_inventory.py). Wilson external counts: general 2499, U35 85, MFV 130, top 275, topU3l 182; each has two EW schemes.
 
-Export after installation: `./.venv/bin/python -I -B scripts/export_model_inventory.py .cache/model_inventory.json`.
+Export after installation: `./.venv/bin/python -I -B scripts/setup/export_model_inventory.py .cache/model_inventory.json`.
 
 All ten official UFO variants passed a Drell–Yan smoke run with MadGraph 2.9.27 and Python 3.10. Each run generated 100 events at the SM point. [Verification results](../experiments/ufo_compatibility/summary.json)
 

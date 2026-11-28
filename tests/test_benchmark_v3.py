@@ -2,15 +2,15 @@ from pathlib import Path
 
 import pytest
 
-from nsbi_agent.artifact_readers import parse_lha, read_run_card
-from nsbi_agent.boson_cuts import boson_pt_targets
-from nsbi_agent.card_checks import check_run, process_records
-from nsbi_agent.catalog import coefficient_names, load_catalog
-from nsbi_agent.decay_chain import external_legs, parse_decay_chain
-from nsbi_agent.tools.card_validator import validate_cards
-from nsbi_agent.tools.spec import validate_shower_options, validate_spec
-from nsbi_agent.validation import Report
-from nsbi_agent.validation_contracts import CardValidationRequest, IntentRequest
+from nsbi_agent.physics.readers import parse_lha, read_run_card
+from nsbi_agent.physics.boson_cuts import boson_pt_targets
+from nsbi_agent.checkers.gate3_card_rules import check_run, process_records
+from nsbi_agent.models.catalog import coefficient_names, load_catalog
+from nsbi_agent.physics.decay_chain import external_legs, parse_decay_chain
+from nsbi_agent.checkers.gate3_cards import validate_cards
+from nsbi_agent.checkers.gate2_spec import validate_shower_options, validate_spec
+from nsbi_agent.checkers.contracts import Report
+from nsbi_agent.checkers.contracts import CardValidationRequest, IntentRequest
 from nsbi_agent.workflow import shower
 from nsbi_agent.workflow.card_preparation import prepare_confirmed, process_commands
 
@@ -196,8 +196,8 @@ def test_five_flavour_native_preamble_and_partial_sm_orders():
 
 
 def test_explicit_cut_decays_idempotent_reverse_beams_and_null_pair_pdg():
-    from nsbi_agent.artifact_readers import read_run_card
-    from nsbi_agent.card_checks import check_cuts
+    from nsbi_agent.physics.readers import read_run_card
+    from nsbi_agent.checkers.gate3_card_rules import check_cuts
     from nsbi_agent.workflow.card_preparation import run_card_text
     from nsbi_agent.workflow.parameters import build_review
     # 1. Explicit cut_decays=False overrides decay_cut_required for hadronic VBS (mmjj=250 vs mW=80 GeV)
@@ -322,3 +322,5 @@ def test_model_restriction_suffix_normalization_and_zero_xsec_routing(tmp_path, 
     assert res['repair_feedback']['check'] == 2
     assert res['repair_feedback']['record']['failed_checks'][0][0] == 'phase_space.zero_cross_section'
     assert any(a and a[0] == 'zero_cross_section_detected' for a, _ in events)
+    compiled = controller.build_graph()
+    assert any(edge.source == 'check_sample' and edge.target == 'plan_resolve' for edge in compiled.get_graph().edges)

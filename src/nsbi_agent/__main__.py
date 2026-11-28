@@ -5,24 +5,31 @@ import json
 from pathlib import Path
 
 from pydantic import ValidationError
-from nsbi_agent.artifact_readers import load_json
-from nsbi_agent.contracts import EnvironmentRequest, ToolError, ToolResult
-from nsbi_agent.tools.environment import inspect_environment
-from nsbi_agent.tools.spec import validate_spec
-from nsbi_agent.tools.card_validator import validate_cards
-from nsbi_agent.tools.sample import check_sample
-from nsbi_agent.tools.experience import check_experience
-from nsbi_agent.validation_contracts import CardValidationRequest, IntentRequest, SampleRequest, ExperienceRequest
+
+from nsbi_agent.checkers.contracts import (
+    CardValidationRequest, EnvironmentRequest, ExperienceRequest, IntentRequest, SampleRequest,
+    ToolError, ToolResult,
+)
+from nsbi_agent.checkers.gate1_environment import inspect_environment
+from nsbi_agent.checkers.gate2_spec import validate_spec
+from nsbi_agent.checkers.gate3_cards import validate_cards
+from nsbi_agent.checkers.gate4_sample import check_sample
+from nsbi_agent.physics.readers import load_json
 
 
 def environment_graph(request):
-    from nsbi_agent.graph import run_graph
+    from nsbi_agent.checkers.graph_entry import run_graph
     return run_graph(request)
 
 
 def request_graph(request):
-    from nsbi_agent.graph import run_spec_graph
+    from nsbi_agent.checkers.graph_entry import run_spec_graph
     return run_spec_graph(request)
+
+
+def check_experience(request):
+    from nsbi_agent.optional import experience
+    return experience.check_experience(request)
 
 
 COMMANDS = {

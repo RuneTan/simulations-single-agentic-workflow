@@ -38,6 +38,8 @@ def compute_product(name):
 
 
 def forbidden(path):
+    if path.is_relative_to('src/nsbi_agent/models'):
+        path = path.relative_to('src/nsbi_agent/models')
     for part in map(str.lower, path.parts):
         if (compute_product(part)
                 or part in BLOCKED or part.endswith(('.pem', '.key', '.p12', '.pfx', '.pyc'))
@@ -110,7 +112,7 @@ def cache_pins(archive, prefix):
             pins['backend_downloads/' + url.rsplit('/', 1)[-1]] = digest
     for lock, directory, package in [('backend_source.json', 'backend_downloads', 'madgraph'),
                                      ('official_model_sources.json', 'model_downloads', 'SMEFTsim')]:
-        data = json.loads(read(lock))
+        data = json.loads(read('setup/' + lock))
         pins[f"{directory}/{package}-{data['commit']}.tar.gz"] = data['archive_sha256']
     return pins
 

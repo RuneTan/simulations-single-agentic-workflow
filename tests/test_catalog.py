@@ -4,9 +4,9 @@ import shutil
 from pathlib import Path
 
 import pytest
-from nsbi_agent import model_store
-from nsbi_agent.catalog import CatalogError, load_catalog
-from nsbi_agent.tools.environment import PROJECT_ROOT
+from nsbi_agent.models import store as model_store
+from nsbi_agent.models.catalog import CatalogError, load_catalog
+from nsbi_agent.checkers.gate1_environment import PROJECT_ROOT
 
 
 def copy_official_default(tmp_path, monkeypatch):

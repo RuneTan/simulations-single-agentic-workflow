@@ -17,8 +17,8 @@ import unicodedata
 from pathlib import Path
 from typing import Any
 
-from nsbi_agent.decay_chain import parse_decay_chain
-from nsbi_agent.model_selection import select_identity, simulation_model_query
+from nsbi_agent.physics.decay_chain import parse_decay_chain
+from nsbi_agent.models.selection import select_identity, simulation_model_query
 from nsbi_agent.workflow.card_preparation import export_process, fill_parameter_card, run_card_text
 from nsbi_agent.workflow.jobs import JobManager, load_job
 from nsbi_agent.workflow.manual import MANUAL_STAGES, search_manual

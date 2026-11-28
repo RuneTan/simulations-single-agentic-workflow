@@ -2,9 +2,9 @@ import pyhepmc
 import pytest
 
 from nsbi_agent.workflow import shower
-from nsbi_agent.workflow.particle_analysis import histogram
-from nsbi_agent.catalog import load_catalog, reference_sm_inputs
-from nsbi_agent.ufo_catalog import electric_charges
+from nsbi_agent.optional.particle_analysis import histogram
+from nsbi_agent.models.catalog import load_catalog, reference_sm_inputs
+from nsbi_agent.models.catalog import electric_charges
 
 
 def test_ordered_tune_and_general_event_count():
@@ -46,7 +46,7 @@ def test_imported_model_defaults_and_exact_charge():
 
 
 def test_heavy_flavour_excludes_spin_digit_and_quarkonia():
-    from nsbi_agent.workflow.particle_analysis import has_open_heavy_flavour
+    from nsbi_agent.optional.particle_analysis import has_open_heavy_flavour
     assert has_open_heavy_flavour(515, 5)
     assert has_open_heavy_flavour(-541, 4)
     assert not has_open_heavy_flavour(225, 5)
@@ -55,7 +55,7 @@ def test_heavy_flavour_excludes_spin_digit_and_quarkonia():
 
 def test_hard_copy_chain_must_preserve_particle_identity():
     from types import SimpleNamespace
-    from nsbi_agent.workflow.particle_analysis import ParticleEvent
+    from nsbi_agent.optional.particle_analysis import ParticleEvent
     def particle(i, pid, status, parents=()):
         p = SimpleNamespace(id=i, pid=pid, status=status, parents=parents, children=[])
         for parent in parents:
@@ -74,7 +74,7 @@ def test_hard_copy_chain_must_preserve_particle_identity():
 
 def test_dressed_pair_ranking_uses_shared_ancestor_identity_and_signed_species():
     from types import SimpleNamespace
-    from nsbi_agent.workflow.particle_analysis import ParticleEvent, pdg_id
+    from nsbi_agent.optional.particle_analysis import ParticleEvent, pdg_id
     assert tuple(map(pdg_id, ('H', 'Higgs0', 'H0'))) == (25,25,25)
     assert (pdg_id('mu+'), pdg_id('t~')) == (-13, -6)
     def particle(barcode, species, *parents):
@@ -92,7 +92,7 @@ def test_dressed_pair_ranking_uses_shared_ancestor_identity_and_signed_species()
 
 def test_decay_tree_radiation_copies_and_secondary_branches():
     from types import SimpleNamespace
-    from nsbi_agent.workflow.decay_objects import (
+    from nsbi_agent.optional.decay_objects import (
         decay_products, direct_parents, stable_descendants, visible_decay_vector, weak_decay_products,
     )
     def particle(n, pid, status, *parents):
@@ -172,7 +172,7 @@ def test_particle_spectrum_sanity_rechecks_zero_selection_once(tmp_path, monkeyp
     assert calls['n'] == 2
 
 def test_structured_process_cannot_silently_drop_extra_physics():
-    from nsbi_agent.tools.spec import flat_process_field_error
+    from nsbi_agent.checkers.gate2_spec import flat_process_field_error
     from nsbi_agent.workflow.parameters import _input_errors
     flat = {'initial_state': ['e+', 'e-'], 'final_state': ['z'], 'kind': 'scattering'}
     assert flat_process_field_error(flat) is None
@@ -185,8 +185,8 @@ def test_structured_process_cannot_silently_drop_extra_physics():
 def test_particle_renderer_preserves_long_labels_and_writes_json(tmp_path, monkeypatch):
     import json
     from matplotlib.figure import Figure
-    from nsbi_agent.workflow import particle_analysis
-    from nsbi_agent.workflow.templates import analysis
+    from nsbi_agent.optional import particle_analysis
+    from nsbi_agent.optional import analysis_template as analysis
 
     observable = 'Dressed invariant mass [GeV] ' + 'with the specified final-state particle selection ' * 5
     selector = tmp_path / 'selector.py'

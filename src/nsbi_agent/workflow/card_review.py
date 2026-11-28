@@ -4,8 +4,8 @@ import json
 from pathlib import Path
 import re
 
-from nsbi_agent.artifact_readers import read_run_card, significant_lines
-from nsbi_agent.card_checks import CUT_FIELDS
+from nsbi_agent.physics.readers import read_run_card, significant_lines
+from nsbi_agent.checkers.gate3_card_rules import CUT_FIELDS
 from nsbi_agent.workflow.state import json_fingerprint
 
 

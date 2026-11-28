@@ -2,9 +2,8 @@
 from pathlib import Path
 import time
 
-from nsbi_agent.interaction.parameters import HELP as PARAMETER_HELP, edit_review
+from nsbi_agent.interaction.form_ui import HELP as PARAMETER_HELP, edit_review
 from nsbi_agent.interaction.tasks import create_task, list_tasks, save_answer, save_outputs, task_path
-from nsbi_agent.interaction.plot_questions import answer_question
 from nsbi_agent.workflow.model_client import ModelError
 from nsbi_agent.workflow import runner
 
@@ -98,6 +97,7 @@ def _plot_dialog(path, read, show):
             show('请输入关于当前样本的问题，或输入 /back、/quit。')
             continue
         try:
+            from nsbi_agent.optional.plot_questions import answer_question
             answer = answer_question(path, question, history)
         except (ModelError, OSError, ValueError) as error:
             show(f'本次问答未完成。数值表已保存。{error}')

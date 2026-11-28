@@ -10,7 +10,8 @@ import pyhepmc
 import pytest
 
 from nsbi_agent.interaction.tasks import save_answer
-from nsbi_agent.workflow import analysis, checks, graph, jobs, particle_analysis, runner, tools
+from nsbi_agent.optional import analysis_delivery as analysis, particle_analysis
+from nsbi_agent.workflow import checks, graph, jobs, runner, tools
 from nsbi_agent.workflow.state import PROJECT_ROOT, TaskStore, sha256_file
 from test_card_review import pending
 from test_sample_experience import sample_text

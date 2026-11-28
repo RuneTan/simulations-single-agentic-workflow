@@ -7,7 +7,7 @@ Regression for the two reader gaps found by the T0 real-task run:
 """
 import pytest
 
-from nsbi_agent.artifact_readers import banner_sections, read_run_card
+from nsbi_agent.physics.readers import banner_sections, read_run_card
 
 BANNER = """<LesHouchesEvents version="3.0">
 <header>

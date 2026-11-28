@@ -1,7 +1,7 @@
 import pytest
 
-from nsbi_agent.tools.spec import validate_spec
-from nsbi_agent.validation_contracts import IntentRequest
+from nsbi_agent.checkers.gate2_spec import validate_spec
+from nsbi_agent.checkers.contracts import IntentRequest
 
 
 def check(process, flavour='U35'):
@@ -81,7 +81,7 @@ def test_conserved_families_reject_a_wrong_neutrino_even_when_total_lepton_numbe
 
 
 def test_lepton_number_in_direct_scattering_is_checked_against_the_ufo(monkeypatch):
-    import nsbi_agent.tools.spec as spec
+    import nsbi_agent.checkers.gate2_spec as spec
     process = {'initial_state': ['u', 'u'], 'final_state': ['e+', 've', 'mu+', 'vm~', 'd', 'd']}
     assert any(e.code == 'LEPTON_NUMBER_MISMATCH' for e in check(process).errors)
     process['final_state'][3] = 'vm'

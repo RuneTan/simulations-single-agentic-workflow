@@ -18,8 +18,8 @@ import time
 from pathlib import Path
 
 from nsbi_agent.workflow.state import PROJECT_ROOT, TaskStore, task_path_allowed, utc_now
-from nsbi_agent.artifact_readers import parse_lha, read_run_card
-from nsbi_agent.card_checks import process_records
+from nsbi_agent.physics.readers import parse_lha, read_run_card
+from nsbi_agent.checkers.gate3_card_rules import process_records
 
 
 def cold_launch_signature(cwd, script, cards, timeout):

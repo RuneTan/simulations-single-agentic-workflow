@@ -311,10 +311,13 @@ def test_native_boson_cut_is_rebuilt_on_relocation(tmp_path):
 def repo(tmp_path):
     root = tmp_path / 'repo'
     scripts = root / 'scripts'
-    scripts.mkdir(parents=True)
-    for name in ('export_release.py', 'backend-requirements.txt', 'backend_source.json', 'official_model_sources.json'):
+    (scripts / 'setup').mkdir(parents=True)
+    for name in ('export_release.py', 'backend-requirements.txt', 'setup/backend_source.json', 'setup/official_model_sources.json'):
         shutil.copyfile(ROOT / 'scripts' / name, scripts / name)
     (scripts / 'setup.sh').write_text('archive_sha256=' + hashlib.sha256(b'pinned').hexdigest() + '\n')
+    model_package = root / 'src/nsbi_agent/models'
+    model_package.mkdir(parents=True)
+    (model_package / 'selection.py').touch()
     (root / 'uv.lock').write_text('lock\n')
     (root / 'alias').symlink_to('uv.lock')
     (root / '.gitignore').write_text('.cache\n.venv\n.env.local\n')
@@ -358,7 +361,8 @@ def test_release_reproduces_git_inventory(repo, tmp_path, dirty):
         names = {Path(entry.name).relative_to('nsbi-workflow-test').as_posix()
                  for entry in archive if not entry.isdir()}
         assert len(names) == manifest['source_file_count']
-        assert names == {'.gitignore', 'alias', 'uv.lock', *('scripts/' + p.name for p in (repo / 'scripts').iterdir())}
+        scripts = {p.relative_to(repo).as_posix() for p in (repo / 'scripts').rglob('*') if p.is_file()}
+        assert names == {'.gitignore', 'alias', 'uv.lock', 'src/nsbi_agent/models/selection.py', *scripts}
         assert archive.extractfile('nsbi-workflow-test/uv.lock').read() == (repo / 'uv.lock').read_bytes()
         assert archive.getmember('nsbi-workflow-test/alias').linkname == 'uv.lock'
     with tarfile.open(out / 'nsbi-workflow-test-offline-cache.tar.gz') as archive:

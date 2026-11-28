@@ -7,7 +7,7 @@
 重新执行并保存新的本地证据：
 
 ```bash
-./.venv/bin/python -I -B scripts/verify_ufo_runtime.py experiments/ufo_compatibility/runs/new-run
+./.venv/bin/python -I -B scripts/verify/verify_ufo_runtime.py experiments/ufo_compatibility/runs/new-run
 ```
 
 这是每个变体一个 SM 点的后端运行测试，其他过程与 EFT 点通过各自任务证据检验。

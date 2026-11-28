@@ -1,9 +1,9 @@
 import pytest
 
-from nsbi_agent.artifact_readers import read_run_card
-from nsbi_agent.card_checks import check_cuts, process_records
-from nsbi_agent.validation import Report
-from nsbi_agent.decay_chain import parse_decay_chain
+from nsbi_agent.physics.readers import read_run_card
+from nsbi_agent.checkers.gate3_card_rules import check_cuts, process_records
+from nsbi_agent.checkers.contracts import Report
+from nsbi_agent.physics.decay_chain import parse_decay_chain
 from nsbi_agent.workflow.card_preparation import UnsupportedCards, process_commands, run_card_text
 from nsbi_agent.workflow.jobs import cold_launch_signature, PROJECT_ROOT
 
@@ -116,7 +116,7 @@ def test_model_default_alias_can_be_replaced_before_its_first_use():
 
 
 def test_single_decay_parentheses_keep_the_local_order_and_do_not_flatten_nested_trees():
-    from nsbi_agent.workflow.analysis import sample_label
+    from nsbi_agent.physics.decay_chain import sample_label
     flat = 'e+ e- > h z QED=2, h > b b~ QED=1, z > mu+ mu- QED==1'
     wrapped = 'e+ e- > h z QED=2, (h > b b~) QED=1, (z > mu+ mu- QED==1)'
     assert parse_decay_chain(wrapped) == parse_decay_chain(flat)

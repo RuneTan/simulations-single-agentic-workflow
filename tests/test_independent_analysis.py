@@ -1,4 +1,4 @@
-"""Tests for the independent LHE analysis verifier (scripts/verify_analysis.py)."""
+"""Tests for the independent LHE analysis verifier (scripts/verify/verify_analysis.py)."""
 import gzip
 import json
 from pathlib import Path
@@ -8,7 +8,7 @@ import sys
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / 'scripts' / 'verify_analysis.py'
+SCRIPT = ROOT / 'scripts' / 'verify' / 'verify_analysis.py'
 sys.path.insert(0, str(SCRIPT.parent))
 import verify_analysis  # noqa: E402
 

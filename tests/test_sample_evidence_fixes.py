@@ -8,9 +8,10 @@ import subprocess
 
 import pytest
 
-from nsbi_agent.tools import sample, experience
-from nsbi_agent.tools.environment import PROJECT_ROOT
-from nsbi_agent.validation_contracts import SampleRequest, ExperienceRequest
+from nsbi_agent.checkers import gate4_sample as sample
+from nsbi_agent.optional import experience
+from nsbi_agent.checkers.gate1_environment import PROJECT_ROOT
+from nsbi_agent.checkers.contracts import SampleRequest, ExperienceRequest
 from test_sample_experience import sample_text, candidate
 
 

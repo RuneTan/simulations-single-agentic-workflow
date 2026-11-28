@@ -7,8 +7,9 @@ from pathlib import Path
 
 import pytest
 
-from nsbi_agent.catalog import CatalogError
-from nsbi_agent.workflow import checks, experience, jobs, runner, tools
+from nsbi_agent.models.catalog import CatalogError
+from nsbi_agent.workflow import checks, jobs, runner, tools
+from nsbi_agent.optional import experience
 from nsbi_agent.workflow.graph import TaskController
 from nsbi_agent.workflow.model_client import ModelConfig, Usage, load_project_credentials
 from nsbi_agent.workflow.state import PROJECT_ROOT, TaskStore, json_fingerprint
@@ -343,7 +344,7 @@ def test_unavailable_catalog_is_not_attributed_to_planning(monkeypatch):
     def unavailable_catalog(*args):
         raise CatalogError('CATALOG_UNAVAILABLE', 'catalog unreadable')
 
-    monkeypatch.setattr('nsbi_agent.tools.spec.load_catalog', unavailable_catalog)
+    monkeypatch.setattr('nsbi_agent.checkers.gate2_spec.load_catalog', unavailable_catalog)
     state = {'request': {'simulation': {'process': 'e+ e- > mu+ mu-'}}}
     assert not checks.request_spec_failed(state)
 

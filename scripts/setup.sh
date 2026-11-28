@@ -136,9 +136,9 @@ if [[ "$mode" == --all ]]; then
         .tools/bin/uv venv --no-project .tools/mg5-venv --python "$mg5_python"
     fi
     .tools/bin/uv pip sync --python .tools/mg5-venv/bin/python --require-hashes scripts/backend-requirements.txt
-    .venv/bin/python -I -B scripts/install_official_models.py
-    .venv/bin/python -I -B scripts/install_reference_model.py
-    .venv/bin/python -I -B scripts/install_backend.py
+    .venv/bin/python -I -B scripts/setup/install_official_models.py
+    .venv/bin/python -I -B scripts/setup/install_reference_model.py
+    .venv/bin/python -I -B scripts/setup/install_backend.py
     check_args=()
     if "$install_pythia8"; then
         setup_pythia8

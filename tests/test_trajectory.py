@@ -52,7 +52,7 @@ def test_full_tool_arguments_results_and_statistics(tmp_path):
 
 
 def test_massive_particle_pair(tmp_path):
-    from nsbi_agent.workflow.templates.analysis import read_events
+    from nsbi_agent.optional.analysis_template import read_events
     # Two particles at rest: the pair mass must include both rest masses.
     event = '''<LesHouchesEvents><init>
 2212 2212 6500 6500 0 0 0 0 3 1
@@ -110,7 +110,7 @@ def test_tool_batch_records_all_replies_before_next_call(tmp_path):
 
 
 def test_pair_template_requires_distinct_ids(tmp_path, monkeypatch):
-    from nsbi_agent.workflow.templates.analysis import main
+    from nsbi_agent.optional.analysis_template import main
     monkeypatch.chdir(tmp_path)
     (tmp_path / 'analysis_config.json').write_text(json.dumps({'event_file': 'unused', 'pair_pdg_ids': [25, 25]}))
     with pytest.raises(SystemExit, match='distinct integer PDG IDs'):

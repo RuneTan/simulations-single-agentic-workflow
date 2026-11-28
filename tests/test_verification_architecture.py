@@ -7,13 +7,13 @@ import subprocess
 import pytest
 
 from nsbi_agent import backend
-from nsbi_agent.catalog import load_catalog
-from nsbi_agent.contracts import EnvironmentRequest
-from nsbi_agent.graph import run_spec_graph
-from nsbi_agent.tools.card_validator import validate_cards
-from nsbi_agent.tools.environment import PROJECT_ROOT, inspect_environment
-from nsbi_agent.tools.spec import validate_spec
-from nsbi_agent.validation_contracts import CardValidationRequest, IntentRequest
+from nsbi_agent.models.catalog import load_catalog
+from nsbi_agent.checkers.contracts import EnvironmentRequest
+from nsbi_agent.checkers.graph_entry import run_spec_graph
+from nsbi_agent.checkers.gate3_cards import validate_cards
+from nsbi_agent.checkers.gate1_environment import PROJECT_ROOT, inspect_environment
+from nsbi_agent.checkers.gate2_spec import validate_spec
+from nsbi_agent.checkers.contracts import CardValidationRequest, IntentRequest
 
 
 def check(payload):

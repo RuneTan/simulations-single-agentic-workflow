@@ -1,24 +1,26 @@
 """Resolve an editable simulation request before any cards are prepared."""
-from pathlib import Path
+import math
 import re
 import unicodedata
+from pathlib import Path
 
-from nsbi_agent.artifact_readers import load_json, read_run_card
-from nsbi_agent.catalog import coefficient_names, load_catalog
-from nsbi_agent.model_selection import select_identity, simulation_model_query
-from nsbi_agent.model_store import inspect_local_model
-from nsbi_agent.order_checks import normalize_production_order
-from nsbi_agent.polarization import production_head, split_polarization, valid_me_frame
-from nsbi_agent.decay_chain import ORDER_SELECTOR, all_decays, external_legs, parse_decay_chain, process_channels
-from nsbi_agent.boson_cuts import cut_identity, selected_particles
-from nsbi_agent.tools.spec import (CONTRIBUTIONS, CUTS, PARTON_CUTS, PREDICTIONS, flat_process,
-                                   flat_process_field_error, reference_sm_inputs, validate_shower_options, validate_spec)
-from nsbi_agent.ufo_catalog import parameter_unit
-from nsbi_agent.validation import number
-from nsbi_agent.validation_contracts import IntentRequest
+from nsbi_agent.checkers.contracts import IntentRequest, number
+from nsbi_agent.checkers.gate2_spec import (
+    CONTRIBUTIONS, CUTS, PARTON_CUTS, PREDICTIONS, flat_process, flat_process_field_error,
+    reference_sm_inputs, validate_shower_options, validate_spec,
+)
+from nsbi_agent.models.catalog import coefficient_names, load_catalog, parameter_unit
+from nsbi_agent.models.selection import select_identity, simulation_model_query
+from nsbi_agent.models.store import inspect_local_model
+from nsbi_agent.physics.boson_cuts import cut_identity, selected_particles
+from nsbi_agent.physics.decay_chain import (
+    ORDER_SELECTOR, all_decays, external_legs, parse_decay_chain, process_channels,
+)
+from nsbi_agent.physics.orders import normalize_production_order
+from nsbi_agent.physics.polarization import production_head, split_polarization, valid_me_frame
+from nsbi_agent.physics.readers import load_json, read_run_card
 from nsbi_agent.workflow.shower import shower_commands
 from nsbi_agent.workflow.state import json_fingerprint
-from nsbi_agent.workflow.templates.analysis import mass_observable
 
 FIELDS = {
     'simulation.process': 'MadGraph 过程表达式（多通道可逐行或用字符串数组）或含 initial_state、final_state、multiparticles 的 JSON 对象。'
@@ -718,3 +720,40 @@ def _request(values):
     if shower.get('dipole_recoil') is True:
         shower['decays'] = shower_commands(shower)
     return request
+
+
+# The exported plot program also implements this convention so it can run standalone.
+def mass_observable(name):
+    """Accept a mass expression or a descriptive invariant-mass label."""
+    particle = r'(?:mu|tau|nu|gamma|[eℓlμτjbctudsγawzhg])(?:bar|[+~-])?'
+    pair = rf'(?:pair|{particle}\s*{particle})'
+    return isinstance(name, str) and bool(re.fullmatch(
+        rf'm(?:ass|({particle})\1(?:bar)?|_{pair}|\s*\({pair}\)|_?\{{{pair}\}})?'
+        r'|(?:dressed[\s_-]+)?(?:(?:pair|dilepton|dijet)[\s_-]+)?(?:invariant[\s_-]+)?mass'
+        r'|不变质量', name.strip(), re.I))
+
+
+def mass_settings(analysis):
+    observable = analysis.get('observable')
+    pair = analysis.get('pair_pdg_ids')
+    if pair is None and (observable is None or isinstance(observable, str) and observable.casefold() in ('m_ee', 'mee')):
+        pair = [11, -11]
+    electrons = pair in ([11, -11], [-11, 11])
+    return {'pair_pdg_ids': pair, 'observable': observable or ('m_ee' if electrons else 'm_pair'),
+            'bins': analysis.get('bins', 10),
+            'range_GeV': analysis.get('range_GeV', [66.0, 116.0] if electrons else None)}
+
+
+def standard_plot(analysis):
+    """Only dispatch to the template when it represents the entire requested analysis."""
+    if analysis.keys() - {'pair_pdg_ids', 'bins', 'range_GeV', 'observable'}:
+        return False
+    settings = mass_settings(analysis)
+    pair, bins, bounds = (settings[key] for key in ('pair_pdg_ids', 'bins', 'range_GeV'))
+    return (mass_observable(settings['observable'])
+            and isinstance(pair, list) and len(pair) == 2
+            and all(type(pid) is int for pid in pair) and pair[0] != pair[1]
+            and type(bins) is int and bins > 0
+            and isinstance(bounds, list) and len(bounds) == 2
+            and all(type(x) in (int, float) and math.isfinite(x) for x in bounds)
+            and bounds[0] < bounds[1])

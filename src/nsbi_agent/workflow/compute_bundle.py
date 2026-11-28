@@ -11,15 +11,15 @@ import subprocess
 import tempfile
 import time
 
-from nsbi_agent.artifact_readers import load_json, read_file, regular_path, significant_lines
+from nsbi_agent.physics.readers import load_json, read_file, regular_path, significant_lines
 from nsbi_agent.backend import backend_info
-from nsbi_agent.boson_cuts import install_boson_pt_hook, render_boson_pt_hook
-from nsbi_agent.card_checks import NATIVE_LO_PREAMBLE, process_records
-from nsbi_agent.model_selection import select_identity, simulation_model_query
-from nsbi_agent.tools.card_validator import validate_cards
-from nsbi_agent.tools.sample import check_sample
-from nsbi_agent.tools.spec import validate_spec
-from nsbi_agent.validation_contracts import CardValidationRequest, IntentRequest, SampleRequest
+from nsbi_agent.physics.boson_cuts import install_boson_pt_hook, render_boson_pt_hook
+from nsbi_agent.checkers.gate3_card_rules import NATIVE_LO_PREAMBLE, process_records
+from nsbi_agent.models.selection import select_identity, simulation_model_query
+from nsbi_agent.checkers.gate3_cards import validate_cards
+from nsbi_agent.checkers.gate4_sample import check_sample
+from nsbi_agent.checkers.gate2_spec import validate_spec
+from nsbi_agent.checkers.contracts import CardValidationRequest, IntentRequest, SampleRequest
 from nsbi_agent.workflow import card_preparation, shower, state
 
 CARDS = {'process_card': 'proc_card_mg5.dat', 'run_card': 'run_card.dat',

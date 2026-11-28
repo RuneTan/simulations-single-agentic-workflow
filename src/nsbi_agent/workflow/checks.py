@@ -12,14 +12,14 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
-from nsbi_agent.contracts import EnvironmentRequest
-from nsbi_agent.tools.card_validator import validate_cards
-from nsbi_agent.tools.environment import inspect_environment
-from nsbi_agent.tools.experience import check_experience
-from nsbi_agent.tools.sample import check_sample
-from nsbi_agent.tools.spec import validate_spec
-from nsbi_agent.validation_contracts import (CardPaths, CardValidationRequest,
-                                             ExperienceRequest, IntentRequest, SampleRequest)
+from nsbi_agent.checkers.contracts import (
+    CardPaths, CardValidationRequest, EnvironmentRequest, ExperienceRequest, IntentRequest,
+    SampleRequest,
+)
+from nsbi_agent.checkers.gate1_environment import inspect_environment
+from nsbi_agent.checkers.gate2_spec import validate_spec
+from nsbi_agent.checkers.gate3_cards import validate_cards
+from nsbi_agent.checkers.gate4_sample import check_sample
 from nsbi_agent.workflow.state import TaskStore, json_fingerprint, sha256_file, utc_now
 
 # Check number -> stable file prefix; one file per version is never overwritten.
@@ -120,6 +120,7 @@ def run_sample_check(store: TaskStore, state: dict, version: int, *, required_we
 def run_experience_check(store: TaskStore, payload: dict, version: int) -> dict:
     request = ExperienceRequest.model_validate(payload)
     started = time.time()
+    from nsbi_agent.optional.experience import check_experience
     result = check_experience(request)
     return _retain(store, 5, version, result, {'payload_sha256': json_fingerprint(payload)}, started)
 
@@ -213,3 +214,12 @@ def _retain(store: TaskStore, number: int, version: int, result, bindings: dict,
         'elapsed_s': record['elapsed_s'],
         'bindings': bindings,
     }
+
+
+def record_retrieval(store: TaskStore, query: dict, chosen: list) -> dict:
+    content = '\n\n'.join('Entry %s (score %s):\n%s' % (item['entry_sha256'], item['score'], item['lesson'])
+                          for item in chosen)
+    result = {'query': query, 'matched': chosen, 'content': content, 'retrieved_at': utc_now()}
+    store.event('experience_retrieved', query=query,
+                matched=[(item['entry_sha256'], item['score']) for item in chosen])
+    return result

@@ -11,8 +11,10 @@ import urllib.error
 import pytest
 
 from nsbi_agent import __main__ as cli
-from nsbi_agent.interaction import plot_questions, tasks
-from nsbi_agent.workflow import experience, jobs, model_client, runner, state, tools
+from nsbi_agent.optional import plot_questions
+from nsbi_agent.interaction import tasks
+from nsbi_agent.optional import experience
+from nsbi_agent.workflow import jobs, model_client, runner, state, tools
 from nsbi_agent.workflow.graph import TaskController
 from nsbi_agent.workflow.model_client import ModelClient, ModelConfig, ModelError
 from nsbi_agent.workflow.state import PROJECT_ROOT, TaskStore

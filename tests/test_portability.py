@@ -24,7 +24,8 @@ def test_tracked_sources_have_no_user_absolute_paths():
         paths = [path for path in root.iterdir() if path.is_file() and path.name != '.env.local']
         for source in ('src', 'scripts', 'tests', 'deploy', 'docs', 'examples', 'experiments'):
             for directory, dirs, files in os.walk(root / source):
-                dirs[:] = [name for name in dirs if name not in excluded]
+                dirs[:] = [name for name in dirs if name not in excluded
+                           or Path(directory, name) == root / 'src/nsbi_agent/models']
                 paths.extend(Path(directory) / name for name in files)
     user_path = re.compile(rb'(?<![\w./-])/(?:(?:home|Users)/[\w.-]+|root/)')
     offenders = []
@@ -57,7 +58,7 @@ def test_stage_commands_follow_current_project_root(monkeypatch, tmp_path):
     assert shlex.quote(str(root/'workspace/task1/attempts/001/cards.mg5')) in prepare
     assert shlex.quote(str(root/'workspace/task1/attempts/001/process')) in prepare
     assert shlex.quote(str(root/'scripts/mg5_run.sh')) + ' "$(pwd)" -f' in prepare
-    assert shlex.quote(str(root/'src/nsbi_agent/workflow/templates/analysis.py')) in analysis
+    assert shlex.quote(str(root/'src/nsbi_agent/optional/analysis_template.py')) in analysis
     assert shlex.quote(str(root/'.venv/bin/python')) in analysis
 
 
@@ -71,7 +72,7 @@ def test_compiler_inventory_uses_site_path(monkeypatch, tmp_path):
 
 
 def test_checkout_examples_are_self_contained():
-    subprocess.run([sys.executable, '-I', '-B', str(PROJECT_ROOT/'scripts/prepare_examples.py')],
+    subprocess.run([sys.executable, '-I', '-B', str(PROJECT_ROOT/'scripts/verify/prepare_examples.py')],
                    check=True, capture_output=True, text=True)
     for command, name in [('check-sample', 'check_sample'), ('validate-cards', 'check_existing_cards'),
                           ('check-experience', 'check_experience')]:
@@ -176,3 +177,35 @@ def test_shower_setup_checks_all_cached_sources_before_extraction(tmp_path, monk
             for tool, name in zip(('pythia8', 'hepmc', 'zlib', 'mg5amc_py8_interface'), list(archives)[1:]):
                 assert f'--{tool}_tarball={cache/name}' in install.split()
         (tmp_path/'checks').unlink()
+
+
+def test_default_particle_task_runs_without_optional_package(tmp_path, monkeypatch):
+    # Use a fresh interpreter so other tests cannot satisfy imports from sys.modules.
+    monkeypatch.setenv('NSBI_RUN_ROOT', str(tmp_path))
+    (tmp_path / 'memory/entries').mkdir(parents=True)
+    program = """
+import sys
+from pathlib import Path
+
+sys.modules['nsbi_agent.optional'] = None
+from nsbi_agent import __main__
+from nsbi_agent.interaction import terminal
+from nsbi_agent.workflow import runner
+from nsbi_agent.workflow.state import TaskStore, sha256_file
+
+store = TaskStore(Path.cwd())
+controller = runner.TaskController(store, None, {})
+allocated = controller.node_allocate({'user_request': 'generate particle-level events'})
+assert allocated['experience']['retrieval']['matched'] == []
+lhe = store.workspace / 'events.lhe'
+lhe.write_text('<LesHouchesEvents><init>1 1 5 5 0 0 0 0 3 1\\n2.5 0.1 1 10\\n</init></LesHouchesEvents>')
+hepmc = store.workspace / 'events.hepmc.gz'
+hepmc.touch()
+state = {'task_id': 't', 'request': {'simulation': {'stage': 'particle'}},
+         'job': {'expected_outputs': [str(lhe)]},
+         'shower': {'directory': str(store.workspace), 'hepmc_sha256': sha256_file(hepmc)}}
+result = controller.node_analyze_deliver(state)
+assert result['stage'] == 'done' and result['delivery']['plot_mode'] == 'hepmc_only'
+assert result['delivery']['init_processes'][0]['cross_section_pb'] == 2.5
+"""
+    subprocess.run([sys.executable, '-I', '-B', '-c', program], cwd=tmp_path, check=True)

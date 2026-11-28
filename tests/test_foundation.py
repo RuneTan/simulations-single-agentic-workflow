@@ -7,9 +7,9 @@ import subprocess
 import pytest
 from pydantic import ValidationError
 
-from nsbi_agent.contracts import EnvironmentRequest
-from nsbi_agent.graph import run_graph
-from nsbi_agent.tools.environment import PROJECT_ROOT, inspect_environment
+from nsbi_agent.checkers.contracts import EnvironmentRequest
+from nsbi_agent.checkers.graph_entry import run_graph
+from nsbi_agent.checkers.gate1_environment import PROJECT_ROOT, inspect_environment
 
 
 def request() -> EnvironmentRequest:

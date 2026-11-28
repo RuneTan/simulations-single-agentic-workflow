@@ -1,6 +1,6 @@
 # Simulations Single Agentic Workflow
 
-[English](README.md) · [架构与结果](docs/REVIEW.zh-CN.md) · [参数](docs/ParaList.zh-CN.md) · [检查器](docs/ToolList.zh-CN.md) · [Linux / Nikhef 部署](docs/DEPLOYMENT.zh-CN.md) · [实验](experiments/README.zh-CN.md)
+[English](README.md) · [架构](docs/ARCHITECTURE.zh-CN.md) · [结果](docs/REVIEW.zh-CN.md) · [参数](docs/ParaList.zh-CN.md) · [检查器](docs/ToolList.zh-CN.md) · [Linux / Nikhef 部署](docs/DEPLOYMENT.zh-CN.md) · [实验](experiments/README.zh-CN.md)
 
 一个 Agent 将自然语言物理请求转化为 MadGraph 仿真和分析。LangGraph 管理执行阶段与持久状态，五个独立脚本在对应交接处检查环境、请求、原生卡片、事件样本和经验条目。
 
@@ -49,7 +49,8 @@ chmod 600 .env.local
 | 位置 | 用途 |
 |---|---|
 | `src/nsbi_agent/workflow/` | LangGraph 阶段、模型客户端、工具、作业、状态与轨迹 |
-| `src/nsbi_agent/tools/` | 五个独立检查器 |
+| `src/nsbi_agent/checkers/` | 环境、请求、原生卡片和样本检查 |
+| `src/nsbi_agent/optional/` | 绘图、图表问答和经验入库（第 5 道检查） |
 | `src/nsbi_agent/interaction/` | 任务分配与交互提问 |
 | `scripts/` | 安装、后端启动与可复用验证 |
 | `tests/` | 模块化回归与小型独立测试样例 |
@@ -79,5 +80,5 @@ Python 依赖由 `uv.lock` 锁定。Agent 使用 Python 3.12.12，MadGraph 2.9.2
 对于带权单变量谱，可在任务 JSON 中附上 `{"particle_spectrum":{"edges":[0,20,40,60],"units":"GeV","counters":[]}}`。分析 Agent 编写物理选择函数，工作流逐事件运行它、记录上下溢，并用硬截面和名义权重绘制带统计误差的每箱截面。可用项目 Python 重放：
 
 ```bash
-python -m nsbi_agent.workflow.particle_analysis /path/to/analysis_config.json /path/to/selector.py
+python -m nsbi_agent.optional.particle_analysis /path/to/analysis_config.json /path/to/selector.py
 ```

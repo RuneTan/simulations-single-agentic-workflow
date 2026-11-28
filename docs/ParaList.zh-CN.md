@@ -45,9 +45,9 @@
 | production.renormalization_scale_GeV／factorization_scale_GeV | 正数，固定 μR／μF；μF 可给 null |
 | production.maxjetflavor／bwcutoff | 非负整数 jet flavour 上限／正数共振区宽度倍数 |
 
-完整名称、坐标、默认值和单位见[模型参数清单导出程序](../scripts/export_model_inventory.py)。各味方案 Wilson external 数为 general 2499、U35 85、MFV 130、top 275、topU3l 182；每种均有两种 EW 输入方案。
+完整名称、坐标、默认值和单位见[模型参数清单导出程序](../scripts/setup/export_model_inventory.py)。各味方案 Wilson external 数为 general 2499、U35 85、MFV 130、top 275、topU3l 182；每种均有两种 EW 输入方案。
 
-安装后导出：`./.venv/bin/python -I -B scripts/export_model_inventory.py .cache/model_inventory.json`。
+安装后导出：`./.venv/bin/python -I -B scripts/setup/export_model_inventory.py .cache/model_inventory.json`。
 
 官方十个 UFO 变体均通过 MadGraph 2.9.27 和 Python 3.10 的双轻子小样本验证。每个变体使用 SM 点生成 100 个事件。 [验证记录](../experiments/ufo_compatibility/summary.json)
 

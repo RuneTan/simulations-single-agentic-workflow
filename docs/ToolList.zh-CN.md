@@ -1,6 +1,6 @@
 # 独立检查器
 
-[English](ToolList.md) · [README](../README.zh-CN.md) · [架构](REVIEW.zh-CN.md) · [参数](ParaList.zh-CN.md)
+[English](ToolList.md) · [README](../README.zh-CN.md) · [架构](ARCHITECTURE.zh-CN.md) · [参数](ParaList.zh-CN.md)
 
 工作流自动调用以下五个模块，也可通过 CLI 独立检查已有文件。
 
@@ -21,7 +21,7 @@
 文件检查器使用绝对路径。下面的命令用当前仓库路径填充模板，并生成两个事件的样本检查报告：
 
 ```bash
-./.venv/bin/python -I -B scripts/prepare_examples.py
+./.venv/bin/python -I -B scripts/verify/prepare_examples.py
 ./run.sh validate-spec examples/request_sm.json
 ./run.sh validate-cards .cache/examples/check_existing_cards.json
 ./run.sh check-sample .cache/examples/check_sample.json
@@ -32,4 +32,4 @@
 
 ## 本地手册查询
 
-规划和制卡阶段可调用 `search_manual(query, section)`，限定 `commands`、`run_card`、`workflow` 或查询全部。关键词索引收录本机 MG5 2.9.27 的命令帮助、原生 LO 运行卡注册表，以及当前可编辑字段、切选映射和请求参数说明。每条结果标注出处。每次最多返回三段，共 2,400 字符；每个阶段保留最近三次的完整查询结果。题目、试跑记录和参考答案独立保存。用 `.tools/mg5-venv/bin/python scripts/build_mg5_manual.py` 可从固定版本重新导出 MG5 资料；授权文件位于 `docs/third_party/MadGraph-NCSA.txt`。
+规划和制卡阶段可调用 `search_manual(query, section)`，限定 `commands`、`run_card`、`workflow` 或查询全部。关键词索引收录本机 MG5 2.9.27 的命令帮助、原生 LO 运行卡注册表，以及当前可编辑字段、切选映射和请求参数说明。每条结果标注出处。每次最多返回三段，共 2,400 字符；每个阶段保留最近三次的完整查询结果。题目、试跑记录和参考答案独立保存。用 `.tools/mg5-venv/bin/python scripts/setup/build_mg5_manual.py` 可从固定版本重新导出 MG5 资料；授权文件位于 `docs/third_party/MadGraph-NCSA.txt`。

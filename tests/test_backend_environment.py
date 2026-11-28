@@ -9,10 +9,10 @@ import sys
 import pytest
 
 from nsbi_agent import backend
-from nsbi_agent.contracts import EnvironmentRequest
-from nsbi_agent.graph import run_graph
-from nsbi_agent.tools.card_validator import validate_cards
-from nsbi_agent.tools.environment import PROJECT_ROOT, inspect_environment
+from nsbi_agent.checkers.contracts import EnvironmentRequest
+from nsbi_agent.checkers.graph_entry import run_graph
+from nsbi_agent.checkers.gate3_cards import validate_cards
+from nsbi_agent.checkers.gate1_environment import PROJECT_ROOT, inspect_environment
 
 
 def backend_fixture(tmp_path):

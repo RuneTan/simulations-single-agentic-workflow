@@ -6,7 +6,7 @@ import math
 from pathlib import Path
 import re
 
-from nsbi_agent.card_checks import CUT_FIELDS
+from nsbi_agent.checkers.gate3_card_rules import CUT_FIELDS
 from nsbi_agent.workflow.parameters import FIELDS
 from nsbi_agent.workflow.state import PROJECT_ROOT
 
@@ -57,7 +57,7 @@ def entries():
     for name, description in FIELDS.items():
         yield "workflow", name, "workflow/parameters.py FIELDS", description
     for observable, (lower, upper) in CUT_FIELDS.items():
-        yield ("workflow", observable, "card_checks.py CUT_FIELDS",
+        yield ("workflow", observable, "checkers/gate3_card_rules.py CUT_FIELDS",
                f"simulation.generation.cuts observable {observable}: minimum uses {lower}; maximum uses {upper}.")
     docs = (PROJECT_ROOT / "docs/ParaList.md").read_text(encoding="utf-8").splitlines()
     section = ""

@@ -3,16 +3,16 @@ from pathlib import Path
 
 import pytest
 
-from nsbi_agent.artifact_readers import parse_lha, read_run_card
+from nsbi_agent.physics.readers import parse_lha, read_run_card
 from nsbi_agent.backend import backend_info
-from nsbi_agent.boson_cuts import render_boson_pt_hook
-from nsbi_agent.card_checks import check_cuts, check_run
-from nsbi_agent.catalog import load_catalog, reference_sm_inputs
-from nsbi_agent.decay_chain import external_legs, parse_decay_chain
-from nsbi_agent.tools.card_validator import validate_cards
-from nsbi_agent.tools.spec import flat_process, validate_spec
-from nsbi_agent.validation import Report
-from nsbi_agent.validation_contracts import CardValidationRequest, IntentRequest
+from nsbi_agent.physics.boson_cuts import render_boson_pt_hook
+from nsbi_agent.checkers.gate3_card_rules import check_cuts, check_run
+from nsbi_agent.models.catalog import load_catalog, reference_sm_inputs
+from nsbi_agent.physics.decay_chain import external_legs, parse_decay_chain
+from nsbi_agent.checkers.gate3_cards import validate_cards
+from nsbi_agent.checkers.gate2_spec import flat_process, validate_spec
+from nsbi_agent.checkers.contracts import Report
+from nsbi_agent.checkers.contracts import CardValidationRequest, IntentRequest
 from nsbi_agent.workflow import card_preparation as native
 from nsbi_agent.workflow.parameters import _request, build_review
 from test_verification_architecture import card_case, decay_card_case
