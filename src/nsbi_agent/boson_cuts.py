@@ -4,10 +4,10 @@ from collections import Counter
 from functools import lru_cache
 from pathlib import Path
 
-from nsbi_agent.artifact_readers import read_file
+from nsbi_agent.artifact_readers import read_file, significant_lines
 from nsbi_agent.backend import backend_info
 from nsbi_agent.model_store import inspect_local_model
-from nsbi_agent.decay_chain import parse_decay_chain
+from nsbi_agent.decay_chain import parse_decay_chain, process_channels
 from nsbi_agent.polarization import split_polarization
 from nsbi_agent.ufo_catalog import declarations
 from nsbi_agent.validation import number
@@ -43,6 +43,16 @@ def selected_particles(model):
     return _particle_table((Path(local['ufo_path']) / 'particles.py').read_text())
 
 
+def native_aliases(massless_bottom=False):
+    path = Path(backend_info()['path']) / 'input/multiparticles_default.txt'
+    aliases = {name.strip(): members.split() for name, members in
+               (line.split('=', 1) for line in significant_lines(path.read_text()))}
+    if massless_bottom:
+        for name in ('p', 'j'):
+            aliases[name].extend(['b', 'b~'])
+    return aliases
+
+
 def _legs(words):
     names = [split_polarization(word)[0] for word in words]
     if not names or not all(LEG.fullmatch(name) for name in names):
@@ -71,24 +81,47 @@ def _topology(process):
     return production, decays
 
 
-def boson_pt_targets(cuts, process, particles):
+def leg_pdgs(name, aliases, particles, parents=()):
+    if name in aliases and name not in parents:
+        return {pdg for member in aliases[name] for pdg in leg_pdgs(member, aliases, particles, (*parents, name))}
+    if name in particles:
+        return {particles[name][0]}
+    if re.fullmatch(r'-?\d+', name):
+        return {int(name)}
+    raise ValueError(f'Cannot resolve external leg {name}')
+
+
+def boson_pt_targets(cuts, process, particles, aliases=None):
     """Resolve each selected stable or direct two-body boson to unambiguous PDG legs."""
     relevant = [cut for cut in cuts if cut.get('observable') == BOSON_PT]
     if not relevant:
         return {}
+    channels = process_channels(process)
+    if len(channels) > 1:
+        targets = boson_pt_targets(cuts, channels[0], particles, aliases)
+        match_card_targets(targets, channels, cuts, particles, aliases)
+        return targets
+    process = channels[0]
+    if aliases is None and isinstance(process, dict):
+        aliases = process.get('multiparticles', {})
     production, decays = _topology(process)
     external = [daughter for leg in production for daughter in decays.get(leg, [leg])]
-    if any(name not in particles for name in external):
-        raise ValueError('boson_pt needs explicit final-state particles, without multiparticle aliases')
-    counts = Counter(particles[name][0] for name in external)
+    if aliases is None:
+        aliases = native_aliases() if any(leg not in particles for leg in external) else {}
+    counts = Counter()
+    for leg in external:
+        counts.update(leg_pdgs(leg, aliases, particles))
     targets = {}
     for cut in relevant:
         _, name = cut_identity(cut)
         if name not in particles or particles[name][1] <= 0 or particles[name][1] % 2 == 0:
             raise ValueError(f'boson_pt particle {name} must be a boson in the selected model')
-        if production.count(name) != 1:
+        if (production.count(name) != 1 or name in aliases or any(
+                particles[name][0] in leg_pdgs(leg, aliases, particles) for leg in production if leg != name)):
             raise ValueError(f'boson_pt particle {name} must appear exactly once in production')
         daughters = decays.get(name, [name])
+        if any(daughter not in particles or daughter in aliases for daughter in daughters):
+            raise ValueError('boson_pt needs explicit target daughters, without multiparticle aliases')
         ids = tuple(sorted(particles[daughter][0] for daughter in daughters))
         if len(ids) not in {1, 2} or any(counts[pdg] != 1 for pdg in ids):
             repeated = ', '.join(f'{leg} ({counts[particles[leg][0]]} occurrences)'
@@ -106,11 +139,11 @@ def boson_pt_targets(cuts, process, particles):
     return targets
 
 
-def match_card_targets(targets, channels, cuts, particles):
+def match_card_targets(targets, channels, cuts, particles, aliases=None):
     if not channels or len(set(map(str.strip, channels))) != len(channels):
         raise ValueError('boson_pt requires a single executed copy of each distinct production channel')
     for channel in channels:
-        actual = boson_pt_targets(cuts, channel, particles)
+        actual = boson_pt_targets(cuts, channel, particles, aliases)
         if actual != targets:
             raise ValueError('boson_pt legs in the native card differ from the confirmed process')
 
@@ -192,8 +225,8 @@ def install_boson_pt_hook(request, cwd, model):
     targets = boson_pt_targets(cuts, simulation['process'], particles)
     from nsbi_agent.card_checks import process_records
     proc = cwd / 'Cards' / 'proc_card_mg5.dat'
-    _, channels, _, _ = process_records(read_file(str(proc))[0])
-    match_card_targets(targets, channels, cuts, particles)
+    _, channels, aliases, _ = process_records(read_file(str(proc))[0])
+    match_card_targets(targets, channels, cuts, particles, aliases)
     backend = Path(backend_info()['path']) / 'Template/LO/SubProcesses/dummy_fct.f'
     stock = backend.read_text()
     hook = cwd / 'SubProcesses' / 'dummy_fct.f'

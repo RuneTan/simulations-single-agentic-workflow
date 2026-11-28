@@ -98,7 +98,8 @@ def test_lepton_number_in_direct_scattering_is_checked_against_the_ufo(monkeypat
     'p p > z h, h > e+ ve vm',
     'p p > w+ z [QCD], w+ > e+ vm',
 ])
-def test_defer_alias_nested_many_body_and_loop_syntax(process):
+def test_vertex_coverage_with_nested_or_unresolved_syntax(process):
     result = check(process)
     assert result.status == 'needs_review', result.model_dump()
-    assert not any(item.name.startswith('process.decay_vertices') for item in result.checks)
+    vertices = [item for item in result.checks if item.name.startswith('process.decay_vertices')]
+    assert len(vertices) == (2 if '(t >' in process else 0)

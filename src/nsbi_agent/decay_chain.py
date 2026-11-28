@@ -17,10 +17,66 @@ _WRAPPED_CLAUSE = re.compile(
 _INNER_DECAY = re.compile(rf',\s*\((?P<body>[^()]*)\)(?P<orders>(?:\s*{ORDER_SELECTOR.pattern})*)\s*(?=[,)]|$)')
 
 
+def process_aliases(process):
+    if isinstance(process, dict):
+        return {k.strip().lower(): [m.lower() for m in v]
+                for k, v in (process.get('multiparticles') or {}).items()
+                if isinstance(k, str) and isinstance(v, list) and all(isinstance(m, str) for m in v)}
+    lines = (process if isinstance(process, list)
+             else process.splitlines() if isinstance(process, str) else [])
+    aliases = {}
+    for item in lines:
+        if not isinstance(item, str):
+            continue
+        stripped = item.strip()
+        if stripped.lower().startswith('define '):
+            name, sep, rhs = stripped[7:].partition('=')
+            name, members = name.strip().lower(), rhs.strip().lower().split()
+            if not sep or not name or not members or name in members:
+                raise ValueError(f'Invalid multiparticle definition: {stripped}')
+            aliases[name] = members
+    return aliases
+
+
+def process_channels(process):
+    if isinstance(process, list):
+        raw = [item.strip() if isinstance(item, str) else item for item in process]
+    elif isinstance(process, str):
+        raw = [line.strip() for line in process.splitlines() if line.strip()]
+    else:
+        return [process]
+    channels = []
+    for item in raw:
+        if isinstance(item, str):
+            if not item or item.lower().startswith('define '):
+                continue
+        channels.append(item)
+    return channels
+
+
 class ProcessClause(NamedTuple):
     initial_state: tuple[str, ...]
     final_state: tuple[str, ...]
     selectors: dict[str, tuple[int, str]]
+    qualifiers: str = ''
+    children: tuple = ()
+
+
+def clause_key(clause):
+    return (clause.initial_state, tuple(sorted(clause.final_state)), clause.qualifiers,
+            tuple(sorted(clause.selectors.items())), tuple(clause_key(c) for c in clause.children))
+
+
+def channel_key(process, *, reverse_initial=False):
+    text = (' '.join(process['initial_state']) + ' > ' + ' '.join(process['final_state'])
+            if isinstance(process, dict) else process)
+    parsed = parse_decay_chain(text, nested=True) if isinstance(text, str) else None
+    if parsed is None:
+        return None
+    head, decays = parsed
+    initial = head.initial_state[::-1] if reverse_initial else head.initial_state
+    return (initial, tuple(sorted(head.final_state)), head.qualifiers,
+            tuple(sorted(head.selectors.items())), tuple(clause_key(d) for d in decays))
 
 
 def has_squared_decay_order(selectors):
@@ -42,27 +98,38 @@ def parse_clause(text):
     if expression.count('>') != 1:
         return None
     left, right = expression.split('>')
+    right, *suffix = re.split(r'(?=[/$])', right, maxsplit=1)
+    qualifiers = ' '.join(suffix[0].lower().split()) if suffix else ''
+    if qualifiers and not re.fullmatch(r'(?:(?:\$\$?|/)\s+[a-z0-9_+~-]+(?:\s+[a-z0-9_+~-]+)*\s*)+', qualifiers):
+        return None
     if not (_LEGS.fullmatch(left) and _LEGS.fullmatch(right)):
         return None
     try:
         initial, final = (tuple(map(normalize_particle, re.findall(_LEG, side))) for side in (left, right))
     except ValueError:
         return None
-    return ProcessClause(initial, final, selectors)
+    return ProcessClause(initial, final, selectors, qualifiers)
 
 
-def parse_decay_chain(value):
-    """Read production and direct decays, deferring nested or unsupported syntax."""
+def parse_decay_chain(value, *, nested=False):
+    """Read local order selectors and optionally one level of parenthesized decay trees."""
     if not isinstance(value, str):
         return None
     pending = value.strip()
     clauses = []
     while pending:
         match = _WRAPPED_CLAUSE.match(pending)
-        if match is None:
+        if match is None and nested and clauses:
+            match = re.match(r'\s*\(([^()]*)\)\s*(?=,|$)', pending)
+            subtree = parse_decay_chain(match[1]) if match else None
+            if subtree is None or not subtree[1]:
+                return None
+            clause = subtree[0]._replace(children=subtree[1])
+        elif match:
+            text = match['bare'] if match['bare'] is not None else match['inside'] + ' ' + match['orders']
+            clause = parse_clause(text)
+        else:
             return None
-        text = match['bare'] if match['bare'] is not None else match['inside'] + ' ' + match['orders']
-        clause = parse_clause(text)
         if clause is None:
             return None
         clauses.append(clause)
@@ -74,6 +141,10 @@ def parse_decay_chain(value):
     if not clauses or any(len(clause.initial_state) != 1 for clause in clauses[1:]):
         return None
     return clauses[0], tuple(clauses[1:])
+
+
+def all_decays(decays):
+    return tuple(node for decay in decays for node in (decay, *decay.children))
 
 
 def external_legs(process):

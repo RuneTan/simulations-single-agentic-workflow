@@ -25,7 +25,23 @@ TUNE = (
     'BeamRemnants:primordialKThard = 1.88',
     'MultipartonInteractions:pT0Ref = 2.09',
     'MultipartonInteractions:alphaSvalue = 0.126',
+    'PDF:pSet = 13',
+    'ColourReconnection:range = 1.71',
+    'SpaceShower:rapidityOrderMPI = on',
+    'ParticleDecays:limitTau0 = on',
+    'ParticleDecays:tau0Max = 10.0',
+    'TimeShower:recoilStrategyRF = 1',
+    'StringFragmentation:stopMass = 1.0',
 )
+
+
+def shower_commands(options):
+    commands = options.get('decays', [])
+    if options.get('dipole_recoil') is True and isinstance(commands, list) and all(
+            isinstance(cmd, str) and cmd.partition('=')[0].strip().lower() != 'spaceshower:dipolerecoil'
+            for cmd in commands):
+        return ['SpaceShower:dipoleRecoil = on', *commands]
+    return commands
 
 
 def validate_options(commands, seed):
@@ -33,10 +49,10 @@ def validate_options(commands, seed):
         raise ValueError("Invalid Pythia random seed")
     if not isinstance(commands, (list, tuple)) or not all(
         isinstance(command, str) and re.fullmatch(
-            r"[0-9]+:(?:onMode|onIfAny|onIfAll|onIfMatch|mayDecay) *=[ ]*(?:on|off|[-0-9]+(?: +[-0-9]+)*)",
+            r"SpaceShower:dipoleRecoil *= *(?:on|off)|[0-9]+:(?:onMode|onIfAny|onIfAll|onIfMatch|mayDecay) *=[ ]*(?:on|off|[-0-9]+(?: +[-0-9]+)*)",
             command, re.I) for command in commands
     ):
-        raise ValueError("Expected a list of single-line Pythia particle decay commands")
+        raise ValueError("Expected a list of single-line Pythia decay or dipole recoil commands")
 
 
 def read_text(path):
@@ -52,7 +68,7 @@ def settings(commands, seed, events):
         "HadronLevel:Decay = on", "JetMatching:merge = off", "JetMatching:setMad = off",
         "SysCalc:fullCutVariation = off", "Random:setSeed = on", f"Random:seed = {seed}",
         f"Main:numberOfEvents = {events}", "HEPMCoutput:file = events.hepmc",
-        "HEPMCoutput:scaling = 1.e9", "Beams:frameType = 4", "Check:epTolErr = 0.01",
+        "HEPMCoutput:scaling = 1.e9", "Beams:frameType = 4", "Check:epTolErr = 1e-4",
         *commands, "LHEFInputs:nSubruns = 1", "Main:subrun = 0",
         "Beams:LHEF = input.lhe.gz",
     ]
@@ -99,7 +115,7 @@ def run(case_id, commands, lhe, output, events, seed=DEFAULT_SEED):
         env["LD_LIBRARY_PATH"] = str(tools / "lib") + (":" + env["LD_LIBRARY_PATH"] if env.get("LD_LIBRARY_PATH") else "")
         with (work / "shower.log").open("wb") as log:
             subprocess.run([interface / "MG5aMC_PY8_interface", card.name], cwd=work, env=env,
-                           check=True, stdout=log, stderr=subprocess.STDOUT, timeout=900)
+                           check=True, stdout=log, stderr=subprocess.STDOUT, timeout=max(900, events // 2))
         log_text = (work / "shower.log").read_text(errors="replace")
         totals = re.findall(r"\|\s*sum\s*\|\s*(\d+)\s+(\d+)\s+(\d+)\s*\|", log_text)
         output_file = work / "events.hepmc"
@@ -124,6 +140,8 @@ def run(case_id, commands, lhe, output, events, seed=DEFAULT_SEED):
         output_file.unlink()
         (work / "input.lhe.gz").unlink()
         record = dict(case_id=case_id, pythia=version, interface=interface_version,
+                      warnings_errors={message.strip(): int(count) for count, message in
+                                       re.findall(r"^ *\| +(\d+) +((?:Warning|Error)\b[^|\n]+)\|", log_text, re.M)},
                       hard_events=n_hard, tried=tried, selected=selected, accepted=accepted,
                       hepmc_events=records, shower_seed=seed, lhe_sha256=sha(lhe),
                       hepmc_sha256=sha(compressed), card_sha256=sha(card), log_sha256=sha(work / "shower.log"))

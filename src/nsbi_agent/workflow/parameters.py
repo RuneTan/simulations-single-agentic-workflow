@@ -4,30 +4,32 @@ import re
 import unicodedata
 
 from nsbi_agent.artifact_readers import load_json, read_run_card
-from nsbi_agent.catalog import coefficient_names, load_catalog, reference_sm_inputs
+from nsbi_agent.catalog import coefficient_names, load_catalog
 from nsbi_agent.model_selection import select_identity, simulation_model_query
+from nsbi_agent.model_store import inspect_local_model
 from nsbi_agent.order_checks import normalize_production_order
 from nsbi_agent.polarization import production_head, split_polarization, valid_me_frame
-from nsbi_agent.decay_chain import ORDER_SELECTOR, external_legs, parse_decay_chain
+from nsbi_agent.decay_chain import ORDER_SELECTOR, all_decays, external_legs, parse_decay_chain, process_channels
 from nsbi_agent.boson_cuts import cut_identity, selected_particles
 from nsbi_agent.tools.spec import (CONTRIBUTIONS, CUTS, PARTON_CUTS, PREDICTIONS, flat_process,
-                                   flat_process_field_error, validate_shower_options, validate_spec)
+                                   flat_process_field_error, reference_sm_inputs, validate_shower_options, validate_spec)
 from nsbi_agent.ufo_catalog import parameter_unit
 from nsbi_agent.validation import number
 from nsbi_agent.validation_contracts import IntentRequest
+from nsbi_agent.workflow.shower import shower_commands
 from nsbi_agent.workflow.state import json_fingerprint
 from nsbi_agent.workflow.templates.analysis import mass_observable
 
 FIELDS = {
-    'simulation.process': 'MadGraph 过程字符串或含 initial_state、final_state、multiparticles 的 JSON 对象。'
+    'simulation.process': 'MadGraph 过程表达式（多通道可逐行或用字符串数组）或含 initial_state、final_state、multiparticles 的 JSON 对象。'
     '极化用原生标记，例如 z{0} 指纵向，w+{T} 指横向求和。',
     'simulation.model.restriction': '实际限制卡名称，例如 full',
     'simulation.eft.terms': 'EFT 贡献：' + ', '.join(sorted(CONTRIBUTIONS | PREDICTIONS)),
     'simulation.eft.coefficients': 'Wilson 系数覆盖值，例如 {"cHW": 1}',
     'simulation.eft.cutoff_GeV': 'EFT 截断尺度 Λ（GeV）',
     'simulation.eft.propagator_corrections': '传播子修正：excluded 或 linearized',
-    'production.qcd_order': 'QCD 振幅阶：非负整数表示上限，{"mode":"exact","value":0} 表示恰为 0，null 表示不限阶',
-    'production.qed_order': 'QED 振幅阶：非负整数表示上限，{"mode":"exact","value":6} 表示恰为 6，null 表示不限阶',
+    'production.qcd_order': 'QCD 振幅阶：非负整数表示上限（对应 MadGraph 语法 QCD=n 或 QCD<=n），仅当显式写 QCD==n 或要求“恰为”时用 {"mode":"exact","value":n}，null 表示不限阶',
+    'production.qed_order': 'QED 振幅阶：非负整数表示上限（对应 MadGraph 语法 QED=n 或 QED<=n），仅当显式写 QED==n 或要求“恰为”时用 {"mode":"exact","value":n}，null 表示不限阶',
     'simulation.generation.beam_energies_GeV': '两束各自的能量（GeV），例如 [6500, 6500]',
     'simulation.generation.beam_types': '两个 MadGraph lpp 整数，例如 [1, 1] 表示 pp',
     'simulation.generation.pdf': 'PDF，例如 {"label":"nn23lo1","set_id":230000}，无 PDF 用 null',
@@ -54,8 +56,11 @@ FIELDS = {
     'simulation.reweighting': '重加权点数组 [{weight_id, contribution, coefficients}]',
     'simulation.stage': '交付层级：parton 或 particle（Pythia shower 和强子化）',
     'simulation.generation.reverse_beams': '额外生成交换两个入射粒子后的硬通道（布尔值）',
+    'simulation.generation.cut_decays': '是否将生成级切选作用于衰变产物（布尔值，默认自动；若仅切选产生级喷注如 mmjj 而强子衰变不应被切选则设为 false）',
+    'simulation.shower.dipole_recoil': 'VBS/VBF/WW shower 的 dipole recoil 开关（布尔值，默认 false）',
+    'production.dynamical_scale_choice': '动态尺度选择（整数 -1、1、2、3 或 4）',
     'simulation.shower.seed': 'Pythia 独立随机种子，1 至 900000000',
-    'simulation.shower.decays': '逐条列出所需 Pythia 粒子衰变开关，默认空列表',
+    'simulation.shower.decays': 'Pythia 衰变命令，可显式指定 SpaceShower:dipoleRecoil，默认空列表',
     'production.renormalization_scale_GeV': '固定 μR（GeV），null 表示使用动态尺度',
     'production.factorization_scale_GeV': '固定 μF（GeV），null 表示使用动态尺度',
     'production.maxjetflavor': '最高 jet flavour（非负整数）',
@@ -247,11 +252,41 @@ def _merge_cuts(form_cuts, text_cuts):
     return form_choice, text_choice, form_disputed, text_disputed
 
 
+def _normalize_model_restriction(fields):
+    raw_id = fields.get(MODEL + 'model_id')
+    if not isinstance(raw_id, str) or '-' not in raw_id:
+        return fields
+    base, _, suffix = raw_id.rpartition('-')
+    if not base or not suffix or not re.fullmatch(r'[A-Za-z0-9_]+', suffix):
+        return fields
+    current_restriction = fields.get(MODEL + 'restriction')
+    if current_restriction not in (None, 'default', suffix):
+        return fields
+    probe = {k.removeprefix(MODEL): v for k, v in fields.items() if k.startswith(MODEL)}
+    probe['model_id'] = base
+    try:
+        query = simulation_model_query(probe)
+        identity = select_identity(query)
+        registry = 'official_registry.json' if query.collection == 'official' else 'registry.json'
+        local = inspect_local_model(identity['model_id'], identity['version'], registry_name=registry)
+    except Exception:
+        return fields
+    allowed = (suffix == 'full' and query.collection != 'builtin') or f'restrict_{suffix}.dat' in local['files']
+    if not allowed:
+        return fields
+    normalized = dict(fields)
+    normalized[MODEL + 'model_id'] = base
+    normalized[MODEL + 'restriction'] = suffix
+    if base == 'sm':
+        normalized.setdefault(MODEL + 'collection', 'builtin')
+    return normalized
+
+
 def build_review(entered, extracted, kept, seed, *, check_physics=True, include_reference_inputs=False,
                  user_statements=(), inherited_orders=()):
     """Merge explicit values before resolving defaults and missing choices."""
-    entered = _with_dimensionless_cut_units(entered)
-    extracted = _with_dimensionless_cut_units(extracted)
+    entered = _normalize_model_restriction(_with_dimensionless_cut_units(entered))
+    extracted = _normalize_model_restriction(_with_dimensionless_cut_units(extracted))
     if 'all_final_state' in (entered.get('production.me_frame'), extracted.get('production.me_frame')):
         legs = external_legs(entered.get('simulation.process', extracted.get('simulation.process')))
         # Resolve symbolic frames before comparing a manual list with text extraction.
@@ -323,10 +358,15 @@ def build_review(entered, extracted, kept, seed, *, check_physics=True, include_
             values[key], sources[key] = value, source
 
     references = {}
+    massless_b = False
     try:
         identity, catalog = selected_model(values)
+        ref_sm = reference_sm_inputs(catalog, values.get(MODEL + 'restriction'))
         if include_reference_inputs:
-            references = reference_sm_inputs(catalog, values.get(MODEL + 'restriction'))
+            references = ref_sm
+        sm_inputs_map = values.get('simulation.sm_inputs') if isinstance(values.get('simulation.sm_inputs'), dict) else {}
+        massless_b = (identity.get('model_id') == 'sm'
+                      and sm_inputs_map.get('MB', ref_sm.get('MB')) == 0)
         for key, value in identity.items():
             default(MODEL + key, value, MODEL_DEFAULT)
         if 'LambdaSMEFT' in catalog['parameters']:
@@ -344,15 +384,22 @@ def build_review(entered, extracted, kept, seed, *, check_physics=True, include_
         re.match(r'^\s*(?:generate|add\s+process)\b', raw_process, re.IGNORECASE)
     )
     process = None if has_command_prefix else flat_process(raw_process)
-    implicit_p = (process and 'p' in process['initial_state'] + process['final_state']
-                  and 'p' not in process['multiparticles'])
-    if include_reference_inputs or implicit_p:
+    legs_flat = process['initial_state'] + process['final_state'] if process else []
+    implicit_p = bool(process and 'p' in legs_flat and 'p' not in process['multiparticles'])
+    implicit_j = bool(process and 'j' in legs_flat and 'j' not in process['multiparticles'])
+    if include_reference_inputs or implicit_p or implicit_j:
         defining_line = next(line for line in (TEMPLATES / 'proc_card.mg5').read_text().splitlines()
                              if line.startswith('define p ='))
         p_members = defining_line.split('=', 1)[1].split()
+        if massless_b:
+            p_members = [*p_members, *(m for m in ('b', 'b~') if m not in p_members)]
         if implicit_p:
-            process['multiparticles']['p'] = p_members
+            process['multiparticles']['p'] = list(p_members)
             sources['simulation.process'] += ' + proc_card.mg5 的 p 定义'
+        if implicit_j:
+            process['multiparticles']['j'] = list(p_members)
+            if not implicit_p:
+                sources['simulation.process'] += ' + proc_card.mg5 的 j 定义'
     if process:
         values['simulation.process'] = process
 
@@ -422,12 +469,12 @@ def build_review(entered, extracted, kept, seed, *, check_physics=True, include_
                     missing['simulation.process'] = (
                         '请在过程对象的 multiparticles 中定义所用别名。')
         if not (errors or missing):
-            process = values['simulation.process']
-            errors.extend(_polarization_coverage(user_statements, process, identity))
-            errors.extend(_requested_decay_orders(user_statements, process))
-            if 'analysis.plot_request' not in values and values.get('simulation.stage') == 'parton' and (
-                    'analysis.pair_pdg_ids' in entered or 'analysis.pair_pdg_ids' in extracted):
-                errors.extend(_pair_coverage(process, values['analysis.pair_pdg_ids'], identity))
+            for process in process_channels(values['simulation.process']):
+                errors.extend(_polarization_coverage(user_statements, process, identity))
+                errors.extend(_requested_decay_orders(user_statements, process))
+                if 'analysis.plot_request' not in values and values.get('simulation.stage') == 'parton' and (
+                        'analysis.pair_pdg_ids' in entered or 'analysis.pair_pdg_ids' in extracted):
+                    errors.extend(_pair_coverage(process, values['analysis.pair_pdg_ids'], identity))
     review = {'values': values, 'sources': sources, 'missing': missing, 'conflicts': conflicts,
               'errors': errors, 'request': request}
     if include_reference_inputs:
@@ -458,7 +505,7 @@ def _pair_coverage(process, pair, model):
 
 def _requested_decay_orders(statements, process):
     """Check explicit common per-decay limits, including an order inherited from the preceding phrase."""
-    chain = parse_decay_chain(process)
+    chain = parse_decay_chain(process, nested=True)
     if not chain and not isinstance(process, dict):
         return []
     words = 'zero one two three four five six seven eight nine ten'.split()
@@ -489,7 +536,7 @@ def _requested_decay_orders(statements, process):
                 if not chain or not chain[1]:
                     return [f'simulation.process: the user specified a {name} order in every decay, '
                             'but the process has no decay clauses. Put the requested decays in the process string.']
-                for clause in chain[1]:
+                for clause in all_decays(chain[1]):
                     got = clause.selectors.get(name)
                     if got != (n, mode) and not (n == 0 and got and got[0] == 0):
                         legs = ' '.join((*clause.initial_state, '>', *clause.final_state))
@@ -547,11 +594,12 @@ def _input_errors(values):
     process = values.get('simulation.process')
     if error := flat_process_field_error(process):
         errors.append('simulation.process: ' + error)
+    channels = process_channels(process)
     if 'simulation.process' in values and not (
-        isinstance(process, dict) or isinstance(process, str) and process.strip()
+        isinstance(process, dict) or channels and all(isinstance(ch, str) and ch.strip() for ch in channels)
     ):
         errors.append('simulation.process 需要过程字符串或 JSON 对象。')
-    if isinstance(process, str) and re.match(r'^\s*(?:generate|add\s+process)\b', process, re.IGNORECASE):
+    if any(isinstance(ch, str) and re.match(r'^\s*(?:generate|add\s+process)\b', ch, re.I) for ch in channels):
         errors.append(
             'simulation.process 不应包含 MadGraph 命令前缀（generate / add process）；'
             '请直接写过程表达式本身，例如 "g g > z b b~, z > mu+ mu- QED=1"。'
@@ -581,6 +629,13 @@ def _input_errors(values):
     correction = values.get(EFT + 'propagator_corrections')
     if EFT + 'propagator_corrections' in values and correction not in ('excluded', 'linearized'):
         errors.append(FIELDS[EFT + 'propagator_corrections'])
+    for flag in ('simulation.shower.dipole_recoil', 'simulation.generation.reverse_beams', 'simulation.generation.cut_decays'):
+        if flag in values and type(values[flag]) is not bool:
+            errors.append(FIELDS[flag])
+    if 'production.dynamical_scale_choice' in values:
+        choice = values['production.dynamical_scale_choice']
+        if type(choice) is not int or choice not in (-1, 1, 2, 3, 4):
+            errors.append(FIELDS['production.dynamical_scale_choice'])
     options = [values.get('simulation.shower.decays', []), values.get('simulation.shower.seed', 281209)]
     if any(k.startswith('simulation.shower.') for k in values):
         try:
@@ -625,8 +680,10 @@ def _input_errors(values):
         if key not in values:
             continue
         pair = values[key]
-        valid = isinstance(pair, list) and len(pair) == 2
         custom = 'analysis.plot_request' in values
+        if custom and pair is None:
+            continue
+        valid = isinstance(pair, list) and len(pair) == 2
         if key == 'analysis.pair_pdg_ids':
             valid = valid and all(type(pid) is int and pid != 0 for pid in pair) and (custom or pair[0] != pair[1])
         else:
@@ -646,7 +703,10 @@ def _input_errors(values):
 
 def _request(values):
     request = {'simulation': {}, 'production': {}, 'analysis': {}}
+    custom = 'analysis.plot_request' in values
     for key, value in values.items():
+        if custom and key in ('analysis.pair_pdg_ids', 'analysis.range_GeV') and value is None:
+            continue
         section, *parents, leaf = key.split('.')
         if key == EFT + 'terms':
             leaf = 'prediction' if isinstance(value, str) and value in PREDICTIONS else 'contribution'
@@ -654,4 +714,7 @@ def _request(values):
         for parent in parents:
             target = target.setdefault(parent, {})
         target[leaf] = value
+    shower = request['simulation'].get('shower', {})
+    if shower.get('dipole_recoil') is True:
+        shower['decays'] = shower_commands(shower)
     return request

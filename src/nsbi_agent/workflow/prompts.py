@@ -41,7 +41,7 @@ _ENVIRONMENT = f"""## Project environment (paths below are relative to the proje
 - param_card.dat: each line ends with `# <parameter name>`. Change only the
   values the request names (SM inputs, Wilson coefficients, cutoff).
 - proc_card.mg5 contains the import line, the multiparticle aliases required by
-  the request process, and one `generate` line. Do not add `set ...` lines;
+  the request process, and one `generate` line followed by any requested `add process` channels. Do not add `set ...` lines;
   extra commands change the native process history.
 - Coupling-order selectors follow the request's production orders and EFT
   contribution/prediction definition; inspect them on the actual card."""
@@ -128,8 +128,22 @@ COUPLING_ORDER_CLAUSE_SCOPE = (
     'an exact order. For independent decays at the same level, use one comma-separated clause per '
     'decay: <production clause>, <first decay clause>, <second decay clause>. '
     'Use parentheses only to group a genuinely nested decay chain. '
-    'When a specified tree-level SM vector-boson decay to leptons fixes the decay '
-    'amplitude to one electroweak vertex, record the QED=1 cap in that decay clause.'
+    'Preserve decay clauses as requested; do not insert extra coupling-order selectors '
+    '(such as QED=1) into a decay clause unless the request explicitly specifies them.'
+)
+
+
+NATIVE_SETTINGS = (
+    'Preserve $$, $ and / diagram exclusions. List charge-conjugate or '
+    'other distinct channels separately for generate then add process. reverse_beams adds each beam mirror. '
+    'When a string or list simulation.process needs custom multiparticles (e.g. q4 or 5-flavour p/j), '
+    'put each "define <alias> = <members>" line before the channels and verify every requested flavour '
+    '(5-flavour p and j include g u d s c b u~ d~ s~ c~ b~). '
+    'Keep requested restrictions such as sm-no_b_mass, sm-zeromass_ckm and SMEFTsim massless. '
+    'Use production.dynamical_scale_choice for a requested dynamic scale and simulation.shower.dipole_recoil '
+    'for VBS/VBF recoil. Set simulation.generation.cut_decays=false when cuts such as mmjj apply only '
+    'to production jets and not to resonance decay products (or true when explicitly requested). '
+    'Native cuts include dijet_mass, dilepton_pt, bottom_pt and abs_bottom_rapidity.'
 )
 
 
@@ -238,8 +252,10 @@ def stage_plan(request_text: str, workspace: str, experience: dict | None,
         '- When the request says SM + interference + dimension-six squared, explicitly set '
         'simulation.eft.prediction="sm_plus_linear_and_dim6_squared". Preserve an explicit '
         'propagator exclusion as simulation.eft.propagator_corrections="excluded".',
-        '- Use {"mode":"exact","value":<n>} for explicitly exact QCD or QED orders. '
-        'Integers select upper bounds.',
+        '- In MadGraph syntax, single "=" (QCD=n, QED=n) and "<=" both denote upper-bound caps '
+        'and must be represented as plain integers (e.g. QCD=0 -> 0, QED=2 -> 2). Use '
+        '{"mode":"exact","value":<n>} ONLY when the request explicitly writes "==" '
+        '(e.g. QCD==0, QED==2) or explicitly states an exact order.',
         '- ' + COUPLING_ORDER_CLAUSE_SCOPE,
         '- Generation cuts use physics names in request.json: '
         + ', '.join(f'{name} ({unit})' for name, unit in CUTS.items())
@@ -287,12 +303,13 @@ def stage_parameter_text(request_text: str, fields: dict, clarifications: list, 
         'For symmetric beams use half the collision energy per beam. LO or tree-level alone does not specify a numeric '
         'value or an exact order. Keep each prefilled order and mode. An unrestricted order (null) is a supplied value. '
         'Infer a leading amplitude order only if its form field is absent and physics fixes it. '
+        'In MadGraph syntax, single "=" (QCD=n, QED=n) means an upper bound (<=) and must be written as a plain integer cap, not exact mode. '
         'Write an inferred order as an integer cap. Counting vertices in a diagram does not make an exact selector '
-        'a user instruction. For an explicit exact order use {"mode":"exact","value":<n>}.',
+        'a user instruction. Use {"mode":"exact","value":<n>} ONLY for an explicit "==" selector or an explicitly stated exact order.',
         'For the requested production subprocess preserve all outgoing particles, including scattered partons. For the built-in MadGraph Standard Model use model_id sm, collection builtin and restriction default '
         'for plain import model sm. Omit EFT basis, scheme fields and cutoff. Represent both explicitly '
         'requested beam orders with simulation.generation.reverse_beams=true.',
-        COUPLING_ORDER_CLAUSE_SCOPE,
+        COUPLING_ORDER_CLAUSE_SCOPE, NATIVE_SETTINGS,
         'Use simulation.eft.terms for the requested contribution or prediction. Structured initial_state, final_state '
         'and each multiparticles member list use MadGraph particle-name strings. Use signed integer PDG IDs only in '
         'analysis.pair_pdg_ids. Check neutrino flavour and conjugation (ve/vm/vt, antiparticles end in ~). '
@@ -401,13 +418,14 @@ def stage_prepare_cards(request: dict, workspace: str, attempt: int,
     else:
         lines += [
             '1. Create %s and write %s/cards.mg5 with: the model import line, the multiparticle '
-            'aliases required by the request process, one generate line, and the output directory.'
+            'aliases required by the request process, one generate line followed by any add process channels, and the output directory.'
             % (attempt_dir, attempt_dir),
             '   - import model: take the UFO path and restriction from simulation.model; append '
             '"-<restriction>" (use "-full" for restriction=full).',
         ]
     lines += [
         '   - aliases: ' + alias_lines + '.',
+        NATIVE_SETTINGS,
         '   - generate: use the supplied MadGraph process string, including its decay '
         'clauses and parentheses, or build the production clause from the structured legs. '
         'Preserve all polarization tags on their original legs; use plain decay parent names. '
@@ -419,7 +437,8 @@ def stage_prepare_cards(request: dict, workspace: str, attempt: int,
         '     Specified production selectors: ' + (' '.join(production_selectors) or '(none)') + '.',
         '     Write the applicable EFT selectors where defined by the model: pure SM uses '
         'NP=0 NPprop=0; sm_plus_linear uses NP<=1 NP^2<=1; '
-        'sm_plus_linear_and_dim6_squared uses NP<=1 NP^2<=2. For excluded propagator '
+        'sm_plus_linear_and_dim6_squared uses NP<=1 NP^2<=2. With decays use NP<=1 on production and '
+        'NP=0 NPprop=0 SMHLOOP=0 on SM decays. For excluded propagator '
         'corrections / SM Higgs loops use NPprop=0 / SMHLOOP=0. Apply confirmed '
         'process-wide exclusions to each decay clause too (e.g. QCD=0 when the task '
         'excludes QCD vertices throughout), preserving its explicit decay selectors.',
@@ -443,7 +462,7 @@ def stage_prepare_cards(request: dict, workspace: str, attempt: int,
     lines += [
         '   run_card.dat: copy the baseline template src/nsbi_agent/workflow/templates/run_card.dat '
         'and set the request-driven fields (run_tag, nevents, iseed, beam energies/types, PDF label '
-        'and set id, fixed scales and scale values, and the requested generation cuts. '
+        'and set id, fixed scales or dynamical_scale_choice, and the requested generation cuts. '
         'When production.me_frame is supplied, copy its external leg indices to the '
         'run-card me_frame list, for example 3, 4, 5, 6 = me_frame. Append the row if '
         'the template lacks it. MadGraph computes '

@@ -3,9 +3,9 @@ import math
 import re
 from pathlib import Path
 
-from nsbi_agent.boson_cuts import BOSON_PT, boson_pt_targets, cut_identity, selected_particles
-from nsbi_agent.catalog import CatalogError, coefficient_names, load_catalog, reference_sm_inputs
-from nsbi_agent.decay_chain import DECAY_ORDER_ERROR, external_legs, has_squared_decay_order, parse_decay_chain
+from nsbi_agent.boson_cuts import BOSON_PT, boson_pt_targets, cut_identity, native_aliases, selected_particles
+from nsbi_agent.catalog import CatalogError, builtin_restriction_rows, coefficient_names, load_catalog, reference_sm_inputs as catalog_sm_inputs
+from nsbi_agent.decay_chain import DECAY_ORDER_ERROR, all_decays, external_legs, has_squared_decay_order, parse_decay_chain, process_aliases, process_channels
 from nsbi_agent.model_selection import select_identity, simulation_model_query
 from nsbi_agent.model_store import inspect_local_model
 from nsbi_agent.order_checks import normalize_production_order
@@ -18,9 +18,9 @@ from nsbi_agent.validation_contracts import IntentRequest
 
 CONTRIBUTIONS = {'sm', 'interference', 'dim6_squared', 'propagator_interference'}
 PREDICTIONS = {'sm_plus_linear', 'sm_plus_linear_and_dim6_squared'}
-GENERATION = {'reverse_beams', 'nevents', 'seed', 'beam_energies_GeV', 'beam_types', 'pdf', 'cuts'}
+GENERATION = {'reverse_beams', 'cut_decays', 'nevents', 'seed', 'beam_energies_GeV', 'beam_types', 'pdf', 'cuts'}
 PRODUCTION = {'qcd_order', 'qed_order', 'renormalization_scale_GeV', 'factorization_scale_GeV',
-              'maxjetflavor', 'bwcutoff', 'me_frame'}
+              'dynamical_scale_choice', 'maxjetflavor', 'bwcutoff', 'me_frame'}
 NATIVE_JET_QUARKS = ('d', 'u', 's', 'c', 'b')
 # The pinned LO pdg2pdf wrappers accept light quarks, top, gluon and photon.
 # The bundled NNPDF2.3QED grids omit top, and the CTEQ6 tables omit top and photon.
@@ -31,12 +31,37 @@ BUILTIN_PDF_PDGS = {
     'cteq6_m': CTEQ6_PDGS, 'cteq6_l': CTEQ6_PDGS, 'cteq6l1': CTEQ6_PDGS,
     'nn23lo': NNPDF23_PDGS, 'nn23lo1': NNPDF23_PDGS, 'nn23nlo': NNPDF23_PDGS,
 }
-PARTON_CUTS = {'hard_parton_pt': 'GeV', 'abs_hard_parton_rapidity': 'dimensionless',
+PARTON_CUTS = {'dijet_mass': 'GeV', 'hard_parton_pt': 'GeV', 'abs_hard_parton_rapidity': 'dimensionless',
                'hard_parton_pair_delta_r': 'dimensionless',
                'hard_parton_lepton_delta_r': 'dimensionless'}
-CUTS = {'photon_pt': 'GeV', 'abs_photon_eta': 'dimensionless', 'charged_lepton_pt': 'GeV', 'abs_charged_lepton_eta': 'dimensionless',
+CUTS = {'dilepton_pt': 'GeV', 'bottom_pt': 'GeV', 'abs_bottom_rapidity': 'dimensionless',
+        'photon_pt': 'GeV', 'abs_photon_eta': 'dimensionless', 'charged_lepton_pt': 'GeV', 'abs_charged_lepton_eta': 'dimensionless',
         'abs_charged_lepton_rapidity': 'dimensionless', 'dilepton_mass': 'GeV',
         'charged_lepton_pair_delta_r': 'dimensionless', BOSON_PT: 'GeV', **PARTON_CUTS}
+
+
+def restriction_rows(catalog, restriction):
+    if catalog['provenance'].get('collection') != 'official' or restriction in (None, 'full'):
+        return builtin_restriction_rows(catalog, restriction)
+    from nsbi_agent.artifact_readers import parse_lha
+    model = catalog['model']
+    local = inspect_local_model(model['model_id'], model['version'], registry_name='official_registry.json')
+    filename = f'restrict_{restriction}.dat'
+    if filename not in local['files']:
+        raise CatalogError('UNSUPPORTED_RESTRICTION', restriction)
+    return parse_lha((Path(local['ufo_path']) / filename).read_text())
+
+
+def reference_sm_inputs(catalog, restriction=None):
+    values = catalog_sm_inputs(catalog, restriction)
+    if catalog['provenance'].get('collection') == 'official' and restriction not in (None, 'full'):
+        rows = restriction_rows(catalog, restriction)
+        for name in values:
+            row = catalog['parameters'][name]
+            fixed = rows.get((row['block'], tuple(row['code'])))
+            if fixed in (0, 1):
+                values[name] = fixed
+    return values
 
 
 def flat_process_field_error(value):
@@ -78,7 +103,7 @@ def flat_process(value):
 
 def check_initial_beams(report, value, process, generation, model):
     """Check ordered incoming particles against the selected LO beam distributions."""
-    chain = parse_decay_chain(value) if process is None else None
+    chain = parse_decay_chain(value, nested=True) if process is None else None
     if process is None and chain is None:
         return
     incoming = process['initial_state'] if process is not None else chain[0].initial_state
@@ -131,12 +156,10 @@ def check_initial_beams(report, value, process, generation, model):
 
 def check_direct_decays(report, value, process, model, known):
     """Reject only explicit one-to-two channels proven absent from the UFO."""
-    chain = parse_decay_chain(value)
+    chain = parse_decay_chain(value, nested=True)
     if chain:
         production, decays = chain
-        parents = {split_polarization(leg)[0] for leg in production.final_state}
-        candidates = [(decay.initial_state[0], decay.final_state) for decay in decays
-                      if split_polarization(decay.initial_state[0])[0] in parents]
+        candidates = [(decay.initial_state[0], decay.final_state) for decay in all_decays(decays)]
         if len(production.initial_state) == 1:
             candidates.insert(0, (production.initial_state[0], production.final_state))
     elif process and len(process['initial_state']) == 1:
@@ -293,6 +316,8 @@ def validate_shower_options(decays, seed):
     validate_options(decays, seed)
     for command in decays:
         key, argument = (part.strip().lower() for part in command.split('='))
+        if key == 'spaceshower:dipolerecoil':
+            continue
         particle, setting = key.split(':')
         if setting == 'onmode':
             valid = argument in ('on', 'off', '0', '1', '2', '3')
@@ -302,6 +327,73 @@ def validate_shower_options(decays, seed):
             valid = all(re.fullmatch(r'-?\d+', pid) and int(pid) != 0 for pid in argument.split())
         if int(particle) == 0 or not valid:
             raise ValueError(f'Invalid Pythia decay setting: {command}')
+
+
+def _check_channel(report, supplied_process, sim, known, model, aliases, explicit_aliases=frozenset()):
+    data = {'channel': supplied_process}
+    process = flat_process(supplied_process)
+    if isinstance(supplied_process, str) and process:
+        used = set(process['initial_state'] + process['final_state'])
+        process['multiparticles'] = {name: aliases[name] for name in used & aliases.keys()}
+    tagged_aliases = ({name.lower() for name in supplied_process.get('multiparticles', {})}
+                      if isinstance(supplied_process, dict) else set(explicit_aliases))
+    for token in dict.fromkeys(tagged_particles(supplied_process)):
+        try:
+            base, _ = split_polarization(token)
+        except ValueError as error:
+            report.check('process.polarization', False, 'native helicity notation, such as z{0} or w+{T}', error)
+            continue
+        if process is None:
+            report.check('process.particle.' + base, base in known or base in tagged_aliases,
+                         'tagged particle in selected UFO or explicit alias', token, 'UNKNOWN_PARTICLE')
+    legs = external_legs(process if process is not None else supplied_process)
+    chain = parse_decay_chain(supplied_process, nested=True) if process is None else None
+    if process is None:
+        if chain and chain[1] and any(has_squared_decay_order(clause.selectors) for clause in (chain[0], *all_decays(chain[1]))):
+            report.check('process.decay_orders', False, DECAY_ORDER_ERROR, supplied_process)
+        beams = sim.get('generation', {}).get('beam_types') or []
+        if chain and legs and len(legs[0]) == 2 and sim.get('stage', 'parton') in ('parton', 'particle'):
+            head, decays = chain
+            decays = all_decays(decays)
+            incoming = set(legs[0])
+            particles = {split_polarization(p)[0] for p in (*head.final_state, *legs[1])}
+            proton_beams = len(beams) == 2 and all(b in (-1, 1) for b in beams)
+            allowed_in = known | ({'p'} if proton_beams else set()) | set(explicit_aliases)
+            allowed_out = known | {'j', 'vl', 'vl~'} | set(explicit_aliases)
+            if (incoming <= allowed_in and particles <= allowed_out
+                    and all(len(d.final_state) == 2 for d in decays)
+                    and all(k.removesuffix('^2') in {'QED', 'QCD', 'NP', 'NPprop', 'SMHLOOP'}
+                            for clause in (head, *decays) for k in clause.selectors)):
+                data['external_process'] = {'initial_state': list(legs[0]), 'final_state': list(legs[1]),
+                                            'multiparticles': {n: aliases[n] for n in (particles | incoming) & aliases.keys()}}
+        if 'external_process' not in data:
+            report.unknown('process.syntax', supplied_process, 'Review unresolved process syntax or particle bindings')
+    else:
+        report.fields(process, {'initial_state', 'final_state', 'multiparticles', 'kind'}, 'process')
+        initial, final = process['initial_state'], process['final_state']
+        report.check('process.legs', 1 <= len(initial) <= 2 and bool(final), '1–2 incoming and nonempty outgoing', process)
+        aliases = process['multiparticles']
+        for alias, members in aliases.items():
+            report.check('process.alias.' + alias, alias not in known and isinstance(members, list)
+                         and bool(members) and all(isinstance(n, str) and n in known for n in members),
+                         'nonempty known UFO particles; no shadowing', members)
+        for leg in initial + final:
+            token, _ = split_polarization(leg)
+            if token in {'p', 'j', 'l+', 'l-', 'vl', 'vl~'} and token not in aliases:
+                report.unknown('process.alias.' + token, 'definition missing; not inferred from tutorial')
+            else:
+                report.check('process.particle.' + token, token in known or token in aliases,
+                             'particle in selected UFO or explicit alias', token, 'UNKNOWN_PARTICLE')
+        kind = process.get('kind')
+        if isinstance(kind, str) and kind in {'decay', 'collision', 'hadron_collision', 'lepton_collision'}:
+            report.check('process.kind', len(initial) == (1 if kind == 'decay' else 2), 'kind consistent with incoming legs', kind)
+        elif kind is not None:
+            report.unknown('process.kind', kind)
+        data['process'] = process
+    if sim.get('stage') != 'nlo' and not report.errors:
+        check_direct_decays(report, supplied_process, process, model, known)
+        check_lepton_number(report, legs, (process or {}).get('multiparticles', {}), model)
+    return data
 
 
 def validate_spec(request: IntentRequest):
@@ -319,7 +411,9 @@ def validate_spec(request: IntentRequest):
         shower = sim['shower']
         if report.check('shower.object', isinstance(shower, dict), 'shower settings object', shower):
             report.check('shower.stage', not shower or stage == 'particle', 'particle stage for shower settings', stage)
-            report.check('shower.fields', not shower.keys() - {'decays', 'seed'}, 'decays and seed', list(shower))
+            report.check('shower.fields', not shower.keys() - {'decays', 'seed', 'dipole_recoil'}, 'decays, seed and dipole_recoil', list(shower))
+            if 'dipole_recoil' in shower:
+                report.check('shower.dipole_recoil', type(shower['dipole_recoil']) is bool, 'boolean', shower['dipole_recoil'])
             try:
                 validate_shower_options(shower.get('decays', []), shower.get('seed', DEFAULT_SEED))
             except ValueError as error:
@@ -330,9 +424,15 @@ def validate_spec(request: IntentRequest):
     if not report.check('process.present', 'process' in sim, 'process supplied', sim.get('process'), 'INVALID_INPUT'):
         return report.result(data)
     supplied_process = sim['process']
-    if not report.check('process.shape', isinstance(supplied_process, dict)
-                        or (isinstance(supplied_process, str) and bool(supplied_process.strip())),
-                        'nonempty MadGraph process string or structured process object',
+    try:
+        defined_aliases = process_aliases(supplied_process)
+    except ValueError as error:
+        report.check('process.define', False, 'valid define <alias> = <members> lines', error, 'INVALID_INPUT')
+        return report.result(data)
+    channels = process_channels(supplied_process)
+    if not report.check('process.shape', isinstance(supplied_process, dict) or bool(channels) and all(
+            isinstance(ch, str) and ch.strip() and len(ch.strip().splitlines()) == 1 for ch in channels),
+                        'nonempty MadGraph channels or structured process object',
                         supplied_process, 'INVALID_INPUT'):
         return report.result(data)
     if error := flat_process_field_error(supplied_process):
@@ -377,63 +477,25 @@ def validate_spec(request: IntentRequest):
     data.update(model={**identity, 'collection': query.collection}, catalog_sha256=digest,
                 model_default_policy='request-defaults@2: omitted identity/source uses the isolated tutorial U35/Mw snapshot')
     known = {n.lower() for n in catalog['particle_names']}
-    process = flat_process(supplied_process)
-    tagged_aliases = ({name.lower() for name in supplied_process.get('multiparticles', {})}
-                      if isinstance(supplied_process, dict) else set())
-    for token in dict.fromkeys(tagged_particles(supplied_process)):
-        try:
-            base, _ = split_polarization(token)
-        except ValueError as error:
-            report.check('process.polarization', False, 'native helicity notation, such as z{0} or w+{T}', error)
-            continue
-        if process is None:
-            report.check('process.particle.' + base, base in known or base in tagged_aliases,
-                         'tagged particle in selected UFO or explicit alias', token, 'UNKNOWN_PARTICLE')
-    legs = external_legs(process if process is not None else supplied_process)
-    chain = parse_decay_chain(supplied_process) if process is None else None
-    if process is None:
-        if chain and chain[1] and any(has_squared_decay_order(clause.selectors) for clause in (chain[0], *chain[1])):
-            report.check('process.decay_orders', False, DECAY_ORDER_ERROR, supplied_process)
-        beams = sim.get('generation', {}).get('beam_types') or []
-        if chain and chain[1] and legs and len(legs[0]) == 2 and sim.get('stage', 'parton') in ('parton', 'particle'):
-            head, decays = chain
-            incoming = set(legs[0])
-            particles = {split_polarization(p)[0] for p in (*head.final_state, *legs[1])}
-            proton_beams = len(beams) == 2 and all(b in (-1, 1) for b in beams)
-            if (incoming <= (known | ({'p'} if proton_beams else set())) and particles <= known
-                    and all(len(d.final_state) == 2 for d in decays)
-                    and all(k.removesuffix('^2') in {'QED', 'QCD', 'NP', 'NPprop', 'SMHLOOP'}
-                            for clause in (head, *decays) for k in clause.selectors)):
-                data['external_process'] = {'initial_state': list(legs[0]), 'final_state': list(legs[1]),
-                                            'multiparticles': {}}
-        if 'external_process' not in data:
-            report.unknown('process.syntax', supplied_process, 'Review unresolved process syntax or particle bindings')
-    else:
-        report.fields(process, {'initial_state', 'final_state', 'multiparticles', 'kind'}, 'process')
-        initial, final = process['initial_state'], process['final_state']
-        report.check('process.legs', 1 <= len(initial) <= 2 and bool(final), '1–2 incoming and nonempty outgoing', process)
-        aliases = process['multiparticles']
-        for alias, members in aliases.items():
-            report.check('process.alias.' + alias, alias not in known and isinstance(members, list)
-                         and bool(members) and all(isinstance(n, str) and n in known for n in members),
+    try:
+        sm_defaults = reference_sm_inputs(catalog, model.get('restriction'))
+        sm = sm_defaults.copy()
+    except CatalogError as error:
+        report.check('model.restriction', False, 'installed restriction', error)
+        return report.result(data)
+    if not isinstance(supplied_process, dict):
+        for alias, members in defined_aliases.items():
+            report.check('process.alias.' + alias, alias not in known and bool(members)
+                         and all(m in known for m in members),
                          'nonempty known UFO particles; no shadowing', members)
-        for leg in initial + final:
-            token, _ = split_polarization(leg)
-            if token in {'p', 'j', 'l+', 'l-', 'vl', 'vl~'} and token not in aliases:
-                report.unknown('process.alias.' + token, 'definition missing; not inferred from tutorial')
-            else:
-                report.check('process.particle.' + token, token in known or token in aliases,
-                             'particle in selected UFO or explicit alias', token, 'UNKNOWN_PARTICLE')
-        kind = process.get('kind')
-        if isinstance(kind, str) and kind in {'decay', 'collision', 'hadron_collision', 'lepton_collision'}:
-            report.check('process.kind', len(initial) == (1 if kind == 'decay' else 2), 'kind consistent with incoming legs', kind)
-        elif kind is not None:
-            report.unknown('process.kind', kind)
-        data['process'] = process
-    if sim.get('stage') != 'nlo' and not report.errors:
-        check_direct_decays(report, supplied_process, process, data['model'], known)
-        check_lepton_number(report, legs, (process or {}).get('multiparticles', {}), data['model'])
-    sm = reference_sm_inputs(catalog, model.get('restriction'))
+    aliases = ({**native_aliases(sm.get('MB') == 0), **defined_aliases}
+               if any(isinstance(ch, str) for ch in channels) else {})
+    bindings = [_check_channel(report, ch, sim, known, data['model'], aliases, defined_aliases.keys())
+                for ch in channels]
+    if len(bindings) == 1:
+        data.update({k: v for k, v in bindings[0].items() if k != 'channel'})
+    else:
+        data['channels'] = bindings
     for name, value in sim.get('sm_inputs', {}).items():
         row = catalog['parameters'].get(name, {})
         valid = row.get('block') in SM_BLOCKS and number(value)
@@ -470,7 +532,7 @@ def validate_spec(request: IntentRequest):
         for name, value in sm.items():
             row = catalog['parameters'][name]
             if row['block'] == 'DECAY':
-                default_width = reference_sm_inputs(catalog, model.get('restriction'))[name] if query.collection == 'builtin' else row['ufo_default']
+                default_width = sm_defaults[name]
                 report.check('width_policy.' + name, value == default_width, 'fixed width of the imported model', value)
     names = coefficient_names(catalog)
 
@@ -521,6 +583,9 @@ def validate_spec(request: IntentRequest):
     if 'reverse_beams' in generation:
         report.check('generation.reverse_beams', type(generation['reverse_beams']) is bool,
                      'boolean', generation['reverse_beams'])
+    if 'cut_decays' in generation:
+        report.check('generation.cut_decays', type(generation['cut_decays']) is bool,
+                     'boolean', generation['cut_decays'])
     for name in ('nevents', 'seed'):
         if name in generation:
             report.check('generation.' + name, type(generation[name]) is int and generation[name] > 0, 'positive integer', generation[name])
@@ -532,7 +597,8 @@ def validate_spec(request: IntentRequest):
                 valid = all(number(v) and v > 0 for v in value) if name == 'beam_energies_GeV' else all(type(v) is int for v in value)
             report.check('generation.' + name, valid, 'two positive energies [GeV] or two integer lpp types', value)
             if name == 'beam_types' and valid:
-                check_initial_beams(report, supplied_process, process, generation, data['model'])
+                for binding in bindings:
+                    check_initial_beams(report, binding['channel'], binding.get('process'), generation, data['model'])
     if 'pdf' in generation and generation['pdf'] is not None:
         pdf = generation['pdf']
         if report.check('generation.pdf', isinstance(pdf, dict), 'PDF object', pdf):
@@ -571,36 +637,47 @@ def validate_spec(request: IntentRequest):
             if any(obs == BOSON_PT for obs, _ in seen):
                 try:
                     boson_cuts = [cut for cut in cuts if isinstance(cut, dict) and cut.get('observable') == BOSON_PT]
-                    targets = boson_pt_targets(boson_cuts, supplied_process, selected_particles(data['model']))
+                    target_aliases = supplied_process.get('multiparticles', {}) if isinstance(supplied_process, dict) else aliases
+                    targets = boson_pt_targets(boson_cuts, supplied_process, selected_particles(data['model']), target_aliases)
                 except (OSError, ValueError, KeyError, TypeError) as error:
                     report.check('cuts.boson_pt_target', False, 'unambiguous explicit production boson', error)
                 else:
                     data['boson_pt_targets'] = targets
                     report.check('cuts.boson_pt_target', True, 'resolved native external momenta', targets)
-            check_parton_flavour_coverage(report, cuts, process or data.get('external_process'),
-                                          request.production.get('maxjetflavor'))
+            for binding in bindings:
+                check_parton_flavour_coverage(report, cuts, binding.get('process') or binding.get('external_process'),
+                                              request.production.get('maxjetflavor'))
     report.fields(request.production, PRODUCTION, 'production')
     for name, value in request.production.items():
         if name in {'qcd_order', 'qed_order'}:
             try:
                 order = normalize_production_order(value)
-                if chain and chain[1] and order and order['mode'] == 'exact' and order['value'] != 0:
+                if order and order['mode'] == 'exact' and order['value'] != 0 and any(
+                        chain and chain[1] for chain in (parse_decay_chain(ch, nested=True) for ch in channels)):
                     report.check('production.' + name + '.decay_orders', False, DECAY_ORDER_ERROR, value)
                 valid = True
             except ValueError:
                 valid = False
             report.check('production.' + name, valid,
                          'null, a nonnegative integer cap, or {mode: exact|max, value: nonnegative integer}', value)
+        elif name == 'dynamical_scale_choice':
+            report.check('production.' + name, type(value) is int and value in (-1, 1, 2, 3, 4),
+                         'integer -1, 1, 2, 3 or 4', value)
         elif name == 'me_frame':
             if report.check('production.me_frame', valid_me_frame(value),
-                            f'nonempty list of distinct external leg indices in 1 through {MAX_ME_FRAME_LEG}', value) and legs:
-                nlegs = len(legs[0]) + len(legs[1])
-                report.check('production.me_frame.legs', max(value) <= nlegs,
-                             f'external leg indices 1 through {nlegs}; final-state system uses '
-                             f'{list(range(len(legs[0]) + 1, nlegs + 1))}, with decayed mothers excluded', value)
-                if len(value) == 1 and value[0] <= nlegs:
-                    token = (*legs[0], *legs[1])[value[0] - 1]
-                    check_single_leg_frame(report, token, (process or {}).get('multiparticles', {}), data['model'], sm)
+                            f'nonempty list of distinct external leg indices in 1 through {MAX_ME_FRAME_LEG}', value):
+                for binding in bindings:
+                    process = binding.get('process') or binding.get('external_process')
+                    legs = external_legs(process or binding['channel'])
+                    if not legs:
+                        continue
+                    nlegs = len(legs[0]) + len(legs[1])
+                    report.check('production.me_frame.legs', max(value) <= nlegs,
+                                 f'external leg indices 1 through {nlegs}; final-state system uses '
+                                 f'{list(range(len(legs[0]) + 1, nlegs + 1))}, with decayed mothers excluded', value)
+                    if len(value) == 1 and value[0] <= nlegs:
+                        token = (*legs[0], *legs[1])[value[0] - 1]
+                        check_single_leg_frame(report, token, (process or {}).get('multiparticles', {}), data['model'], sm)
         elif name in PRODUCTION:
             valid = type(value) is int and value >= 0 if name == 'maxjetflavor' else (
                 value is None and name in ('factorization_scale_GeV', 'renormalization_scale_GeV') or number(value) and value > 0)

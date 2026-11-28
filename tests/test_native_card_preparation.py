@@ -17,8 +17,10 @@ def test_sm_eft_exclusions_follow_each_vertex_but_production_orders_keep_their_s
     for decay in decays:
         assert decay.selectors == {'QED': (1, 'cap'), 'NP': (0,'cap'), 'NPprop': (0,'cap'), 'SMHLOOP': (0,'cap')}
     sim['eft'] = {'prediction': 'sm_plus_linear_and_dim6_squared'}
-    with pytest.raises(UnsupportedCards):
-        process_commands(sim, {})
+    out, _ = process_commands(sim, {})
+    head, decays = parse_decay_chain(out[0][9:])
+    assert head.selectors['NP'] == (1, 'cap') and 'NP^2' not in head.selectors
+    assert all(d.selectors['NP'] == (0, 'cap') for d in decays)
     sim['process'] = 'u u~ > z h'
     out, _ = process_commands(sim, {})
     assert parse_decay_chain(out[0][9:])[0].selectors['NP^2'] == (2, 'cap')

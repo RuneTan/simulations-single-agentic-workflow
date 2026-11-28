@@ -10,8 +10,9 @@ from tempfile import TemporaryDirectory
 from nsbi_agent.artifact_readers import parse_lha, read_run_card
 from nsbi_agent.boson_cuts import BOSON_PT, install_boson_pt_hook
 from nsbi_agent.card_checks import CUT_FIELDS, decay_cut_required
-from nsbi_agent.catalog import builtin_restriction_rows, coefficient_names, load_catalog, reference_sm_inputs
-from nsbi_agent.decay_chain import DECAY_ORDER_ERROR, ORDER_SELECTOR, has_squared_decay_order, parse_decay_chain
+from nsbi_agent.catalog import coefficient_names, load_catalog
+from nsbi_agent.tools.spec import reference_sm_inputs, restriction_rows
+from nsbi_agent.decay_chain import DECAY_ORDER_ERROR, ORDER_SELECTOR, all_decays, channel_key, clause_key, has_squared_decay_order, parse_decay_chain, process_aliases, process_channels
 from nsbi_agent.model_selection import select_identity, simulation_model_query
 from nsbi_agent.model_store import inspect_local_model
 from nsbi_agent.order_checks import COMBINED_NP_CAPS, REFERENCE_SELECTORS, normalize_production_order
@@ -27,15 +28,30 @@ class NoDiagrams(ValueError):
 
 
 def process_commands(sim, production):
-    process, eft = sim['process'], sim['eft']
+    commands, decays = [], []
+    if not isinstance(sim['process'], dict):
+        for name, members in process_aliases(sim['process']).items():
+            if not members or not all(re.fullmatch(r'[A-Za-z0-9_~+\-]+', v) for v in [name, *members]):
+                raise UnsupportedCards('Multiparticle definition needs review')
+            commands.append(f"define {name} = {' '.join(members)}")
+    raw_channels = process_channels(sim['process'])
+    existing = {k for ch in raw_channels if (k := channel_key(ch)) is not None}
+    for index, process in enumerate(raw_channels):
+        channel, branches = _channel_commands(sim, production, process, 'add process' if index else 'generate', existing)
+        commands.extend(channel)
+        decays.extend(all_decays(branches))
+    return commands, tuple(decays)
+
+
+def _channel_commands(sim, production, process, command, existing=frozenset()):
+    eft = sim['eft']
     aliases = {}
     if isinstance(process, dict):
         if process.keys() - {'initial_state', 'final_state', 'multiparticles'}:
             raise UnsupportedCards('Additional structured process settings')
         aliases = process.get('multiparticles', {})
         process = ' '.join(process['initial_state']) + ' > ' + ' '.join(process['final_state'])
-    # Escaped/nested grammar and process labels retain the agent path.
-    chain = parse_decay_chain(process)
+    chain = parse_decay_chain(process, nested=True)
     if chain is None or '@' in process or '\n' in process:
         raise UnsupportedCards('Process uses extended MadGraph syntax')
     for name, members in aliases.items():
@@ -54,9 +70,12 @@ def process_commands(sim, production):
     shared = {k: v for k, v in orders.items() if k in ('NP', 'NPprop') and v[0] == 0}
     if eft.get('propagator_corrections') == 'excluded':
         shared['NPprop'] = (0, 'cap')
-    if eft.get('sm_higgs_loop_vertices') == 'excluded':
+    if eft.get('sm_higgs_loop_vertices') == 'excluded' or decays and term == 'sm':
         shared['SMHLOOP'] = (0, 'cap')
-    if decays and term != 'sm':
+    if decays and prediction == 'sm_plus_linear_and_dim6_squared':
+        del orders['NP^2']
+        shared.update(NPprop=(0, 'cap'), SMHLOOP=(0, 'cap'))
+    elif decays and term != 'sm':
         raise UnsupportedCards('EFT insertion placement in an explicit decay chain')
     collection = simulation_model_query(sim.get('model', {})).collection
     if collection == 'builtin':
@@ -65,16 +84,21 @@ def process_commands(sim, production):
         order = normalize_production_order(production.get(name + '_order'))
         if order is not None:
             orders[name.upper()] = order['value'], ('exact' if order['mode'] == 'exact' else 'cap')
-        elif collection in ('builtin', 'official') and name + '_order' in production:
-            if name.upper() in head.selectors or name.upper() + '^2' in head.selectors:
+    has_explicit_order = bool(orders or head.selectors)
+    for name in ('qcd', 'qed'):
+        order = normalize_production_order(production.get(name + '_order'))
+        if order is None and collection in ('builtin', 'official') and name + '_order' in production:
+            max_order = len(head.initial_state) + len(head.final_state) - 2 if collection == 'builtin' else 99
+            explicit = head.selectors.get(name.upper())
+            if name.upper() + '^2' in head.selectors or explicit and (explicit[1] != 'cap' or explicit[0] < max_order):
                 raise UnsupportedCards(f'Explicit {name.upper()} selector on an unrestricted order')
-            if collection == 'builtin':
+            if collection == 'builtin' and explicit is None and not has_explicit_order:
                 # In built-in SM, every tree vertex has order <= valence - 2, so no tree
-                # amplitude exceeds N_external - 2. Writing this bounded cap disables MG5's
-                # lowest-weighted-order default while staying within bounded order limits (<= 16).
-                # In official SMEFTsim, explicit EFT selectors already disable that default.
-                max_order = len(head.initial_state) + len(head.final_state) - 2
-                if max_order < 1 or max_order > 16:
+                # amplitude exceeds N_external - 2. Writing this bounded cap when no other
+                # coupling order is specified disables MG5's lowest-weighted-order default.
+                # When another explicit order is already present, MG5 leaves the absent axis
+                # at the model limit without needing a synthetic cap.
+                if max_order < 1:
                     raise UnsupportedCards(f'Unrestricted SM tree cap out of bounded range ({max_order})')
                 orders[name.upper()] = (max_order, 'cap')
 
@@ -90,31 +114,41 @@ def process_commands(sim, production):
             else:
                 chosen[name] = rule
         tokens = [' '.join(clause.initial_state), '>', ' '.join(clause.final_state)]
+        if clause.qualifiers:
+            tokens.append(clause.qualifiers)
         for name, (value, mode) in chosen.items():
             operator = '==' if mode == 'exact' else '='
+            if decays and name == 'NP' and value == 1:
+                operator = '<='
             if decays and value == 0:
                 # Nonnegative amplitude orders have the same zero cap and exact zero.
                 operator = '='
             tokens.append(f'{name}{operator}{value}')
-        return ' '.join(tokens)
+        text = ' '.join(tokens)
+        if clause.children:
+            text = '(' + ', '.join([text, *(render(child, required) for child in clause.children)]) + ')'
+        return text
 
-    expression = ', '.join([render(head, {**orders, **shared}), *(render(d, shared) for d in decays)])
+    decay_orders = {**shared, 'NP': (0, 'cap')} if collection != 'builtin' else {}
+    expression = ', '.join([render(head, {**orders, **shared}), *(render(d, decay_orders) for d in decays)])
     commands = [f"define {name} = {' '.join(members)}" for name, members in aliases.items()]
-    commands.append('generate ' + expression)
+    commands.append(command + ' ' + expression)
     if sim.get('generation', {}).get('reverse_beams'):
         if len(head.initial_state) != 2:
             raise UnsupportedCards('Beam reversal requires a two-beam collision')
-        if head.initial_state[0] != head.initial_state[1]:
+        mirror_key = (head.initial_state[::-1], tuple(sorted(head.final_state)), head.qualifiers,
+                      tuple(sorted(head.selectors.items())), tuple(clause_key(d) for d in decays))
+        if head.initial_state[0] != head.initial_state[1] and mirror_key not in existing:
             commands.append('add process ' + ' '.join(reversed(head.initial_state)) + ' >' + expression.split('>',1)[1])
     return commands, decays
 
 
 def run_card_text(generation, production, decays):
     pdf = generation['pdf']
-    if generation.keys() - {'nevents', 'seed', 'beam_types', 'beam_energies_GeV', 'pdf', 'cuts', 'reverse_beams'}:
+    if generation.keys() - {'nevents', 'seed', 'beam_types', 'beam_energies_GeV', 'pdf', 'cuts', 'reverse_beams', 'cut_decays'}:
         raise UnsupportedCards('Additional generation settings')
     if production.keys() - {'qcd_order', 'qed_order', 'maxjetflavor', 'bwcutoff', 'me_frame',
-                            'renormalization_scale_GeV', 'factorization_scale_GeV'}:
+                            'renormalization_scale_GeV', 'factorization_scale_GeV', 'dynamical_scale_choice'}:
         raise UnsupportedCards('Additional production settings')
     values = {'nevents': generation['nevents'], 'iseed': generation['seed'],
               'lpp1': generation['beam_types'][0], 'lpp2': generation['beam_types'][1],
@@ -131,6 +165,9 @@ def run_card_text(generation, production, decays):
         values['fixed_fac_scale'] = mu is not None
         if mu is not None:
             values.update(dsqrt_q2fact1=mu, dsqrt_q2fact2=mu)
+    if 'dynamical_scale_choice' in production and (production.get('renormalization_scale_GeV') is None
+                                                  or production.get('factorization_scale_GeV') is None):
+        values['dynamical_scale_choice'] = production['dynamical_scale_choice']
     assigned = set()
     for cut in generation['cuts']:
         observable = cut['observable']
@@ -145,11 +182,14 @@ def run_card_text(generation, production, decays):
         for field, bound in zip(fields, ('minimum', 'maximum')):
             if cut.get(bound) is not None:
                 values[field] = cut[bound]
-    required = decay_cut_required(decays, generation['cuts'], production.get('maxjetflavor', 4))
-    if required is None:
-        raise UnsupportedCards('A decay alias needs native-cut coverage review')
-    if required:
-        values['cut_decays'] = True
+    if type(generation.get('cut_decays')) is bool:
+        values['cut_decays'] = generation['cut_decays']
+    else:
+        required = decay_cut_required(decays, generation['cuts'], production.get('maxjetflavor', 4))
+        if required is None:
+            raise UnsupportedCards('A decay alias needs native-cut coverage review')
+        if required:
+            values['cut_decays'] = True
     template = Path(__file__).with_name('templates').joinpath('run_card.dat').read_text()
     def assignment(key, value):
         if type(value) is bool:
@@ -182,7 +222,10 @@ def parameter_text(native, catalog, sim):
         row = catalog['parameters'][name]
         expected[row['block'], tuple(row['code'])] = value
     original = parse_lha(native)
-    restriction = builtin_restriction_rows(catalog, sim.get('model', {}).get('restriction'))
+    restriction = restriction_rows(catalog, sim.get('model', {}).get('restriction'))
+    for coord, value in expected.items():
+        if restriction.get(coord) in (0, 1) and restriction[coord] != value:
+            raise UnsupportedCards(f'Requested value conflicts with fixed restriction coordinate {coord}')
     for coord in expected.keys() - original:
         if expected[coord] in (0, 1) and restriction.get(coord) == expected[coord]:
             del expected[coord]
@@ -218,8 +261,7 @@ def prepare_confirmed(request, attempt, *, hard_survey=0):
     eft, model = sim['eft'], sim['model']
     if (sim.keys() - {'process','generation','stage','shower','model','eft','sm_inputs','reweighting'}
             or sim['stage'] not in ('parton', 'particle') or sim.get('reweighting')
-            or (model.get('restriction') not in ('full', 'default')
-                and not (model.get('model_id') == 'sm' and model.get('restriction') is None))
+            or (simulation_model_query(model).collection == 'tutorial' and model.get('restriction') not in ('full', 'default'))
             or eft.get('coefficient_policy') != 'zero_then_set' or eft.get('width_policy') != 'fixed_ufo_defaults'
             or eft.get('varying_coefficients') or eft.keys() - {
                 'contribution', 'prediction', 'cutoff_GeV', 'width_policy', 'coefficients', 'coefficient_policy',
@@ -280,6 +322,8 @@ def export_process(model, commands, attempt, directory):
     mid, version = identity['model_id'], identity['version']
     registry = 'official_registry.json' if query.collection == 'official' else 'registry.json'
     local = inspect_local_model(mid, version, registry_name=registry)
+    if restriction and restriction != 'full' and f'restrict_{restriction}.dat' not in local['files']:
+        raise UnsupportedCards(f'Unknown installed restriction: {restriction}')
     if shlex.quote(local['ufo_path']) != local['ufo_path']:
         raise UnsupportedCards('The UFO import path contains whitespace or shell metacharacters')
     if query.collection == 'builtin' and restriction == 'default':

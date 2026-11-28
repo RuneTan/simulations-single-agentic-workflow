@@ -39,7 +39,7 @@ def matches_sm_top_pair_scope(spec):
 
 
 def check_extra_parameter_rows(report, actual_lha, actual, parameters, restriction_rows, verified_ufo,
-                               *, sm_top_pair=False):
+                               *, sm_top_pair=False, builtin_sm=False):
     known = {(row['block'], tuple(row['code'])) for row in parameters.values()}
     extras = actual_lha.keys() - known
     if not extras:
@@ -60,6 +60,11 @@ def check_extra_parameter_rows(report, actual_lha, actual, parameters, restricti
             else:
                 default = None
         value = actual_lha[coord]
+        if builtin_sm and coord == ('MASS', (24,)) and all(k in actual for k in ('MZ', 'aEWM1', 'Gf')):
+            mz, inverse_alpha, gf = (actual[k] for k in ('MZ', 'aEWM1', 'Gf'))
+            mw = math.sqrt(mz**2 / 2 + math.sqrt(mz**4 / 4 - math.pi * mz**2 / (inverse_alpha * gf * math.sqrt(2))))
+            report.check('param_card.derived_MW', value in (mw, float(f'{mw:e}')), mw, value)
+            continue
         # This verified LO process excludes the NPprop vertices of the auxiliary t1.
         if sm_top_pair and coord == ('MASS', (9000007,)) and source == 'MT':
             allowed = (actual['MT'], parameters['MT']['ufo_default'])
@@ -126,10 +131,12 @@ def validate_cards(request: CardValidationRequest):
                      or any(p['contribution'] == 'propagator_interference' for p in prepared.data['reweighting']))
         if uses_prop:
             expected['linearPropCorrections'] = 1.0
+        fixed_inputs = {}
         for name, value in expected.items():
-            if name not in actual and model['collection'] == 'builtin' and source_verified and value in (0, 1):
+            if name not in actual and model['collection'] in ('builtin', 'official') and source_verified and value in (0, 1):
                 row = catalog['parameters'][name]
                 if restriction_rows.get((row['block'], tuple(row['code']))) == value:
+                    fixed_inputs[name] = value
                     continue
             if name not in actual:
                 report.unknown('param_card.' + name, 'parameter absent', 'Read the evaluated restricted card')
@@ -144,7 +151,7 @@ def validate_cards(request: CardValidationRequest):
                        and expected.get('ymt') == actual.get('ymt') == 172.5)
         check_extra_parameter_rows(report, actual_lha, actual, catalog['parameters'], restriction_rows,
                                    Path(local['ufo_path']) if source_verified else None,
-                                   sm_top_pair=sm_top_pair)
+                                   sm_top_pair=sm_top_pair, builtin_sm=source_verified and model['collection'] == 'builtin')
         # Check the restriction actually imported, never search for or choose a candidate.
         if restriction:
             from nsbi_agent.restriction_cards import parameter_constraints
@@ -171,12 +178,18 @@ def validate_cards(request: CardValidationRequest):
                         report.unknown('restriction.ties', group)
         run = read_run_card(texts['run_card'])
         check_run(report, run, prepared.data)
-        check_cuts(report, run, prepared.data, actual)
+        cut_inputs = {**fixed_inputs, **actual}
+        for pdg, name in ((1, 'MD'), (2, 'MU'), (3, 'MS'), (13, 'MMU')):
+            coord = 'MASS', (pdg,)
+            if coord in actual_lha:
+                cut_inputs[name] = actual_lha[coord]
+        for binding in prepared.data.get('channels', [{}]):
+            check_cuts(report, run, {**prepared.data, **binding}, cut_inputs)
         targets = prepared.data.get('boson_pt_targets')
         if targets:
-            _, channels, _, _ = process_records(texts['process_card'])
+            _, channels, aliases, _ = process_records(texts['process_card'])
             try:
-                match_card_targets(targets, channels, prepared.data['generation']['cuts'], selected_particles(model))
+                match_card_targets(targets, channels, prepared.data['generation']['cuts'], selected_particles(model), aliases)
             except ValueError as error:
                 report.check('cuts.boson_pt_binding', False, 'actual native legs match confirmed cut targets', error)
             else:

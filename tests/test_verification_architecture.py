@@ -210,16 +210,16 @@ def test_reordered_decay_legs_defer_binding_of_partial_me_frame(decay_card_case)
                for topic in result.data['review_items'] for example in topic['examples'])
 
 
-def test_nested_decays_continue_to_require_review(decay_card_case):
+def test_nested_decays_check_the_confirmed_production_orders(decay_card_case):
     process = 'e- e+ > t t~, (t > w+ b, w+ > e+ ve), t~ > w- b~'
     decay_card_case['request']['simulation']['process'] = process
     path = Path(decay_card_case['artifacts']['process_card'])
     lines = path.read_text().splitlines()
     path.write_text(lines[0] + '\ngenerate ' + process + '\n')
     result = validate(decay_card_case)
-    assert result.status == 'needs_review' and not result.errors
-    assert any(example['item'] == 'process_card.syntax'
-               for topic in result.data['review_items'] for example in topic['examples'])
+    assert result.status == 'failed'
+    assert {item.name for item in result.checks if item.status == 'fail'} >= {
+        'process_card.order.QCD', 'process_card.order.QED'}
 
 
 @pytest.mark.parametrize('mass,observable,expected', [

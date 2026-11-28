@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from secrets import randbelow
 from subprocess import TimeoutExpired
 import sys
@@ -22,7 +23,9 @@ from langgraph.graph import END, START, StateGraph
 from nsbi_agent.artifact_readers import banner_sections, parse_lha, read_file, read_run_card
 from nsbi_agent.boson_cuts import BOSON_PT, install_boson_pt_hook
 from nsbi_agent.card_checks import CUT_FIELDS
-from nsbi_agent.catalog import load_catalog, reference_sm_inputs
+from nsbi_agent.catalog import load_catalog
+from nsbi_agent.decay_chain import process_channels
+from nsbi_agent.tools.spec import reference_sm_inputs
 from nsbi_agent.model_selection import select_identity, simulation_model_query
 from nsbi_agent.workflow import checks, experience
 from nsbi_agent.workflow.analysis import (analysis_config, check_analysis_table, is_standalone_decay, per_bin_spectrum, plot_standard,
@@ -249,7 +252,7 @@ class TaskController:
                     for key in CUT_FIELDS.get(cut.get('observable'), ())]
         for key in ('nevents', 'iseed', 'lpp1', 'lpp2', 'ebeam1', 'ebeam2', 'pdlabel',
                     'lhaid', 'fixed_ren_scale', 'fixed_fac_scale', 'scale',
-                    'dsqrt_q2fact1', 'dsqrt_q2fact2', 'bwcutoff', 'maxjetflavor',
+                    'dynamical_scale_choice', 'dsqrt_q2fact1', 'dsqrt_q2fact2', 'bwcutoff', 'maxjetflavor',
                     'me_frame', 'cut_decays', *cut_keys):
             if key in run:
                 recorded_run[key] = run[key]
@@ -280,7 +283,7 @@ class TaskController:
                                   for row in (sample_data.get('init') or {}).get('processes') or []]}
         process = simulation.get('process')
         return {
-            'sample_label': sample_label(process),
+            'sample_label': ' / '.join(sample_label(channel) for channel in process_channels(process)),
             'process': process,
             'model': simulation.get('model'),
             'production': request.get('production'),
@@ -312,7 +315,7 @@ class TaskController:
         query = {
             'task': self.task.get('task_type', 'generation'),
             'backend': 'madgraph 2.9.27',
-            'model': 'SMEFTsim U35 MwScheme 3.0.2 full restriction',
+            'model': (self.task.get('parameter_form') or {}).get('values', {}).get('simulation.model.model_id', ''),
             'beams': 'proton proton 6500 GeV',
             'request': state['user_request'][:400],
         }
@@ -353,6 +356,12 @@ class TaskController:
         request = read_json(request_path)
         if not isinstance(request.get('simulation'), dict):
             raise StageError('request.json must contain a simulation object')
+        options = request['simulation'].get('shower')
+        if isinstance(options, dict) and options.get('dipole_recoil') is True:
+            commands = shower.shower_commands(options)
+            if commands != options.get('decays', []):
+                options['decays'] = commands
+                self.store.write_json(str(request_path.relative_to(self.store.workspace)), request)
         summary = str(finished.get('summary') or '')
         retrieval = state.get('experience') or {}
         matched = (retrieval.get('retrieval') or {}).get('matched') or []
@@ -1007,6 +1016,32 @@ class TaskController:
                            message='generation or run-record checks found an invalid request; '
                                    'rechecking the plan before another run')
             return updates
+        zero_diag = _zero_cross_section_diagnostic(state.get('job')) if status == 'failed' else None
+        if zero_diag is not None:
+            self.store.event('zero_cross_section_detected', job_id=(state.get('job') or {}).get('job_id'),
+                             diagnostic=zero_diag)
+            if self.gates_enabled and self._can_repair(state):
+                feedback = {
+                    'number': 2,
+                    'version': state.get('spec_version', 0) + 1,
+                    'status': 'failed',
+                    'bindings': {'request_sha256': state.get('request_sha256')},
+                    'failed_checks': [[
+                        'phase_space.zero_cross_section',
+                        'positive LO cross section under the confirmed process, cuts and parameters',
+                        'MadGraph reported zero cross section (check generation cut minimum/maximum bounds, '
+                        'cut_decays, and model/PDF settings).\n' + zero_diag,
+                    ]],
+                }
+                updates.update(stage='plan_resolve', parameter_confirmation=None, job={}, banner=None,
+                               repairs=int(state.get('repairs') or 0) + 1,
+                               repair_feedback={'check': 2, 'record': feedback},
+                               message='MadGraph reported zero cross section; returning to plan_resolve '
+                                       'to review cuts and parameters.')
+            else:
+                updates.update(self._fail('MadGraph reported zero cross section (cuts or phase space empty): '
+                                          + zero_diag.splitlines()[0]))
+            return updates
         if banner_status == 'failed':
             if self._can_repair(state):
                 updates.update(repairs=int(state.get('repairs') or 0) + 1,
@@ -1041,7 +1076,7 @@ class TaskController:
         sim = state['request']['simulation']
         options = sim.get('shower') or {}
         seed = options.get('seed', shower.DEFAULT_SEED)
-        commands = options.get('decays', [])
+        commands = shower.shower_commands(options)
         events = sim['generation']['nevents']
         digest = sha256_file(lhe)
         if self.gates_enabled:
@@ -1143,7 +1178,11 @@ class TaskController:
         self._inside(event_file, self.store.workspace)
         configuration = self._verified_configuration(state, event_file)
         request = state['request']
+        sim = request['simulation']
+        if isinstance(sim.get('process'), list):
+            request = {**request, 'simulation': {**sim, 'process': '\n'.join(sim['process'])}}
         config = analysis_config(state['task_id'], request, event_file)
+        config['sample_label'] = configuration['sample_label']
         particle = request['simulation'].get('stage') == 'particle'
         if particle:
             record = state.get('shower') or {}
@@ -1431,6 +1470,27 @@ def _routes(*names: str) -> dict:
 
 def _quote(text: str) -> str:
     return "'" + text.replace("'", "'\\''") + "'"
+
+
+def _zero_cross_section_diagnostic(job: dict | None) -> str | None:
+    if not isinstance(job, dict):
+        return None
+    text = ''
+    log_path = job.get('log')
+    if isinstance(log_path, str) and log_path:
+        path = Path(log_path)
+        if path.is_file():
+            try:
+                text = path.read_text(encoding='utf-8', errors='replace')[-4000:]
+            except OSError:
+                text = ''
+    if not text:
+        text = str(job.get('log_tail') or '')
+    match = re.search(r'(?:Survey return zero cross section|Zero result detected)[^\n]*', text, re.I)
+    if not match:
+        return None
+    start = max(0, match.start() - 200)
+    return text[start:match.start() + 600].strip()
 
 
 def _line_diff(before: str, after: str) -> str:
