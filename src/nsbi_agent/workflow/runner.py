@@ -31,12 +31,15 @@ DEFAULT_RUNTIME = {'max_repairs': 2, 'cores': 2, 'job_timeout_seconds': 3600,
 
 
 class TaskFileError(ValueError):
+    """Report a task-loading or startup failure with its CLI exit code."""
     def __init__(self, message: str, exit_code: int = EXIT_INVALID):
+        """Store the diagnostic message and the exit code for the caller."""
         super().__init__(message)
         self.exit_code = exit_code
 
 
 def load_task_file(path: str | Path) -> dict:
+    """Read and validate a task file and resolve its runtime configuration."""
     task_path = Path(path).resolve()
     if not task_path.is_file():
         raise TaskFileError('task file not found: ' + str(task_path))
@@ -118,6 +121,7 @@ def load_task_file(path: str | Path) -> dict:
 
 
 def initial_state(task: dict) -> dict:
+    """Seed the graph state for a new task."""
     return {
         'task_id': task['task_id'],
         'task_file': task['task_file'],
@@ -153,6 +157,7 @@ def initial_state(task: dict) -> dict:
 
 
 def run_task(task_path: str) -> dict:
+    """Load a new task and execute it from initial state."""
     try:
         task = load_task_file(task_path)
         store = TaskStore(task['workspace'])
@@ -166,6 +171,7 @@ def run_task(task_path: str) -> dict:
 
 
 def run_resume(task_path: str) -> dict:
+    """Resume a saved task under its workspace lock."""
     try:
         task = load_task_file(task_path)
         store = TaskStore(task['workspace'])
@@ -182,6 +188,7 @@ def run_resume(task_path: str) -> dict:
 
 
 def _resume_locked(task: dict, store: TaskStore) -> dict:
+    """Resolve saved wait states and user decisions while holding the resume lock."""
     state = store.load_state()
     if state.get('status') in ('completed', 'failed'):
         return _finalise(store, dict(state), None, 0.0)
@@ -212,6 +219,7 @@ def _resume_locked(task: dict, store: TaskStore) -> dict:
         review = state['card_review']
         decision = task['user_decisions'].get(review['topic'], '').strip()
         action, _, feedback = decision.partition(' ')
+        # Launch recomputes the token from the current files before using this approval.
         if decision == '/run':
             state.update(stage='launch', card_approval=review['token'])
         elif decision == '/params' and ('parameter_form' in task or state.get('parameter_extraction') is not None):
@@ -269,6 +277,7 @@ def _resume_locked(task: dict, store: TaskStore) -> dict:
 
 
 def _execute(task: dict, store: TaskStore, state: dict) -> dict:
+    """Construct the task controller, invoke the graph, and finalize the outcome."""
     started = time.time()
     try:
         config = ModelConfig.from_environment(PROJECT_ROOT, run_root(PROJECT_ROOT))
@@ -300,6 +309,7 @@ def _execute(task: dict, store: TaskStore, state: dict) -> dict:
 
 def _finalise(store: TaskStore, state: dict, client: ModelClient | None,
               elapsed: float, *, write: bool | None = None) -> dict:
+    """Persist the final checkpoint and build the user-facing task summary."""
     exit_code = _exit_code(state)
     timing = dict(state.get('timing') or {})
     checks = state.get('checks') or {}
@@ -372,6 +382,7 @@ def _finalise(store: TaskStore, state: dict, client: ModelClient | None,
 
 
 def _merge_usage(previous: dict | None, current: dict) -> dict:
+    """Combine the previous usage totals with those from the current invocation."""
     merged = dict(previous or {})
     for key, value in (current or {}).items():
         if isinstance(value, (int, float)) and isinstance(merged.get(key), (int, float)):
@@ -393,9 +404,11 @@ def _task_elapsed_seconds(state: dict) -> float | None:
 
 
 def _exit_code(state: dict) -> int:
+    """Map graph completion and pause states to the CLI contract."""
     status = state.get('status')
     if status == 'completed':
         return EXIT_COMPLETED
+    # Exit 5 needs user input. Exit 3 lets the caller poll the saved background job.
     if status == 'awaiting_user':
         return EXIT_AWAITING_USER
     if status == 'waiting_job' or state.get('stage') in ('wait', 'await_job'):
@@ -404,6 +417,7 @@ def _exit_code(state: dict) -> int:
 
 
 def _error_summary(task_path: str, message: str, exit_code: int) -> dict:
+    """Build a task summary for an error outside normal graph completion."""
     return {'task_id': None, 'task_file': str(Path(task_path).resolve()), 'workspace': None,
             'status': 'invalid' if exit_code == EXIT_INVALID else 'failed', 'stage': 'failed',
             'exit_code': exit_code, 'message': message, 'checks': {}, 'dispositions': [],
@@ -411,6 +425,7 @@ def _error_summary(task_path: str, message: str, exit_code: int) -> dict:
 
 
 def _experience_summary(experience: dict) -> dict:
+    """Project experience outcomes into the task summary."""
     retrieval = experience.get('retrieval') or {}
     return {
         'query': retrieval.get('query'),

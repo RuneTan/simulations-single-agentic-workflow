@@ -40,6 +40,7 @@ class TaskController(PlanStages, CardStages, RunStages, DeliveryStages):
     """Compose the stage nodes and persist their state transitions."""
 
     def __init__(self, store: TaskStore, client: ModelClient, task: dict):
+        """Connect the task configuration, artifact store, and stage dependencies."""
         self.store = store
         self.client = client
         self.task = task
@@ -47,21 +48,26 @@ class TaskController(PlanStages, CardStages, RunStages, DeliveryStages):
 
     @property
     def gates_enabled(self) -> bool:
+        """Return whether the graph runs the independent validation gates."""
         return (self.task.get('runtime') or {}).get('gates_enabled', True)
 
     @property
     def max_repairs(self) -> int | None:
+        """Return the configured repair budget."""
         value = (self.task.get('runtime') or {}).get('max_repairs', 2)
         return int(value) if value is not None else None
 
     def _can_repair(self, state: TaskState) -> bool:
+        """Report whether the task has remaining repair attempts."""
         return self.max_repairs is None or int(state.get('repairs') or 0) < self.max_repairs
 
     @property
     def job_timeout(self) -> int:
+        """Return the configured background generation timeout."""
         return int((self.task.get('runtime') or {}).get('job_timeout_seconds', 3600))
 
     def _record_check(self, state: TaskState, key: str, record: dict) -> dict:
+        """Merge a checker result into the graph's check records."""
         checks_map = dict(state.get('checks') or {})
         checks_map[key] = record
         history = list(state.get('check_history') or [])
@@ -69,10 +75,12 @@ class TaskController(PlanStages, CardStages, RunStages, DeliveryStages):
         return {'checks': checks_map, 'check_history': history}
 
     def _fail(self, message: str) -> dict:
+        """Build the terminal failure update for a stage error."""
         return {'stage': 'failed', 'status': 'failed', 'exit_code': 1, 'message': message}
 
     @staticmethod
     def _inside(path: str | None, root: Path) -> Path:
+        """Resolve an artifact path and require it to stay within the given directory."""
         if not path:
             raise StageError('missing artifact path')
         candidate = Path(path)
@@ -87,6 +95,7 @@ class TaskController(PlanStages, CardStages, RunStages, DeliveryStages):
 
     def _run_agent_stage(self, state: TaskState, stage: str, prompt: str, *,
                          allowed_tools: frozenset[str] | None = None, review_topics: tuple | None = None) -> dict:
+        """Invoke the model-driven stage with task context and its permitted tools."""
         toolbox = ToolBox(self.store, self.jobs)
         budgets = {'prepare_cards': (16, 2200), 'analyze_deliver': (14, 3000),
                    'plan_resolve': (10, 1800), 'dispositions': (6, 1400),
@@ -148,6 +157,7 @@ class TaskController(PlanStages, CardStages, RunStages, DeliveryStages):
         for item in state.get('dispositions') or []:
             if item.get('check_number') != record.get('number'):
                 continue
+            # The same checker can emit new evidence after a repair, invalidating its disposition.
             if item.get('check_sha256') != digest:
                 continue
             covered = set(item.get('topics') or [item.get('topic')])
@@ -157,6 +167,7 @@ class TaskController(PlanStages, CardStages, RunStages, DeliveryStages):
 
     @staticmethod
     def _experience_retrieval(state: TaskState) -> dict | None:
+        """Return the experience retrieval recorded for the task."""
         retrieval = (state.get('experience') or {}).get('retrieval') or {}
         return retrieval if retrieval.get('content') else None
 
@@ -181,6 +192,7 @@ class TaskController(PlanStages, CardStages, RunStages, DeliveryStages):
 
     @staticmethod
     def _retained_check(record):
+        """Load retained checker evidence after verifying its recorded SHA-256 digest."""
         if not record.get('path'):
             return {}
         raw = Path(record['path']).read_bytes()
@@ -189,6 +201,7 @@ class TaskController(PlanStages, CardStages, RunStages, DeliveryStages):
         return json.loads(raw)
 
     def _stage_seconds(self, state: TaskState, stage: str, started: float) -> dict:
+        """Accumulate elapsed time for a graph stage."""
         timing = dict(state.get('timing') or {})
         stages = dict(timing.get('stages') or {})
         stages[stage] = round(stages.get(stage, 0.0) + time.time() - started, 2)
@@ -196,15 +209,19 @@ class TaskController(PlanStages, CardStages, RunStages, DeliveryStages):
         return timing
 
     def node_awaiting_user(self, state: TaskState) -> dict:
+        """End the current invocation with the pending review or question preserved."""
         return {'status': 'awaiting_user', 'stage': 'awaiting_user',
                 'message': state.get('message') or 'awaiting a user decision'}
 
     def build_graph(self):
+        """Compile the stage transitions, including repair loops and resumable pauses."""
         controller = self
         graph = StateGraph(TaskState)
 
         def wrapped(name):
+            """Bind a stage name to its checkpointing node."""
             def node(state):
+                """Execute the stage, persist its merged state, and return the graph update."""
                 started = time.time()
                 try:
                     updates = getattr(controller, 'node_' + name)(state)
@@ -223,6 +240,7 @@ class TaskController(PlanStages, CardStages, RunStages, DeliveryStages):
                 base_timing['stages'] = stage_timing['stages']
                 merged['timing'] = base_timing
                 merged['updated_at'] = utc_now()
+                # Persist the selected destination before the foreground invocation can pause.
                 controller.store.save_state(merged)
                 controller.store.event('node', name=name, status=merged.get('status'),
                                        next_stage=merged.get('stage'),
@@ -235,6 +253,7 @@ class TaskController(PlanStages, CardStages, RunStages, DeliveryStages):
             graph.add_node(name, wrapped(name))
 
         def entry(state):
+            """Resolve the saved stage to a valid graph entry point."""
             stage = state.get('stage') or 'allocate'
             if (stage == 'analyze_deliver' and not state.get('shower') and
                     (state.get('request') or {}).get('simulation', {}).get('stage') == 'particle'):
@@ -285,16 +304,19 @@ class TaskController(PlanStages, CardStages, RunStages, DeliveryStages):
         return graph.compile()
 
     def start(self, state: TaskState) -> TaskState:
+        """Invoke the graph from the supplied state with the configured repair policy."""
         graph = self.build_graph()
         unlimited = (self.task.get('runtime') or {}).get('max_repairs', 2) is None
         return graph.invoke(state, {'recursion_limit': sys.maxsize if unlimited else 200})
 
 
 def _route(state: TaskState) -> str:
+    """Return the next stage selected by a node."""
     return state.get('stage') or 'done'
 
 
 def _routes(*names: str) -> dict:
+    """Build an identity mapping for allowed destinations, including completion."""
     mapping = {name: name for name in names}
     mapping['done'] = 'done'
     return mapping

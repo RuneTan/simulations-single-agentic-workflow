@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+# The offline compute entry point takes the reviewed bundle digest from the submission arguments or environment.
 digest="${3:-${NSBI_BUNDLE_SHA256:-}}"
 if [[ $# -lt 2 || $# -gt 3 || ! "$digest" =~ ^[[:xdigit:]]{64}$ ]]; then
     echo "Usage: $0 <bundle_dir> <output_dir> <bundle_sha256> (or set NSBI_BUNDLE_SHA256)" >&2

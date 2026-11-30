@@ -15,6 +15,7 @@ from nsbi_agent.workflow.state import PROJECT_ROOT, TaskState, read_json, sha256
 
 
 class DeliveryStages:
+    """Deliver analysis artifacts, capture experience, and close terminal tasks."""
     def _verified_configuration(self, state: TaskState, event_file: str | None = None) -> dict:
         """Authoritative configuration for the analysis summary (audit F1/F4)."""
         request = state.get('request') or {}
@@ -105,6 +106,7 @@ class DeliveryStages:
         }
 
     def _analysis_artifact(self, name, directory, *, root=None, optional=False):
+        """Resolve and validate a proposed analysis artifact."""
         root = root or directory
         if not name:
             if optional:
@@ -119,11 +121,13 @@ class DeliveryStages:
         return matches[0]
 
     def _particle_spectrum(self, state, config, config_path):
+        """Resolve the particle-level spectrum for delivery."""
         from nsbi_agent.optional.analysis_delivery import particle_spectrum
 
         return particle_spectrum(self, state, config, config_path)
 
     def node_analyze_deliver(self, state: TaskState) -> dict:
+        """Assemble the verified inputs and produce the requested analysis and readout."""
         from nsbi_agent.workflow.graph import checks
 
         event_file = checks.find_event_file(state.get('job') or {})
@@ -229,6 +233,7 @@ class DeliveryStages:
         return updates
 
     def node_experience(self, state: TaskState) -> dict:
+        """Collect and validate experience from the finished simulation."""
         from nsbi_agent.workflow.graph import checks
 
         policy = state.get('experience_policy') or {}
@@ -274,6 +279,7 @@ class DeliveryStages:
                 'message': 'experience admission=%s' % record['status']}
 
     def node_done(self, state: TaskState) -> dict:
+        """Build the successful terminal state and task summary."""
         summary = {
             'task_id': state.get('task_id'),
             'status': 'completed',
@@ -288,11 +294,13 @@ class DeliveryStages:
                 'message': 'task completed'}
 
     def node_failed(self, state: TaskState) -> dict:
+        """Build the failed terminal state."""
         return {'status': 'failed', 'exit_code': 1, 'stage': 'failed',
                 'message': state.get('message') or 'task failed'}
 
 
 def analysis_config(task_id, request, event_file):
+    """Return the analysis configuration for the request."""
     simulation = request.get('simulation') or {}
     generation = simulation.get('generation') or {}
     analysis = request.get('analysis') or {}
@@ -304,6 +312,7 @@ def analysis_config(task_id, request, event_file):
 
 
 def check_analysis_table(table):
+    """Validate a delivered analysis table."""
     if not isinstance(table, dict) or not all(isinstance(table.get(key), str) and table[key].strip()
                                               for key in ('observable', 'selection')):
         raise ValueError('The custom numerical table must identify the observable, selection and normalization')
@@ -319,6 +328,7 @@ def check_analysis_table(table):
                 'edges', 'bin_edges', 'bin_width', 'range_GeV'}
 
     def has_measurement(value):
+        """Find a finite numeric measurement outside recognized metadata fields."""
         if isinstance(value, dict):
             return any(has_measurement(v) for k, v in value.items() if k not in metadata
                        and not (k == 'bins' and isinstance(v, (int, float))))
@@ -331,6 +341,7 @@ def check_analysis_table(table):
 
 
 def write_readout(path, table, config, processes):
+    """Write the task readout from the available analysis evidence."""
     observable = table['observable']
     unit = table.get('observable_unit')
     axis = f'{observable} [{unit}]' if unit else str(observable)

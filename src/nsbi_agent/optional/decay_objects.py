@@ -2,10 +2,12 @@
 
 
 def _walk(particle, direction, through):
+    """Follow HepMC links through allowed intermediates and yield unique boundary particles."""
     seen = {particle.id}
     pending = list(getattr(particle, direction))
     while pending:
         node = pending.pop()
+        # Shared vertices can revisit a particle. Beam records are outside the decay tree.
         if node.id in seen or node.status == 4:
             continue
         seen.add(node.id)

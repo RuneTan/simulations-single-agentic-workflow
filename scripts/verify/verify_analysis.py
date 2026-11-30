@@ -137,6 +137,7 @@ def analyze(event_file, bins=10, lo=66.0, hi=116.0):
             bin_sumw2[position] += weight * weight
             in_range_sumw += weight
             in_range_count += 1
+    # Include the flow bins when reconciling the histogram with the nominal weights of all events.
     total = in_range_sumw + sum(bucket['sumw'] for bucket in flows.values())
     report.update({
         'events': len(events), 'sumw': sumw, 'sumw2': sumw2, 'dilepton_pairs': pairs,

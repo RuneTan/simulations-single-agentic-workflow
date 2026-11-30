@@ -18,16 +18,19 @@ from nsbi_agent.physics.readers import load_json
 
 
 def environment_graph(request):
+    """Run the environment checker through its graph entry point."""
     from nsbi_agent.checkers.graph_entry import run_graph
     return run_graph(request)
 
 
 def request_graph(request):
+    """Run specification validation through its graph entry point."""
     from nsbi_agent.checkers.graph_entry import run_spec_graph
     return run_spec_graph(request)
 
 
 def check_experience(request):
+    """Load the optional memory checker on demand and validate its request."""
     from nsbi_agent.optional import experience
     return experience.check_experience(request)
 
@@ -47,6 +50,7 @@ ARCHIVED = {'match-model', 'write-cards', 'cards-workflow', 'resolve-request', '
 
 
 def main():
+    """Dispatch the command-line request and return its process exit code."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('command', help='1 inspect; 2 validate-spec; 3 validate-cards; 4 check-sample; '
                                         '5 check-experience; graph/workflow; probe-model; chat; task/resume <task.json>')

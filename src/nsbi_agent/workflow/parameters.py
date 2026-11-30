@@ -101,6 +101,7 @@ def check_values(values):
 
 
 def selected_model(values):
+    """Resolve the model identity from the current parameter values."""
     selection = {key.removeprefix(MODEL): value for key, value in values.items()
                  if key.startswith(MODEL)}
     query = simulation_model_query(selection)
@@ -123,6 +124,7 @@ def model_inputs(values):
 
 
 def _with_dimensionless_cut_units(values):
+    """Normalize cut units before comparing form and extracted values."""
     cuts = values.get(CUTS_FIELD)
     if not isinstance(cuts, list):
         return values
@@ -137,6 +139,7 @@ def _with_dimensionless_cut_units(values):
 
 
 def _order_for_comparison(value):
+    """Normalize a coupling-order entry for comparison."""
     order = normalize_production_order(value)
     # On nonnegative coupling orders, the two selectors for zero select the same set.
     if order is not None and order['value'] == 0:
@@ -147,6 +150,7 @@ def _order_for_comparison(value):
 def inherited_production_orders(prefilled, request_text, clarifications):
     """Recognize qualitative perturbative accuracy. Leave possible explicit amendments to the normal form merge."""
     def normalized(text):
+        """Normalize text for the explicit coupling-order mention checks."""
         return unicodedata.normalize('NFKC', text).casefold()
 
     statements = [normalized(text) for text in (request_text, *(c['answer'] for c in clarifications))]
@@ -155,6 +159,7 @@ def inherited_production_orders(prefilled, request_text, clarifications):
 
     def may_specify(clause, family, other):
         # A choice about a decay does not set a production order.
+        """Detect whether a user statement may explicitly set this coupling order."""
         decay = r'\b(?:each|every|per|in the|for the) decay\b|\bdecay (?:order|vertex|coupling)|逐条衰变|每(?:个|条)?衰变|衰变(?:阶|顶点)'
         if re.search(decay, clause) and not re.search(r'\b(?:production|hard process|hard scattering)\b|产生|生产', clause):
             return False
@@ -197,11 +202,13 @@ def inherited_production_orders(prefilled, request_text, clarifications):
 
 
 def _inverted_cut(cut):
+    """Identify a cut with inconsistent lower and upper bounds."""
     lower, upper = (cut.get(bound) for bound in CUT_BOUNDS)
     return lower is not None and upper is not None and lower >= upper
 
 
 def _index_cuts(cuts):
+    """Index cut rows for comparison and merging."""
     if not isinstance(cuts, list):
         raise ValueError('需要切选列表。')
     indexed = {}
@@ -228,6 +235,7 @@ def _index_cuts(cuts):
 
 
 def _merge_cuts(form_cuts, text_cuts):
+    """Combine form and extracted cut rows while retaining conflicts."""
     form_choice, text_choice, form_disputed, text_disputed = [], [], [], []
     for key in dict.fromkeys((*form_cuts, *text_cuts)):
         form, text = form_cuts.get(key, {}), text_cuts.get(key, {})
@@ -255,6 +263,7 @@ def _merge_cuts(form_cuts, text_cuts):
 
 
 def _normalize_model_restriction(fields):
+    """Normalize the model restriction in the merged parameter values."""
     raw_id = fields.get(MODEL + 'model_id')
     if not isinstance(raw_id, str) or '-' not in raw_id:
         return fields
@@ -356,6 +365,7 @@ def build_review(entered, extracted, kept, seed, *, check_physics=True, include_
                 conflicts[key] = {'form': entered[key], 'text': extracted[key], 'token': token}
 
     def default(key, value, source):
+        """Fill a missing field and record where the default came from."""
         if key not in values:
             values[key], sources[key] = value, source
 
@@ -704,6 +714,7 @@ def _input_errors(values):
 
 
 def _request(values):
+    """Assemble the workflow request from the merged form values."""
     request = {'simulation': {}, 'production': {}, 'analysis': {}}
     custom = 'analysis.plot_request' in values
     for key, value in values.items():
@@ -734,6 +745,7 @@ def mass_observable(name):
 
 
 def mass_settings(analysis):
+    """Derive mass-observable settings from the request."""
     observable = analysis.get('observable')
     pair = analysis.get('pair_pdg_ids')
     if pair is None and (observable is None or isinstance(observable, str) and observable.casefold() in ('m_ee', 'mee')):

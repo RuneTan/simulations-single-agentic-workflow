@@ -41,6 +41,7 @@ if [[ -n "${NSBI_CORES:-}" ]]; then
         echo "NSBI_CORES must be a positive integer" >&2
         exit 2
     fi
+    # Preserve unrelated MG5 settings and replace only the local execution mode and core count.
     config=Cards/me5_configuration.txt
     temp=$(mktemp Cards/.me5_configuration.XXXXXX)
     trap 'rm -f -- "$temp"' EXIT

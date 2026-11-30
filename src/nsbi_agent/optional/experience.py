@@ -58,6 +58,7 @@ def build_query(request: dict, task_type: str) -> dict:
 
 
 def retrieve(store: TaskStore, query: dict) -> dict:
+    """Rank stored experience entries by relevance to the current request."""
     entries = []
     entry_dir = _memory_dir(ENTRY_DIR, 'entries')
     if entry_dir.is_dir():
@@ -85,6 +86,7 @@ def candidate_payload(lesson: str, applies_to: dict, evidence: list, review: dic
 
 
 def save_candidate(store: TaskStore, payload: dict) -> dict:
+    """Save a proposed memory entry in the current task for checker review."""
     candidate_dir = _memory_dir(CANDIDATE_DIR, 'candidates')
     candidate_dir.mkdir(parents=True, exist_ok=True)
     digest = json_fingerprint(payload)
@@ -98,6 +100,7 @@ def save_candidate(store: TaskStore, payload: dict) -> dict:
 
 
 def persist_entry(store: TaskStore, entry: dict, entry_sha256: str) -> dict:
+    """Persist an admitted memory entry under its verified digest."""
     entry_dir = _memory_dir(ENTRY_DIR, 'entries')
     entry_dir.mkdir(parents=True, exist_ok=True)
     record = {'entry_sha256': entry_sha256, 'admitted_at': utc_now(),
@@ -114,6 +117,7 @@ def _dumps(value) -> str:
 
 
 def check_experience(request: ExperienceRequest):
+    """Check the lesson, review, and supporting artifacts before admitting an experience entry."""
     report, evidence, refs = Report('check_experience'), [], []
     for item in request.evidence:
         try:

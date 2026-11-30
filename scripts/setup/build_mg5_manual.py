@@ -14,6 +14,7 @@ DEST = PROJECT / "src/nsbi_agent/workflow/manual/mg5-2.9.27.json"
 
 
 def command_help():
+    """Discover native help topics, then capture their text through the project MG5 launcher."""
     def session(commands):
         with tempfile.TemporaryDirectory() as directory:
             cmd = Path(directory) / "manual.mg5"
@@ -43,6 +44,7 @@ def command_help():
 
 
 def native_fields():
+    """Combine native LO run-card defaults with template comments and source locations."""
     sys.path.insert(0, str(MG))
     from madgraph.various.banner import RunCardLO
 

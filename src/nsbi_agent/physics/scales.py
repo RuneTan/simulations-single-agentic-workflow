@@ -6,6 +6,7 @@ beam/default state remains None, never a successful fixed-scale assertion.
 
 
 def effective_factorization_flags(actual):
+    """Resolve the effective fixed-scale switch for each beam from the available run-card settings."""
     shared = actual.get('fixed_fac_scale')
     first, second = actual.get('fixed_fac_scale1'), actual.get('fixed_fac_scale2')
     if first is not None and second is not None:

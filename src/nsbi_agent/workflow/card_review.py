@@ -10,6 +10,7 @@ from nsbi_agent.workflow.state import json_fingerprint
 
 
 def checklist(store, state, hook):
+    """Write the review checklist and bind approval to the request and launch files."""
     job = state['proposed_job']
     cwd = Path(job['cwd'])
     names = {'process_card': 'proc_card_mg5.dat', 'run_card': 'run_card.dat', 'param_card': 'param_card.dat'}
@@ -32,6 +33,7 @@ def checklist(store, state, hook):
         source[key] = raw.decode('utf-8', errors='replace')
         binding[key] = [str(path), hashlib.sha256(raw).hexdigest()]
     version = state.get('card_version', 0)
+    # A changed request, clarification, or launch file requires fresh approval.
     token = json_fingerprint([version, binding, state.get('request'), state.get('user_request'),
                               state.get('clarifications')])
     target = store.workspace / 'checks' / f'card_review_v{version:02d}_{token[:12]}.md'
@@ -57,6 +59,7 @@ def checklist(store, state, hook):
         settings.append('运行卡部分字段无法解析，请查阅下方完整卡：' + str(error))
     else:
         def group(label, fields):
+            """Append a summary of the native run-card values in this field group."""
             parts = [f'{key}={run[key]}' for key in dict.fromkeys(fields) if key in run]
             settings.append(label + '：' + (', '.join(parts) or '卡中未显式指定'))
         group('束流类型和单束能量 (GeV)，lpp=1 表示质子', ['lpp1','lpp2','ebeam1','ebeam2'])

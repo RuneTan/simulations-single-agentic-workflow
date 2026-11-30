@@ -7,6 +7,7 @@ from nsbi_agent.workflow.compute_bundle import pack_bundle, run_bundle
 
 
 def main():
+    """Package reviewed cards or run a digest-matched bundle offline without an agent."""
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest='command', required=True)
     pack = commands.add_parser('pack')

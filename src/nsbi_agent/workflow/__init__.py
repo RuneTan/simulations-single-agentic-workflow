@@ -1,8 +1,5 @@
-"""Single-Agent task workflow: state, model client, tools and LangGraph stages.
+"""Drive a single MadGraph task through planning, native card review, generation, and delivery.
 
-The package implements the minimal delivery described in
-``docs/REVIEW.md``: one task Agent drives a MadGraph
-generation task while the five accepted checkers run automatically at stage
-handoffs.  Large files stay in the task workspace; the graph carries paths,
-hashes and check results.
+The LangGraph state carries paths, hashes, and check results across stage
+handoffs. The task workspace retains the underlying inputs and artifacts.
 """

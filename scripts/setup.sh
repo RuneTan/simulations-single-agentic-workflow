@@ -71,6 +71,7 @@ setup_pythia8() (
     downloads=https://madgraph.mi.infn.it/Downloads
     cache="$project_root/.cache/backend_downloads"
     mkdir -p "$cache"
+    # Apply the same SHA-256 pin to cached archives and downloads before the installer consumes them.
     verify_archive() {
         local url="$1" digest="$2" name="${1##*/}" file="$cache/${1##*/}"
         if [[ ! -f "$file" ]]; then
@@ -129,6 +130,8 @@ export PATH="$project_root/.tools/bin:$PATH"
 .tools/bin/uv --version
 .tools/bin/uv python install "$(cat .python-version)"
 .tools/bin/uv sync --frozen --managed-python --python "$(cat .python-version)"
+# After syncing the agent environment, provision the separate MG5 interpreter and pinned sources.
+# Build the optional shower tools before probing the completed deployment.
 if [[ "$mode" == --all ]]; then
     .tools/bin/uv python install 3.10.12
     mg5_python="$(.tools/bin/uv python find --no-project --managed-python 3.10.12)"

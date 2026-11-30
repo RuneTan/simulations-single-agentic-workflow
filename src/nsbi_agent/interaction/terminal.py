@@ -85,6 +85,7 @@ def run_chat(*, tasks_root: Path | None = None, input_fn=None, output_fn=None,
 
 
 def _plot_dialog(path, read, show):
+    """Handle follow-up questions about delivered plots in the current terminal session."""
     history = []
     while True:
         question = read('数值表已生成。直接提问，/back 返回任务窗口，/quit 退出 > ').strip()
@@ -108,6 +109,7 @@ def _plot_dialog(path, read, show):
 
 
 def _continue_task(path, result, read, show, resume, sleep):
+    """Poll active jobs and collect persisted review decisions until the task can return to chat."""
     waiting_notice = False
     last_review = None
     while result.get('exit_code') in (3, 5):
@@ -129,6 +131,7 @@ def _continue_task(path, result, read, show, resume, sleep):
                                                       and action.partition(' ')[2].strip()):
                     break
                 show('请输入上述命令，退回时请写出要修改的内容。')
+            # Bind the decision to the review topic before resuming the task.
             save_answer(path, review['topic'], action)
             last_review = None
         elif (review := result.get('parameter_review')) is not None:

@@ -19,6 +19,7 @@ def sha(raw):
 
 
 def install(archive: Path, source: dict):
+    """Verify the pinned archive and materialize its internal links as project-owned regular files."""
     if sha(archive.read_bytes()) != source['archive_sha256']:
         raise ValueError('Backend archive SHA-256 mismatch')
     prefix = 'mg5amcnlo-' + source['commit'] + '/'
@@ -56,6 +57,7 @@ def install(archive: Path, source: dict):
     targets[ROOT/'backends/registry.json'] = (encoded({'madgraph': {
         'version': source['version'], 'root': str((release/'source').relative_to(ROOT)),
         'manifest': str((release/'manifest.json').relative_to(ROOT)), 'manifest_sha256': sha(raw)}}), 0o644)
+    # Preflight the full installation before writing files so a conflicting destination fails early.
     for path, (data, mode) in targets.items():
         if not path.resolve().is_relative_to(ROOT.resolve()) or any(p.is_symlink() for p in [path,*path.parents] if p.is_relative_to(ROOT)):
             raise ValueError('Unsafe backend destination')

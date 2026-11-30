@@ -61,12 +61,14 @@ class JobManager:
     """Start, inspect and cancel at most a handful of long-running jobs."""
 
     def __init__(self, store: TaskStore, cores: int | None = None):
+        """Keep the task store and default core allocation for new jobs."""
         self.store = store
         self.cores = cores
 
     def start(self, name: str, command: str, cwd: str,
               expected_outputs: list | None = None,
               timeout_seconds: int = 3600, cores: int | None = None) -> dict:
+        """Launch a detached process group and persist its identity and result paths."""
         if not command.strip():
             raise ValueError('empty job command')
         cwd_path = Path(cwd).resolve()
@@ -81,6 +83,7 @@ class JobManager:
         finished_epoch_path = job_dir / 'finished_epoch'
         exit_tmp = shlex.quote(str(job_dir / 'exit_code.tmp'))
         wrapper = job_dir / 'run.sh'
+        # Publish the exit marker atomically so a resumed poll sees a complete exit code.
         wrapper.write_text(
             '#!/usr/bin/env bash\n'
             'set -uo pipefail\n'
@@ -162,11 +165,13 @@ class JobManager:
         return record
 
     def cancel(self, record: dict) -> dict:
+        """Signal a verified local process group and report whether it disappeared."""
         pid = record.get('pid')
         if record.get('host') and record['host'] != socket.gethostname():
             self.store.event('job_cancel_host_mismatch', job_id=record.get('job_id'), pid=pid,
                              host=record['host'], current_host=socket.gethostname())
             return {**self.status(record), 'cancel_confirmed': False}
+        # A PID can be reused. Match the original process and its group before signaling.
         identity = _process_identity(pid)
         if (identity is None or identity != record.get('pid_start')
                 or identity['session'] != pid or identity['group'] != pid):
@@ -195,6 +200,7 @@ class JobManager:
         return {**self.status(record), 'cancel_confirmed': False}
 
     def log_tail(self, job_id: str, max_chars: int = 2500) -> str:
+        """Read a bounded diagnostic suffix from a job log."""
         path = self.store.jobs_dir / job_id / 'job.log'
         if not path.is_file():
             return ''
@@ -205,6 +211,7 @@ class JobManager:
 
 
 def _read_epoch(path) -> float | None:
+    """Parse a stored completion timestamp when available."""
     if not path:
         return None
     try:
@@ -214,6 +221,7 @@ def _read_epoch(path) -> float | None:
 
 
 def _process_identity(pid):
+    """Read the Linux process start, session, group, and PID namespace."""
     try:
         root = Path('/proc') / str(int(pid))
         fields = (root / 'stat').read_text().rsplit(')', 1)[1].split()
@@ -224,6 +232,7 @@ def _process_identity(pid):
 
 
 def _process_alive(pid) -> bool:
+    """Probe for a PID in the local process namespace."""
     if not pid:
         return False
     try:
@@ -243,6 +252,7 @@ def job_identity(record: dict) -> dict:
 
 
 def load_job(store: TaskStore, job_id: str) -> dict:
+    """Load the durable job record for a resumed poll."""
     path = store.jobs_dir / job_id / 'job.json'
     if not path.is_file():
         raise FileNotFoundError('unknown job: ' + job_id)

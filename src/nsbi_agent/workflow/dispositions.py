@@ -8,12 +8,15 @@ DECISIONS = ('accepted', 'repaired', 'deferred')
 
 
 def top_level_topics(record):
+    """Collect the top-level issues that require a review disposition."""
     return tuple(dict.fromkeys(group['topic'] for group in record.get('review_items') or []
                                if isinstance(group, dict) and isinstance(group.get('topic'), str) and group['topic']))
 
 
 class ReviewFormatError(ValueError):
+    """Report an invalid disposition submission with review feedback."""
     def __init__(self, feedback):
+        """Initialize the error with the rejected submission context."""
         super().__init__(feedback['error'])
         self.feedback = feedback
 
@@ -22,11 +25,13 @@ class ReviewSubmission:
     """Keep unambiguous rows in this review until a complete submission succeeds."""
 
     def __init__(self, topics):
+        """Initialize the submission contract for the required review topics."""
         self.topics = tuple(topics)
         self.rows = {}
         self.rejected = 0
 
     def finish_tool(self):
+        """Build the finish-stage tool schema for the current review."""
         row = {
             'type': 'object', 'required': ['topic', 'disposition'],
             'properties': {
@@ -42,6 +47,7 @@ class ReviewSubmission:
                          ['stage', 'complete', 'summary'])
 
     def collect(self, submission):
+        """Validate submitted dispositions against the required topics."""
         rows = submission if isinstance(submission, list) else []
         issues = []
         if not rows:

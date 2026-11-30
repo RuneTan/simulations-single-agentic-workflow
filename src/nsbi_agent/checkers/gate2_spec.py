@@ -292,6 +292,7 @@ def check_parton_flavour_coverage(report, cuts, process, max_flavour):
 
 
 def check_single_leg_frame(report, token, aliases, model, sm):
+    """Check whether a single selected leg can define a matrix-element rest frame."""
     leg = split_polarization(token)[0]
     members = aliases.get(leg, [leg])
     particles = selected_particles(model)
@@ -311,6 +312,7 @@ def check_single_leg_frame(report, token, aliases, model, sm):
         source = sources.get(('MASS', (pdg,)))
         mass = sm.get(source) if isinstance(source, str) else source
         massless.add(None if mass is None else mass == 0)
+    # A single leg needs positive mass to define a rest frame.
     name = 'production.me_frame.rest_mass'
     if len(massless) != 1 or None in massless:
         report.unknown(name, leg, 'Verify a positive invariant mass for every selected frame leg')
@@ -319,6 +321,7 @@ def check_single_leg_frame(report, token, aliases, model, sm):
 
 
 def validate_shower_options(decays, seed):
+    """Validate supported shower decay and seed settings before native preparation."""
     from nsbi_agent.workflow.shower import validate_options
     validate_options(decays, seed)
     for command in decays:
@@ -404,6 +407,7 @@ def _check_channel(report, supplied_process, sim, known, model, aliases, explici
 
 
 def validate_spec(request: IntentRequest):
+    """Validate the physics request and resolve its model and parameter points for card preparation."""
     report = Report('validate_spec')
     original = request.original()
     data = {'tool_number': 2, 'original_request': original, 'intent_sha256': fingerprint(original),

@@ -82,6 +82,7 @@ class _UfoCompatFinder(importlib.abc.MetaPathFinder):
         spec = importlib.machinery.PathFinder.find_spec(fullname, path, target)
         if spec is None or not spec.origin or not spec.origin.endswith('.py'):
             return None
+        # Resolve symlinks before restricting loader substitution to the configured UFO trees.
         origin = os.path.realpath(spec.origin)
         if not any(origin.startswith(root + os.sep) for root in self._ufo_dirs):
             return None
@@ -90,6 +91,7 @@ class _UfoCompatFinder(importlib.abc.MetaPathFinder):
 
 
 def _install():
+    """Register the in-memory UFO compatibility hook for the configured MG5 Python 3.10 process."""
     ufo_dirs = [p for p in os.environ.get('NSBI_MG5_PY2_UFO_DIRS', '').split(':') if p]
     sm_card = os.environ.get('NSBI_MG5_SM_WRITE_PARAM_CARD', '')
     if not ufo_dirs or not sm_card or not os.path.isfile(sm_card):

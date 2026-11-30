@@ -9,6 +9,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 def main():
+    """Expand checkout-specific fixture paths and generate a sample checker report."""
     output = ROOT/'.cache/examples'
     output.mkdir(parents=True, exist_ok=True)
     fixture = ROOT/'tests/fixtures/sm_decay_cards'

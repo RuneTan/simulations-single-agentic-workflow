@@ -25,6 +25,7 @@ def mapping(value, label: str) -> dict:
 
 
 def text_field(record: dict, name: str, label: str, *, digest=False) -> str:
+    """Read a nonempty metadata string, optionally requiring a lowercase SHA-256 digest."""
     value = record.get(name)
     if not isinstance(value, str) or not value.strip():
         raise BackendError('BACKEND_METADATA_INVALID', label + '.' + name + ' must be a nonempty string')
@@ -34,6 +35,7 @@ def text_field(record: dict, name: str, label: str, *, digest=False) -> str:
 
 
 def owned_path(relative: str) -> Path:
+    """Resolve a project-relative backend path, rejecting traversal and symbolic links."""
     path = Path(relative)
     if path.is_absolute() or '..' in path.parts:
         raise BackendError('BACKEND_PATH_INVALID', 'Unsafe backend path: ' + relative)
@@ -52,6 +54,7 @@ def owned_path(relative: str) -> Path:
 
 
 def read_backend_info() -> dict:
+    """Verify the registered manifest and source anchors and return the pinned backend identity."""
     registry = mapping(json.loads(owned_path('backends/registry.json').read_text()), 'registry')
     record = mapping(registry.get('madgraph'), 'registry.madgraph')
     manifest_path = text_field(record, 'manifest', 'registry.madgraph')
@@ -82,6 +85,7 @@ def read_backend_info() -> dict:
 
 
 def backend_info() -> dict:
+    """Expose backend metadata with consistent error codes for callers."""
     try:
         return read_backend_info()
     except BackendError:
@@ -91,6 +95,7 @@ def backend_info() -> dict:
 
 
 def software_version(name: str) -> dict:
+    """Inspect the owned MadGraph backend or read a tool version from its PATH executable."""
     if name == 'madgraph':
         return backend_info()
     executable = shutil.which(name)

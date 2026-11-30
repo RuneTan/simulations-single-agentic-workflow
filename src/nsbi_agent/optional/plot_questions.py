@@ -9,6 +9,7 @@ from nsbi_agent.physics.readers import read_init
 
 
 def _local_file(store, name):
+    """Resolve an analysis artifact within the current task workspace."""
     path = Path(name).resolve()
     if not path.is_relative_to(store.workspace):
         raise ValueError('结果文件不在当前任务中。')
@@ -16,6 +17,7 @@ def _local_file(store, name):
 
 
 def answer_question(task_file, question, history):
+    """Answer a plot question using the delivered numerical data and conversation context."""
     store = TaskStore(Path(task_file).parent)
     state = store.load_state()
     delivery = state.get('delivery') or {}

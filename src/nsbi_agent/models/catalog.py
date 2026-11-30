@@ -15,6 +15,7 @@ DEFAULT_RESTRICTION = "massless_Hvlvl"
 
 
 class CatalogError(ValueError):
+    """Carry a stable error code for catalog identity, provenance, or availability failures."""
     def __init__(self, code: str, message: str):
         super().__init__(message)
         self.code = code
@@ -22,6 +23,7 @@ class CatalogError(ValueError):
 
 def load_catalog(model_id: str = DEFAULT_MODEL_ID, version: str | None = None,
                  collection: str = 'tutorial') -> tuple[dict, str]:
+    """Return the selected model catalog and its digest after verifying local source identity."""
     if collection == 'builtin':
         local = inspect_local_model(model_id, version)
         root = Path(local['ufo_path'])
@@ -71,11 +73,13 @@ def load_catalog(model_id: str = DEFAULT_MODEL_ID, version: str | None = None,
 
 
 def builtin_restriction_rows(catalog, restriction):
+    """Load the selected native SM SLHA restriction, using the default for an omitted name."""
     if catalog['provenance'].get('collection') != 'builtin' or restriction == 'full':
         return {}
     from nsbi_agent.physics.readers import parse_lha
     from nsbi_agent.models.store import owned_path
     local = inspect_local_model(catalog['model']['model_id'], catalog['model']['version'])
+    # The verified manifest must cover the card before its values enter the reference inputs.
     filename = 'restrict_' + ('default' if restriction is None else restriction) + '.dat'
     if filename not in local['files']:
         raise CatalogError('UNSUPPORTED_RESTRICTION', restriction)
@@ -95,6 +99,7 @@ def reference_sm_inputs(catalog: dict, restriction: str | None = None) -> dict[s
 
 
 def restriction_status(parameter: dict) -> str:
+    """Classify the catalog value by its effect at model import."""
     value = parameter["restriction_value"]
     if value in (0, 1):
         return "fixed_at_import"
@@ -104,6 +109,7 @@ def restriction_status(parameter: dict) -> str:
 
 
 def coefficient_names(catalog: dict) -> list[str]:
+    """List external parameters in the supported SMEFT coefficient blocks."""
     return [name for name, row in catalog["parameters"].items()
             if row["block"] in EFT_BLOCKS]
 
@@ -113,6 +119,7 @@ EFT_BLOCKS = frozenset({'SMEFT', 'SMEFTCPV', 'SMEFTFV'})
 
 
 def parameter_unit(name: str, row: dict) -> str:
+    """Return the display unit for a parameter using its name and SLHA block."""
     if name == 'Gf':
         return 'GeV^-2'
     if row['block'] in {'MASS', 'YUKAWA', 'DECAY', 'SMEFTCUTOFF'} or name == 'MW':
@@ -127,6 +134,7 @@ def _constructor_assignments(document, constructor):
 
 
 def declarations(text: str, constructor: str, fields=None, *, particle_references=()) -> list[dict]:
+    """Extract literal UFO constructor fields and selected Param references with source line numbers."""
     rows = []
     for node in _constructor_assignments(ast.parse(text), constructor):
         row = {}

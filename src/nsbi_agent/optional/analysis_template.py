@@ -58,6 +58,7 @@ def tag(element):
 
 
 def init_processes(init, decay=False):
+    """Read subprocess rates and integration errors from an LHE initialization element."""
     rows = [line.split() for line in (init.text or '').splitlines() if line.split() and not line.lstrip().startswith('#')]
     nprocess = int(rows[0][9])
     if nprocess < 1 or len(rows) <= nprocess:
@@ -70,6 +71,7 @@ def init_processes(init, decay=False):
 
 
 def read_init(path, decay=False):
+    """Locate the LHE initialization block in a plain or gzip-compressed sample."""
     opener = gzip.open if str(path).lower().endswith('.gz') else open
     with opener(path, 'rb') as stream:
         for _, element in ET.iterparse(stream, events=('end',)):
@@ -79,6 +81,7 @@ def read_init(path, decay=False):
 
 
 def _read_events(path, pair_pdg_ids, decay=False):
+    """Read nominal LHE weights and optional unique-pair masses, with subprocess rates and the sample digest."""
     raw = Path(path).read_bytes()
     digest = hashlib.sha256(raw).hexdigest()
     stream = gzip.decompress(raw) if str(path).lower().endswith('.gz') else raw
@@ -101,6 +104,7 @@ def _read_events(path, pair_pdg_ids, decay=False):
             particles.setdefault(pid, []).append(p)
         mass = None
         first, second = (particles.get(pid, []) for pid in pair_pdg_ids)
+        # Require a unique final-state pair to avoid an arbitrary pairing.
         if len(first) == 1 and len(second) == 1:
             total = [a + b for a, b in zip(first[0], second[0])]
             mass2 = total[0] ** 2 - total[1] ** 2 - total[2] ** 2 - total[3] ** 2
@@ -110,11 +114,13 @@ def _read_events(path, pair_pdg_ids, decay=False):
 
 
 def read_events(path, pair_pdg_ids=(11, -11)):
+    """Return nominal event records, subprocess cross sections, and the sample digest."""
     events, processes, digest = _read_events(path, pair_pdg_ids)
     return events, [p['cross_section_pb'] for p in processes], digest
 
 
 def histogram(events, lo, hi, bins):
+    """Accumulate signed and squared weights in uniform bins with separate flow totals."""
     edges = [lo + index * (hi - lo) / bins for index in range(bins + 1)]
     width = (hi - lo) / bins
     sumw = [0.0] * bins
@@ -140,6 +146,7 @@ def histogram(events, lo, hi, bins):
 
 
 def main():
+    """Read the analysis configuration and write the mass spectrum and its supporting totals."""
     config = json.loads(Path('analysis_config.json').read_text())
     event_file = config['event_file']
     settings = mass_settings(config)
@@ -163,6 +170,7 @@ def main():
     quantity = 'partial_width_GeV' if decay else 'cross_section_pb'
     rates = [row[quantity] for row in processes]
     edges, sumw, sumw2, underflow, overflow = histogram(events, lo, hi, bins)
+    # Signed weights can cancel in a bin. Their squares contribute independently to its variance.
     sqrt_sumw2 = [math.sqrt(value) for value in sumw2]
     total_sumw = sum(weight for _, weight in events)
     total_sumw2 = sum(weight * weight for _, weight in events)
@@ -213,6 +221,7 @@ def main():
 
 
 def plot_mass_spectrum(table, seed):
+    """Render the mass spectrum from the numerical analysis table."""
     import matplotlib
     matplotlib.use('Agg')
     import matplotlib.pyplot as plt

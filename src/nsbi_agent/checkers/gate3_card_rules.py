@@ -64,6 +64,7 @@ def _canonical_members(members, aliases):
 
 
 def process_records(text):
+    """Extract native model imports, executed channels, and alias definitions from the process card."""
     imports, processes, aliases, others = [], [], {}, []
     stale = set()
     # MadGraph can wrap recorded commands in the middle of a particle token.
@@ -121,6 +122,7 @@ def check_polarizations(report, requested, expression):
 
 
 def check_clause_orders(report, scope, expected, actual):
+    """Compare requested and native order selectors within the supplied clause scope."""
     for axis in sorted({name.removesuffix('^2') for name in expected}):
         names = (axis, axis + '^2')
         wanted = {name: expected[name] for name in names if name in expected}
@@ -131,6 +133,7 @@ def check_clause_orders(report, scope, expected, actual):
 
 
 def decay_groups(decays):
+    """Group decay clauses by ancestry path for independent tree comparisons."""
     groups = defaultdict(list)
     def collect(decay, path):
         key = (*path, (decay.initial_state, tuple(sorted(decay.final_state)), decay.qualifiers))
@@ -143,6 +146,7 @@ def decay_groups(decays):
 
 
 def check_decay_process(report, requested, processes, prepared, production):
+    """Compare requested production and decay clauses against the native channels."""
     expected = parse_decay_chain(requested, nested=True)
     if expected is None:
         report.unknown('process_card.syntax', processes)
@@ -207,6 +211,7 @@ def check_decay_process(report, requested, processes, prepared, production):
 
 
 def check_process(report, text, prepared, production):
+    """Verify the executed process against the prepared request."""
     imports, processes, aliases, others = process_records(text)
     if tuple(others) != NATIVE_LO_PREAMBLE:
         for line in others:
@@ -298,6 +303,7 @@ def check_channel(report, supplied, processes, aliases, prepared, production):
 
 
 def check_production_orders(report, selectors, prepared, production):
+    """Check EFT amplitude pairs and the requested QCD and QED production selectors."""
     baseline = prepared['baseline']
     term = baseline['contribution']
     simple_term = isinstance(term, str) and term in REFERENCE_SELECTORS
@@ -338,11 +344,13 @@ def check_production_orders(report, selectors, prepared, production):
             report.check('process_card.order.' + name.upper(), actual == expected or equivalent_zero, expected, actual)
     for name in set(selectors) - {'NP', 'NP^2', 'NPprop', 'NPprop^2', 'QCD', 'QED', 'SMHLOOP'}:
         report.unknown('process_card.order.' + name, selectors[name])
+    # The effective SM Higgs loop-vertex order is independent of the NP pair checks.
     if prepared.get('model', {}).get('collection') != 'builtin' and selectors.get('SMHLOOP') not in {(0, 'cap'), (0, 'exact')}:
         report.unknown('process_card.SMHLOOP', selectors.get('SMHLOOP'), 'Check the Higgs loop-vertex choice')
 
 
 def check_model_source(report, imports, local, evidence, requested_restriction=None):
+    """Verify the imported UFO files and return restriction text with a source verification flag."""
     if len(imports) != 1 or len(imports[0]) != 1:
         report.unknown('model.import_count_or_options', imports, 'Resolve the model path and import options')
         return None, False
@@ -350,6 +358,7 @@ def check_model_source(report, imports, local, evidence, requested_restriction=N
     imported = imports[0][0]
     source = Path(imported)
     restriction = None
+    # A real directory takes precedence over MadGraph's restriction suffix syntax.
     if not source.is_dir():
         parent, sep, restriction = imported.rpartition('-')
         source = Path(parent) if sep else source
@@ -393,6 +402,7 @@ def check_model_source(report, imports, local, evidence, requested_restriction=N
 
 
 def check_run(report, actual, prepared):
+    """Compare native run-card values and effective beam scale switches with the requested settings."""
     generation, production = prepared['generation'], prepared['production']
     wanted = {}
     if 'me_frame' in production:
@@ -471,6 +481,7 @@ def decay_cut_required(decays, cuts, max_flavour):
 
 
 def check_cuts(report, actual, prepared, actual_parameters):
+    """Check native generation cuts against prepared observables and actual model parameters."""
     generation = prepared['generation']
     if 'cuts' not in generation:
         report.unknown('run_card.cuts', 'not specified in intent; actual cuts require user review')

@@ -18,7 +18,9 @@ from nsbi_agent.workflow.state import TaskState, json_fingerprint, sha256_file, 
 
 
 class CardStages:
+    """Move from a confirmed request through native card checks and approval to a detached job."""
     def node_prepare_cards(self, state: TaskState) -> dict:
+        """Prefer native export for supported confirmed requests and route other cases to review or model authoring."""
         from nsbi_agent.workflow.graph import prepare_confirmed
 
         confirmed = bool(state.get('parameter_confirmation'))
@@ -43,6 +45,7 @@ class CardStages:
         if confirmed and ((not feedback and (attempt == 1 or request_changed)) or short_run):
             try:
                 target = self.store.workspace / 'attempts' / f'{attempt:03d}'
+                # An isolated event shortfall calls for more survey effort with the same request.
                 if short_run:
                     finished = prepare_confirmed(state['request'], target, hard_survey=min(2, attempt - 1))
                     self.store.event('short_sample_integration_retry', failures=failed, attempt=attempt)
@@ -61,6 +64,7 @@ class CardStages:
                 prompt += '\nMadGraph rejected the confirmed process:\n' + str(error)
             except (KeyError, TypeError, ValueError, OSError, TimeoutExpired) as error:
                 self.store.event('native_card_fallback', reason=str(error))
+                # A reviewed run must revisit auto-confirmed parameters before model-authored fallback.
                 if (state.get('parameter_confirmation_mode') == 'auto'
                         and (self.task.get('runtime') or {}).get('require_card_review', True)
                         and 'parameter_form' in self.task):
@@ -110,6 +114,7 @@ class CardStages:
         return updates
 
     def node_inject_fixture(self, state: TaskState) -> dict:
+        """Apply the configured test fixture before the card check."""
         fixtures = state.get('fixtures') or []
         if not fixtures or state.get('fixture'):
             return {'stage': 'check_cards'}
@@ -156,6 +161,7 @@ class CardStages:
                           'run_card_sha256': sha256_file(run_card)}}
 
     def node_check_cards(self, state: TaskState) -> dict:
+        """Check native cards, freeze their configuration, and route any failures or review topics."""
         from nsbi_agent.workflow.graph import checks
 
         version = int(state.get('card_version') or state.get('attempts') or 1)
@@ -214,6 +220,7 @@ class CardStages:
         return snapshot
 
     def node_launch(self, state: TaskState) -> dict:
+        """Recheck the launch inputs and approval before starting background generation."""
         proposed = state.get('proposed_job') or {}
         manual = (self.task.get('runtime') or {}).get('require_card_review', True)
         script = Path(proposed['script'])
@@ -226,6 +233,7 @@ class CardStages:
             return {'stage': 'prepare_cards', 'card_approval': None, 'card_review': None,
                     'message': message, 'repair_feedback': {'check': 3, 'record': {
                         'failed_checks': [['process_card', message, live['process_card']]]}}}
+        # Live cards can change while paused. Revalidate them against the frozen evidence.
         for name, item in snapshot.items():
             path = Path(live.get(name) or '')
             if not path.is_file() or sha256_file(path) != item['sha256']:
@@ -246,6 +254,7 @@ class CardStages:
             self.store.event('generation_cut_hook_installed', path=str(hook), sha256=digest)
         signature = cold_launch_signature(cwd, script, live, self.job_timeout) if self.gates_enabled else None
         previous = state.get('timed_out_launch') or {}
+        # A fresh directory alone cannot make an identical timed-out launch productive.
         if signature and previous.get('signature') == signature and previous.get('cwd') != str(cwd):
             reason = {'number': 4, 'status': 'failed', 'previous_timeout': previous,
                       'failed_checks': [['cold_launch', 'a changed generation plan or verified saved integration work',
@@ -274,10 +283,12 @@ class CardStages:
 
 
 def _quote(text: str) -> str:
+    """Shell-quote a path for the launch command."""
     return "'" + text.replace("'", "'\\''") + "'"
 
 
 def _line_diff(before: str, after: str) -> str:
+    """Summarize changes to the native card text."""
     before_lines = before.splitlines()
     after_lines = after.splitlines()
     output = []

@@ -26,6 +26,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[3]
 
 
 def _configured_path(name: str, value: str, *, absolute: bool = False) -> Path:
+    """Resolve a configurable filesystem root."""
     if any(c.isspace() or unicodedata.category(c) == 'Cc' for c in value):
         raise ValueError(f'{name} must contain no whitespace or control characters')
     path = Path(value)
@@ -35,6 +36,7 @@ def _configured_path(name: str, value: str, *, absolute: bool = False) -> Path:
 
 
 def run_root(project_root: Path | None = None) -> Path:
+    """Return the configured root for workflow runtime data."""
     value = os.environ.get('NSBI_RUN_ROOT')
     project = (project_root or PROJECT_ROOT).resolve()
     if not value:
@@ -47,18 +49,22 @@ def run_root(project_root: Path | None = None) -> Path:
 
 
 def workspace_root(project_root: Path | None = None) -> Path:
+    """Return the root for workflow workspaces."""
     return run_root(project_root) / 'workspace'
 
 
 def tasks_root() -> Path:
+    """Return the root for task workspaces."""
     return workspace_root() / 'tasks'
 
 
 def memory_root() -> Path:
+    """Return the root for retained experience."""
     return run_root() / 'memory'
 
 
 def scratch_root() -> Path | None:
+    """Return the root for scratch artifacts."""
     for name in ('NSBI_SCRATCH_ROOT', 'TMPDIR'):
         if value := os.environ.get(name):
             return _configured_path(name, value)
@@ -97,6 +103,7 @@ STAGES = (
 
 class TaskState(TypedDict, total=False):
     # Identity and request lineage.
+    """Describe the graph state persisted across stage transitions and resume invocations."""
     task_id: str
     task_file: str
     task_type: str
@@ -177,6 +184,7 @@ def utc_now() -> str:
 
 
 def sha256_file(path: str | Path) -> str:
+    """Stream a file into a SHA-256 digest."""
     digest = hashlib.sha256()
     with open(path, 'rb') as stream:
         for block in iter(lambda: stream.read(1024 * 1024), b''):
@@ -191,6 +199,7 @@ def json_fingerprint(value: Any) -> str:
 
 
 def read_json(path: str | Path) -> Any:
+    """Load a UTF-8 JSON artifact."""
     with open(path, encoding='utf-8') as stream:
         return json.load(stream)
 
@@ -199,6 +208,7 @@ class TaskStore:
     """Filesystem layout, atomic state persistence and append-only traces."""
 
     def __init__(self, workspace: str | Path):
+        """Resolve the task's workspace and durable artifact paths."""
         self.workspace = Path(workspace).resolve()
         self.state_path = self.workspace / 'state.json'
         self.checkpoint_path = self.workspace / 'checkpoints.sqlite'
@@ -213,6 +223,7 @@ class TaskStore:
 
     # -- workspace -------------------------------------------------------
     def create(self) -> 'TaskStore':
+        """Create the task workspace directories."""
         for path in (self.workspace, self.model_trace_dir, self.checks_dir,
                      self.jobs_dir, self.logs_dir, self.attempts_dir):
             path.mkdir(parents=True, exist_ok=True)
@@ -222,9 +233,11 @@ class TaskStore:
         return self
 
     def exists(self) -> bool:
+        """Report whether the task has a saved checkpoint."""
         return self.state_path.is_file()
 
     def attempt_dir(self, number: int) -> Path:
+        """Create or resolve the directory for a numbered preparation attempt."""
         path = self.attempts_dir / f'{number:03d}'
         path.mkdir(parents=True, exist_ok=True)
         return path
@@ -242,17 +255,21 @@ class TaskStore:
         return target
 
     def read_json(self, relative: str) -> Any:
+        """Read a JSON artifact relative to the task workspace."""
         return read_json(self.workspace / relative)
 
     def save_state(self, state: TaskState) -> None:
+        """Persist the current graph checkpoint."""
         state['updated_at'] = utc_now()
         self.write_json('state.json', state)
         self._append_checkpoint(state)
 
     def load_state(self) -> TaskState:
+        """Load the most recent graph checkpoint."""
         return read_json(self.state_path)
 
     def events(self) -> list[dict]:
+        """Read the task's recorded events."""
         if not self.events_path.is_file():
             return []
         records = []
@@ -272,6 +289,7 @@ class TaskStore:
         return record
 
     def trace(self, kind: str, **fields: Any) -> None:
+        """Append a record to the task trace."""
         from nsbi_agent.workflow.trajectory import Trajectory
         if self._trajectory is None:
             self._trajectory = Trajectory(self.trajectory_path)
@@ -290,6 +308,7 @@ class TaskStore:
 
     # -- checkpoints -----------------------------------------------------
     def _init_checkpoints(self) -> None:
+        """Initialize the stage checkpoint history."""
         connection = sqlite3.connect(self.checkpoint_path)
         try:
             connection.execute(
@@ -301,6 +320,7 @@ class TaskStore:
             connection.close()
 
     def _append_checkpoint(self, state: TaskState) -> None:
+        """Record a stage checkpoint when the state advances."""
         connection = sqlite3.connect(self.checkpoint_path)
         try:
             connection.execute(
@@ -313,6 +333,7 @@ class TaskStore:
             connection.close()
 
     def checkpoint_stages(self) -> list[str]:
+        """Return the stages recorded in checkpoint history."""
         connection = sqlite3.connect(self.checkpoint_path)
         try:
             rows = connection.execute('SELECT stage FROM checkpoints ORDER BY seq').fetchall()

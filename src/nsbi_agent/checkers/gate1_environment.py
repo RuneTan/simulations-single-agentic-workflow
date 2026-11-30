@@ -13,6 +13,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[3]
 
 
 def inspect_environment(request: EnvironmentRequest) -> ToolResult:
+    """Report whether the current interpreter and requested software satisfy the environment contract."""
     checks = []
 
     def check(name: str, passed: bool, expected: str, actual: str) -> None:

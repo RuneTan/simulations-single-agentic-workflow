@@ -12,6 +12,7 @@ if __name__ == '__main__':
     parser.add_argument('output', type=Path)
     args = parser.parse_args()
     models = {}
+    # Record the catalog digest with each parameter inventory so consumers can trace its source.
     for flavour in FLAVOURS:
         for ew in EW_SCHEMES:
             name = f'SMEFTsim_{flavour}_{ew}_UFO'

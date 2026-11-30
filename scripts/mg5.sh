@@ -24,6 +24,7 @@ shopt -s nullglob
 ufo_dirs=("$project_root"/models/smeftsim/official/3.0.2/SMEFTsim_*_UFO/
           "$project_root"/models/smeftsim/3.0.2/SMEFTsim_*_UFO/)
 export NSBI_MG5_PY2_UFO_DIRS="$(IFS=:; printf '%s' "${ufo_dirs[*]}")"
+# The import hook serves this Python 3 card writer for the legacy UFO module.
 export NSBI_MG5_SM_WRITE_PARAM_CARD="$mg5_root/models/sm/write_param_card.py"
 export PYTHONPATH="$project_root/scripts/mg5_compat${PYTHONPATH:+:$PYTHONPATH}"
 

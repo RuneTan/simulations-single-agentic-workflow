@@ -33,6 +33,7 @@ _CLI_BINS = {'codex-cli': 'codex', 'claude-cli': 'claude', 'gemini-cli': 'gemini
 
 @dataclass
 class ModelConfig:
+    """Hold provider, transport, credentials, and request settings for a model client."""
     provider: str = 'deepseek'
     model: str | None = None
     base_url: str | None = None
@@ -51,6 +52,7 @@ class ModelConfig:
     anthropic_version: str = '2023-06-01'
 
     def __post_init__(self):
+        """Validate the configuration and resolve provider-specific defaults."""
         self.provider = self.provider.strip().lower()
         if self.provider not in _HTTP_PRESETS and self.provider not in _CLI_BINS:
             raise ModelConfigurationError('unknown NSBI_MODEL_PROVIDER (expected '
@@ -95,10 +97,12 @@ class ModelConfig:
 
     @property
     def transport(self):
+        """Return the configured provider's transport."""
         return 'cli' if self.provider in _CLI_BINS else 'http'
 
     @classmethod
     def from_environment(cls, project_root: str | Path, run_root: str | Path | None = None) -> 'ModelConfig':
+        """Load settings from the environment, then the run and project credential files."""
         roots = [Path(project_root)]
         if run_root is not None and Path(run_root).resolve() != roots[0].resolve():
             roots.insert(0, Path(run_root))
@@ -106,6 +110,7 @@ class ModelConfig:
         used = set()
 
         def select(*names):
+            """Find the first matching setting across configuration layers and track file use."""
             for index, layer in enumerate(layers):
                 for name in names:
                     if name in layer:
@@ -115,6 +120,7 @@ class ModelConfig:
             return None, None, None
 
         def setting(*names, default):
+            """Return the selected setting or its default when no layer defines it."""
             value = select(*names)[1]
             return default if value is None else value
 
@@ -148,10 +154,12 @@ class ModelConfig:
         )
 
     def _credential(self):
+        """Return the configured credential when available."""
         return self._file_key if self._file_key is not None else os.environ.get(self.api_key_env, '')
 
     @property
     def api_key(self) -> str:
+        """Return the API credential required by the HTTP provider."""
         value = self._credential()
         if self.auth_required and not value:
             raise ModelConfigurationError('missing model credential: set ' + self.api_key_env
@@ -199,6 +207,7 @@ def _redact(value, key: str | None):
 
 
 def _positive_integer(name: str, raw) -> int:
+    """Parse and validate a positive integer model setting."""
     try:
         value = int(raw)
     except ValueError:
@@ -209,6 +218,7 @@ def _positive_integer(name: str, raw) -> int:
 
 
 def _credential_values(project_root: str | Path) -> dict[str, str]:
+    """Read credential assignments from the project credential file."""
     path = Path(project_root) / CREDENTIAL_FILE
     values = {}
     if not path.is_file():
@@ -233,12 +243,14 @@ def load_project_credentials(project_root: str | Path) -> list[str]:
 
 @dataclass
 class Usage:
+    """Accumulate normalized model usage across completed calls."""
     calls: int = 0
     prompt_tokens: int = 0
     completion_tokens: int = 0
     prompt_cache_hit_tokens: int = 0
 
     def add(self, usage: dict) -> None:
+        """Account for one reply's prompt, completion, and cached prompt tokens."""
         prompt = int(usage.get('prompt_tokens', 0) or 0)
         completion = int(usage.get('completion_tokens', 0) or 0)
         details = usage.get('prompt_tokens_details') or {}
@@ -249,6 +261,7 @@ class Usage:
         self.prompt_cache_hit_tokens += cached
 
     def summary(self) -> dict:
+        """Return the accumulated usage, including the combined token total."""
         return {'calls': self.calls, 'prompt_tokens': self.prompt_tokens,
                 'completion_tokens': self.completion_tokens,
                 'total_tokens': self.prompt_tokens + self.completion_tokens,
@@ -259,6 +272,7 @@ class ModelClient:
     """One chat-completion transport with bounded retries and usage accounting."""
 
     def __init__(self, config: ModelConfig):
+        """Initialize the client and its usage counters."""
         self.config = config
         self.usage = Usage()
 
@@ -277,6 +291,7 @@ class ModelClient:
 
     def chat(self, messages: list, tools: list | None = None,
              max_tokens: int | None = None) -> dict:
+        """Dispatch a chat request and account for the normalized reply's usage and latency."""
         started = time.monotonic()
         if self.config.transport == 'cli':
             result = backends.cli_chat(self.config, messages, tools or [], max_tokens)
@@ -291,4 +306,5 @@ class ModelClient:
         return {**result, 'latency_s': round(time.monotonic() - started, 3)}
 
     def _post(self, payload: dict) -> dict:
+        """Send a provider payload through the shared HTTP transport."""
         return backends.post_http(self.config, payload, urllib.request.urlopen)

@@ -49,10 +49,12 @@ _CONSENT_ONLY = re.compile(
 
 
 def _words(normalized: str) -> str:
+    """Split a name into words for placeholder checks."""
     return ' '.join(''.join(char if char.isalnum() else ' ' for char in normalized).split())
 
 
 def _placeholder(normalized: str) -> bool:
+    """Identify placeholder values in tool arguments."""
     note = re.search(r'[\[(]([^()\[\]?]*)[\])]\s*[.!。]?$', normalized)
     if note and re.search(r'delet|remov|replac|删|替换', note[1]):
         normalized = normalized[:note.start()]
@@ -62,6 +64,7 @@ def _placeholder(normalized: str) -> bool:
 
 
 def _function(name: str, description: str, properties: dict, required: list[str]) -> dict:
+    """Build a function-tool declaration from its name and argument schema."""
     return {'type': 'function', 'function': {
         'name': name, 'description': description,
         'parameters': {'type': 'object', 'properties': properties,
@@ -72,6 +75,7 @@ FORM_TOOLS = frozenset({'ask_user', 'finish_stage', 'search_manual'})
 
 
 def clarification_tool(*, form: bool = False) -> dict:
+    """Describe the tool for requesting a structured user clarification."""
     properties = {'question': {'type': 'string', 'minLength': 1},
                   'choices': {'type': 'array', 'items': {'type': 'string'}, 'maxItems': 6}}
     required = ['question']
@@ -132,6 +136,7 @@ class ToolBox:
     """Executes tool calls for one task stage; records the final declaration."""
 
     def __init__(self, store: TaskStore, jobs: JobManager):
+        """Bind tool execution to the task workspace, job manager, and allowed tools."""
         self.store = store
         self.jobs = jobs
         self.finished = None
@@ -144,6 +149,7 @@ class ToolBox:
 
     # -- path helpers ----------------------------------------------------
     def resolve_read(self, path: str) -> Path:
+        """Resolve a read path within the permitted roots."""
         candidate = Path(path)
         if not candidate.is_absolute():
             candidate = self.store.workspace / candidate
@@ -153,6 +159,7 @@ class ToolBox:
         return candidate
 
     def resolve_write(self, path: str) -> Path:
+        """Resolve an output path within the permitted write scope."""
         candidate = Path(path)
         if not candidate.is_absolute():
             candidate = self.store.workspace / candidate
@@ -162,6 +169,7 @@ class ToolBox:
         return candidate
 
     def resolve_cwd(self, cwd: str | None) -> Path:
+        """Resolve the working directory for a tool command."""
         candidate = self.resolve_read(cwd or '.')
         if not candidate.is_dir():
             raise ToolError('working directory does not exist: ' + str(candidate))
@@ -169,17 +177,20 @@ class ToolBox:
 
     # -- tool dispatch ---------------------------------------------------
     def execute(self, name: str, arguments: dict) -> dict:
+        """Dispatch an allowed tool call using its supplied arguments."""
         handler = getattr(self, 'tool_' + name, None)
         if handler is None:
             raise ToolError('unknown tool: ' + name)
         return handler(arguments)
 
     def tool_search_manual(self, arguments: dict) -> dict:
+        """Search local technical documentation for the requested terms."""
         if self.stage not in MANUAL_STAGES:
             raise ToolError('search_manual is available during planning and card preparation')
         return search_manual(arguments['query'], arguments.get('section', 'all'))
 
     def tool_read_file(self, arguments: dict) -> dict:
+        """Read a permitted artifact for use in model context."""
         path = self.resolve_read(arguments['path'])
         if not path.is_file():
             raise ToolError('not a regular file: ' + str(path))
@@ -205,6 +216,7 @@ class ToolBox:
         return result
 
     def tool_export_process(self, arguments: dict) -> dict:
+        """Export a MadGraph process through the workflow's native wrapper."""
         if self.export_context is None:
             raise ToolError('Native export is only available during reviewed card preparation')
         request, attempt = self.export_context
@@ -239,6 +251,7 @@ class ToolBox:
         return {**self.exported, 'configure_manually': notes}
 
     def tool_write_file(self, arguments: dict) -> dict:
+        """Write a model-authored artifact within the task workspace."""
         path = self.resolve_write(arguments['path'])
         if self.export_context is not None:
             cards = (self.exported or {}).get('artifacts', {})
@@ -257,6 +270,7 @@ class ToolBox:
                 'sha256': sha256_file(path)}
 
     def tool_list_dir(self, arguments: dict) -> dict:
+        """List entries in a permitted directory."""
         path = self.resolve_read(arguments['path'])
         if not path.is_dir():
             raise ToolError('not a directory: ' + str(path))
@@ -270,6 +284,7 @@ class ToolBox:
                 'truncated': len(list(path.iterdir())) > MAX_LIST_ENTRIES}
 
     def tool_run_command(self, arguments: dict) -> dict:
+        """Run a foreground command and capture its bounded result."""
         cwd = self.resolve_cwd(arguments.get('cwd'))
         timeout = min(int(arguments.get('timeout_seconds') or 600), 3600)
         started = time.time()
@@ -295,6 +310,7 @@ class ToolBox:
                 'log': str(log_path)}
 
     def tool_start_job(self, arguments: dict) -> dict:
+        """Start a detached task job with the supplied command and working directory."""
         cwd = self.resolve_cwd(arguments.get('cwd'))
         record = self.jobs.start(
             name=arguments['name'], command=arguments['command'], cwd=str(cwd),
@@ -305,6 +321,7 @@ class ToolBox:
                 'note': 'background job started; it keeps running after this step ends'}
 
     def tool_job_status(self, arguments: dict) -> dict:
+        """Poll a task job and return its status and log context."""
         job_id = arguments['job_id']
         record = self.jobs.status(load_job(self.store, job_id))
         return {'job_id': job_id, 'status': record['status'], 'exit_code': record['exit_code'],
@@ -312,6 +329,7 @@ class ToolBox:
                 'log': record['log']}
 
     def tool_finish_stage(self, arguments: dict) -> dict:
+        """Accept the stage completion payload for the graph."""
         if arguments.get('stage') is None:
             raise ToolError('finish_stage requires a stage name')
         if self.stage == 'plan_resolve' and arguments.get('complete') and not arguments.get('request'):
@@ -323,6 +341,7 @@ class ToolBox:
         return {'accepted': True, 'stage': arguments['stage'], 'complete': arguments['complete']}
 
     def tool_ask_user(self, arguments: dict) -> dict:
+        """Submit a clarification request to the stage driver."""
         if self.stage != 'plan_resolve':
             raise ToolError('ask_user is available during request planning')
         question = arguments.get('question')
@@ -354,6 +373,7 @@ class ToolBox:
 
 
 def _text(value: Any) -> str:
+    """Render a tool result as message text."""
     if value is None:
         return ''
     return value if isinstance(value, str) else value.decode('utf-8', 'replace')

@@ -36,6 +36,7 @@ TUNE = (
 
 
 def shower_commands(options):
+    """Combine decay commands with the recoil setting while honoring an explicit command."""
     commands = options.get('decays', [])
     if options.get('dipole_recoil') is True and isinstance(commands, list) and all(
             isinstance(cmd, str) and cmd.partition('=')[0].strip().lower() != 'spaceshower:dipolerecoil'
@@ -45,6 +46,7 @@ def shower_commands(options):
 
 
 def validate_options(commands, seed):
+    """Check the seed and restrict user commands to allowed single-line settings."""
     if type(seed) is not int or not 1 <= seed <= 900000000:
         raise ValueError("Invalid Pythia random seed")
     if not isinstance(commands, (list, tuple)) or not all(
@@ -56,12 +58,14 @@ def validate_options(commands, seed):
 
 
 def read_text(path):
+    """Open an LHE file for text reading with transparent gzip support."""
     if path.suffix == ".gz":
         return gzip.open(path, "rt")
     return path.open()
 
 
 def settings(commands, seed, events):
+    """Build the Pythia command list for the given seed, event count, and overrides."""
     return [
         *TUNE, "PartonLevel:ISR = on", "PartonLevel:FSR = on",
         "PartonLevel:MPI = on", "HadronLevel:all = on", "HadronLevel:Hadronize = on",
@@ -75,6 +79,7 @@ def settings(commands, seed, events):
 
 
 def run(case_id, commands, lhe, output, events, seed=DEFAULT_SEED):
+    """Shower the supplied LHE into a validated, digest-bound HepMC bundle or reuse a matching bundle."""
     validate_options(commands, seed)
     if type(events) is not int or events <= 0:
         raise ValueError("Expected a positive requested event count")
@@ -146,5 +151,6 @@ def run(case_id, commands, lhe, output, events, seed=DEFAULT_SEED):
                       hepmc_events=records, shower_seed=seed, lhe_sha256=sha(lhe),
                       hepmc_sha256=sha(compressed), card_sha256=sha(card), log_sha256=sha(work / "shower.log"))
         (work / "run.json").write_text(json.dumps(record, indent=2) + "\n")
+        # Publish the directory only after validation and hashing of all retained outputs.
         work.rename(output)
     return record

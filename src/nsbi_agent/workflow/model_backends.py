@@ -25,6 +25,7 @@ class ModelConfigurationError(ModelError):
 
 
 def post_http(config, payload, urlopen):
+    """Send a JSON request with bounded retries and translate transport failures."""
     try:
         endpoint = urlsplit(config.base_url)
         if endpoint.scheme not in ('http', 'https') or not endpoint.hostname:
@@ -77,10 +78,12 @@ def post_http(config, payload, urlopen):
 
 
 def _tool_call(identifier, name, arguments):
+    """Build the normalized tool-call record consumed by the stage driver."""
     return {'id': identifier, 'type': 'function', 'function': {'name': name, 'arguments': arguments}}
 
 
 def openai_chat(config, post, messages, tools, limit):
+    """Send OpenAI-compatible chat messages and normalize the response and usage."""
     payload = {'model': config.model, 'messages': messages, 'stream': False}
     if config.temperature is not None:
         payload['temperature'] = config.temperature
@@ -124,12 +127,14 @@ def openai_chat(config, post, messages, tools, limit):
 
 
 def _text_parts(content):
+    """Extract text from message content for transports with different message shapes."""
     if isinstance(content, str):
         return [content] if content else []
     return [part['text'] for part in content or [] if part.get('type') == 'text' and part.get('text')]
 
 
 def _tool_input(raw):
+    """Decode tool arguments into the input shape expected by the provider."""
     if isinstance(raw, dict):
         return raw
     try:
@@ -142,6 +147,7 @@ def _tool_input(raw):
 
 
 def _anthropic_usage(raw):
+    """Convert Anthropic usage to shared token counts, including cache reads."""
     raw = raw or {}
     cached = int(raw.get('cache_read_input_tokens') or 0)
     return {'prompt_tokens': int(raw.get('input_tokens') or 0) + int(raw.get('cache_creation_input_tokens') or 0) + cached,
@@ -149,6 +155,7 @@ def _anthropic_usage(raw):
 
 
 def anthropic_chat(config, post, messages, tools, limit):
+    """Translate messages and tool results to Anthropic's protocol and normalize its reply."""
     turns, system = [], []
     for message in messages:
         role = message['role']
@@ -217,6 +224,7 @@ _CLI_SCHEMA = {
 
 
 def _render_cli_prompt(messages, tools, max_tokens):
+    """Encode stage messages and tool definitions into the CLI prompt."""
     history = []
     for message in messages:
         content = message.get('content')
@@ -236,6 +244,7 @@ def _render_cli_prompt(messages, tools, max_tokens):
 
 
 def _cli_result(value, names):
+    """Decode the CLI's structured reply into stage content and tool calls."""
     if isinstance(value, str):
         value = value.strip()
         fence = re.fullmatch(r'```(?:json)?\s*\n(.*?)\n?\s*```', value, re.IGNORECASE | re.DOTALL)
@@ -262,10 +271,12 @@ def _cli_result(value, names):
 
 def _invalid_json_number(_):
     # Python's decoder otherwise accepts NaN and infinities as JSON literals.
+    """Reject non-finite number literals in CLI JSON."""
     raise ValueError('invalid JSON number')
 
 
 def _codex_usage(stdout):
+    """Read Codex token usage from its structured output."""
     for line in reversed(stdout.splitlines()):
         try:
             event = json.loads(line)
@@ -281,6 +292,7 @@ def _codex_usage(stdout):
 
 
 def _gemini_usage(stats):
+    """Aggregate Gemini token metrics into the shared usage format."""
     if not isinstance(stats, dict):
         return {}
     models = stats.get('models')
@@ -317,6 +329,7 @@ def _gemini_usage(stats):
 
 
 def _cli_command(config, exe, directory):
+    """Build the provider-specific headless invocation and its tool restrictions."""
     model = ['--model', config.model] if config.model else []
     if config.provider == 'codex-cli':
         schema = directory / 'schema.json'
@@ -346,6 +359,7 @@ def _cli_command(config, exe, directory):
 
 
 def _cli_attempt(config, exe, prompt, names, directory):
+    """Run one isolated CLI invocation and collect the reply within its timeout."""
     cwd = directory / 'work'
     cwd.mkdir()
     cmd = _cli_command(config, exe, directory)
@@ -417,6 +431,7 @@ def _cli_attempt(config, exe, prompt, names, directory):
 
 
 def cli_chat(config, messages, tools, max_tokens=None):
+    """Drive CLI chat with bounded retries and return normalized content, calls, and usage."""
     exe = shutil.which(config.cli_bin)
     if not exe and config.provider == 'codex-cli' and config.cli_bin == 'codex':
         exe = shutil.which(str(Path.home() / '.local/bin/codex'))

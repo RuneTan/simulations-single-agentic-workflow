@@ -17,6 +17,7 @@ def sha(data):
 
 
 def install(offline=False):
+    """Resolve each pinned UFO file from the local installation, cache, or upstream commit."""
     lock = json.loads((ROOT/'scripts/setup/reference_model_sources.json').read_text())
     model = lock['model']
     release = ROOT/'models/smeftsim'/model['version']

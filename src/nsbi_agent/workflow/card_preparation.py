@@ -28,6 +28,7 @@ class NoDiagrams(ValueError):
 
 
 def process_commands(sim, production):
+    """Build the native MadGraph process commands for the requested model and channels."""
     commands, decays = [], []
     if not isinstance(sim['process'], dict):
         for name, members in process_aliases(sim['process']).items():
@@ -44,6 +45,7 @@ def process_commands(sim, production):
 
 
 def _channel_commands(sim, production, process, command, existing=frozenset()):
+    """Translate one requested channel into native process syntax."""
     eft = sim['eft']
     aliases = {}
     if isinstance(process, dict):
@@ -103,6 +105,7 @@ def _channel_commands(sim, production, process, command, existing=frozenset()):
                 orders[name.upper()] = (max_order, 'cap')
 
     def render(clause, required):
+        """Render the native process card from the confirmed simulation configuration."""
         if decays and (has_squared_decay_order(clause.selectors) or has_squared_decay_order(required)):
             raise UnsupportedCards(DECAY_ORDER_ERROR)
         chosen = dict(clause.selectors)
@@ -144,6 +147,7 @@ def _channel_commands(sim, production, process, command, existing=frozenset()):
 
 
 def run_card_text(generation, production, decays):
+    """Apply confirmed generation settings to the exported MadGraph run card."""
     pdf = generation['pdf']
     if generation.keys() - {'nevents', 'seed', 'beam_types', 'beam_energies_GeV', 'pdf', 'cuts', 'reverse_beams', 'cut_decays'}:
         raise UnsupportedCards('Additional generation settings')
@@ -192,6 +196,7 @@ def run_card_text(generation, production, decays):
             values['cut_decays'] = True
     template = Path(__file__).with_name('templates').joinpath('run_card.dat').read_text()
     def assignment(key, value):
+        """Render a value for a native card assignment."""
         if type(value) is bool:
             value = '.true.' if value else '.false.'
         if isinstance(value, list):
@@ -208,6 +213,7 @@ def run_card_text(generation, production, decays):
 
 
 def parameter_text(native, catalog, sim):
+    """Apply confirmed model inputs to the native parameter card."""
     eft = sim['eft']
     names = {**reference_sm_inputs(catalog, sim.get('model', {}).get('restriction')), **sim.get('sm_inputs', {}),
              **dict.fromkeys(coefficient_names(catalog), 0), **eft['coefficients'],
@@ -257,6 +263,11 @@ def parameter_text(native, catalog, sim):
 
 
 def prepare_confirmed(request, attempt, *, hard_survey=0):
+    """Export a supported confirmed LO request with native cards and a launch proposal.
+
+    Unsupported settings defer to the general card-authoring path. A native
+    no-diagram diagnostic can return the request to planning for correction.
+    """
     sim, production = request['simulation'], request.get('production') or {}
     eft, model = sim['eft'], sim['model']
     if (sim.keys() - {'process','generation','stage','shower','model','eft','sm_inputs','reweighting'}
@@ -298,7 +309,7 @@ def fill_parameter_card(param, sim):
 
 
 def export_process(model, commands, attempt, directory):
-    # This entry point builds a native process directory without running its event generator.
+    """Export the native process directory and classify errors before event generation."""
     if (not isinstance(directory, str) or not re.fullmatch(r'[A-Za-z0-9_][A-Za-z0-9_-]*', directory)
             or directory in {'auto', 'madevent', 'standalone', 'standalone_msP', 'standalone_msF', 'matrix',
                              'standalone_rw', 'madweight', 'standalone_cpp', 'pythia8', 'aloha', 'matchbox_cpp', 'matchbox'}):

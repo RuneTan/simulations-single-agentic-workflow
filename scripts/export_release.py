@@ -50,6 +50,7 @@ def forbidden(path):
 
 
 def check_path(root, relative):
+    """Validate release paths and keep symlink targets inside the permitted source tree."""
     if relative.is_absolute() or '..' in relative.parts or forbidden(relative):
         raise ValueError(f'Forbidden release path: {relative}')
     path = root / relative
@@ -70,6 +71,7 @@ def check_path(root, relative):
 
 
 def source_archive(root, tar_path, prefix, commit, dirty):
+    """Archive the selected Git commit or the validated tracked files in a dirty checkout."""
     if dirty and git(root, 'ls-files', '--cached', '--ignored', '--exclude-standard', '-z'):
         raise ValueError('The Git index includes ignored files')
     tracked = set(git(root, 'ls-files', '--cached', '-z').split(b'\0')) - {b''}

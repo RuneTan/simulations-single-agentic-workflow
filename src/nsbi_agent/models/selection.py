@@ -18,6 +18,7 @@ class ModelQuery(StrictModel):
 
     @model_validator(mode='after')
     def reject_null_selection(self):
+        """Require callers to omit unspecified selection fields, allowing explicit null for version."""
         for name in self.model_fields_set - {'version'}:
             if getattr(self, name) is None:
                 raise ValueError(name + ': omit the field instead of assigning null')
@@ -31,6 +32,7 @@ OFFICIAL_COMMIT = 'db7d4a80bdcff424eee27dde71f1eb09ac894039'
 
 
 def select_identity(request: ModelQuery) -> dict:
+    """Resolve a pinned model identity and reject conflicts between the model name and supplied schemes."""
     from nsbi_agent.models.catalog import CatalogError
     if request.collection == 'builtin':
         if request.model_id != 'sm' or request.version not in (None, '2.9.27'):

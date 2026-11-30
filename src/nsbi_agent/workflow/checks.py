@@ -29,6 +29,7 @@ ENVIRONMENT_BACKENDS = ['madgraph', 'gfortran', 'make']
 
 
 def run_environment_check(store: TaskStore) -> dict:
+    """Check the execution environment and retain the result in the task workspace."""
     request = EnvironmentRequest(packages=ENVIRONMENT_PACKAGES, backend_names=ENVIRONMENT_BACKENDS)
     started = time.time()
     result = inspect_environment(request)
@@ -53,6 +54,7 @@ def request_spec_failed(state: dict) -> bool:
 
 
 def run_spec_check(store: TaskStore, state: dict, version: int) -> dict:
+    """Validate the current request and retain evidence bound to its fingerprint."""
     request = IntentRequest.model_validate(state['request'])
     started = time.time()
     result = validate_spec(request)
@@ -66,6 +68,7 @@ def run_spec_check(store: TaskStore, state: dict, version: int) -> dict:
 
 
 def run_card_check(store: TaskStore, state: dict, version: int, phase: str = 'configuration') -> dict:
+    """Validate native configuration or run-record cards and bind the evidence to their hashes."""
     if not state.get('cards'):
         raise ValueError('no cards recorded in task state')
     request = IntentRequest.model_validate(state['request'])
@@ -94,6 +97,7 @@ def run_card_check(store: TaskStore, state: dict, version: int, phase: str = 'co
 
 
 def run_sample_check(store: TaskStore, state: dict, version: int, *, required_weight_ids: list[str] | None = None) -> dict:
+    """Check generated events against the request, including any required weight IDs."""
     job = state.get('job') or {}
     event_file = find_event_file(job)
     if event_file is None:
@@ -118,6 +122,7 @@ def run_sample_check(store: TaskStore, state: dict, version: int, *, required_we
 
 
 def run_experience_check(store: TaskStore, payload: dict, version: int) -> dict:
+    """Validate the proposed memory entry and retain evidence for its payload."""
     request = ExperienceRequest.model_validate(payload)
     started = time.time()
     from nsbi_agent.optional.experience import check_experience
@@ -175,6 +180,7 @@ def find_banner(job: dict) -> str | None:
 
 
 def _first_lhe(root: Path) -> str | None:
+    """Return the first sorted LHE or compressed LHE path under the given directory."""
     if not root.is_dir():
         return None
     candidates = sorted([p for p in root.rglob('*') if p.is_file() and
@@ -184,6 +190,7 @@ def _first_lhe(root: Path) -> str | None:
 
 def _retain(store: TaskStore, number: int, version: int, result, bindings: dict,
             started: float, label: str | None = None) -> dict:
+    """Persist versioned checker evidence and return its graph-facing record."""
     suffix = f'_{label}' if label else ''
     name = f'{CHECK_PREFIX[number]}_v{version:02d}{suffix}.json'
     record = {
@@ -217,6 +224,7 @@ def _retain(store: TaskStore, number: int, version: int, result, bindings: dict,
 
 
 def record_retrieval(store: TaskStore, query: dict, chosen: list) -> dict:
+    """Retain retrieved experience as evidence for the current task."""
     content = '\n\n'.join('Entry %s (score %s):\n%s' % (item['entry_sha256'], item['score'], item['lesson'])
                           for item in chosen)
     result = {'query': query, 'matched': chosen, 'content': content, 'retrieved_at': utc_now()}

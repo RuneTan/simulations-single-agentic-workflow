@@ -23,6 +23,7 @@ def split_polarization(token):
 
 
 def normalize_particle(token):
+    """Normalize particle names and helicity tags while retaining native brace notation."""
     name, tag = split_polarization(token)
     return f'{name}{{{tag}}}' if tag is not None else name
 

@@ -73,6 +73,7 @@ _OPERATING_RULES = """## Operating rules
 
 
 def _system_prompt(gates_enabled: bool) -> str:
+    """Build the common stage instructions for the selected validation mode."""
     mode = (
         "The workflow runs the five automatic checkers at stage handoffs. Act on their reported findings."
         if gates_enabled else
@@ -194,14 +195,17 @@ PLAN_SKELETON = """{
 
 
 def ungated_system_prompt() -> str:
+    """Return the common instructions for a run with checker gates disabled."""
     return _system_prompt(False)
 
 
 def _json(value, indent=2) -> str:
+    """Serialize prompt context as JSON."""
     return json.dumps(value, indent=indent, ensure_ascii=False)
 
 
 def _experience_block(experience: dict | None, stage: str) -> list:
+    """Format retrieved experience for use as stage context."""
     if not experience or not experience.get('content'):
         return []
     return [
@@ -222,6 +226,7 @@ PLOT_REQUEST = ('Use the standard pair-mass fields for a nominal-weight spectrum
 
 def stage_plan(request_text: str, workspace: str, experience: dict | None,
                check_feedback: dict | None, clarifications: list | None = None) -> str:
+    """Prompt the model to resolve a simulation request and surface ambiguities."""
     lines = [
         '## Stage: plan_resolve (no MadGraph)',
         'Resolve the user request into one explicit structured request. Use the request '
@@ -281,6 +286,7 @@ def stage_parameter_text(request_text: str, fields: dict, clarifications: list, 
                          prefilled: dict | None = None, defaults: dict | None = None,
                          initial_missing: dict | None = None, review: dict | None = None,
                          draft: dict | None = None, inherited_orders=()) -> str:
+    """Prompt the model to extract or repair parameter-form values from user text."""
     stage = ('repair form values from validation feedback' if review is not None
              else 'extract explicit form values only')
     lines = [
@@ -371,6 +377,7 @@ def stage_prepare_cards(request: dict, workspace: str, attempt: int,
                         check_feedback: dict | None, experience: dict | None = None,
                         *, parameters_confirmed: bool = False,
                         request_text: str | None = None, human_review: bool = False) -> str:
+    """Prompt the model to prepare native cards and propose a generation job."""
     attempt_dir = f'{workspace}/attempts/{attempt:03d}'
     simulation = request.get('simulation') or {}
     process = simulation.get('process')
@@ -519,6 +526,7 @@ def stage_prepare_cards(request: dict, workspace: str, attempt: int,
 def stage_dispositions(check_record: dict, context: dict | None = None,
                        experience: dict | None = None,
                        user_decisions: dict | None = None) -> str:
+    """Prompt the model to address the current checker review topics."""
     lines = [
         '## Stage: dispositions',
         'Checker %s returned needs_review. Choose each topic once from this list:'
@@ -556,6 +564,7 @@ def stage_dispositions(check_record: dict, context: dict | None = None,
 
 
 def stage_analysis(config: dict, configuration: dict, directory) -> str:
+    """Prompt the model to analyze generated artifacts and deliver the requested output."""
     return '\n'.join([
         '## Stage: analyze_deliver (custom analysis)',
         'The standard program cannot express this measurement. Implement the confirmed observable, selections, '
@@ -583,6 +592,7 @@ def stage_analysis(config: dict, configuration: dict, directory) -> str:
 
 
 def stage_experience(request: dict, workspace: str, evidence: list, scope: dict) -> str:
+    """Prompt the model to capture reusable lessons from the task."""
     return '\n'.join([
         '## Stage: experience',
         'Draft one reusable lesson from this task\'s failure/repair evidence and self-review it.',

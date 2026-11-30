@@ -48,16 +48,19 @@ The current generation route delivers event samples and numerical readouts, with
 
 | Location | Purpose |
 |---|---|
-| `src/nsbi_agent/workflow/` | LangGraph stages, model client, tools, jobs, state and trajectories |
-| `src/nsbi_agent/checkers/` | Environment, spec, native-card and sample checks |
-| `src/nsbi_agent/optional/` | Plotting, plot questions and experience admission (checker 5) |
-| `src/nsbi_agent/interaction/` | Task allocation and terminal questions |
-| `scripts/` | Installation, backend launchers and reusable verification |
-| `tests/` | Modular regressions and small independent fixtures |
-| `examples/` | Natural-language request and checker input templates |
-| `docs/` | Bilingual architecture, parameter and deployment guides |
-| `experiments/` | Public result data, plots and benchmark adapters |
-| `deploy/nikhef/` | HTCondor submission example |
+| [`src/`](src/README.md) | `nsbi_agent` package overview, CLI entry points and subpackage dependency map |
+| [`src/nsbi_agent/workflow/`](src/nsbi_agent/workflow/README.md) | LangGraph stages, model client, tools, jobs, shower, compute bundles, state and trajectories |
+| [`src/nsbi_agent/checkers/`](src/nsbi_agent/checkers/README.md) | Environment, spec, native-card and sample checks (Gates 1–4) |
+| [`src/nsbi_agent/physics/`](src/nsbi_agent/physics/README.md) | Deterministic physics rules (orders, decays, polarizations, scales, boson cuts) and LHE/SLHA readers |
+| [`src/nsbi_agent/models/`](src/nsbi_agent/models/README.md) | UFO selection, official/reference model store, static catalogs and restriction parsing |
+| [`src/nsbi_agent/interaction/`](src/nsbi_agent/interaction/README.md) | Interactive terminal, parameter form UI and task allocation |
+| [`src/nsbi_agent/optional/`](src/nsbi_agent/optional/README.md) | Parton/particle analysis, plotting, plot questions and experience admission (Gate 5) |
+| [`scripts/`](scripts/README.md) | Installation, backend launchers and reusable verification |
+| [`tests/`](tests/README.md) | Modular regressions and small independent fixtures |
+| [`examples/`](examples/README.md) | Natural-language request and checker input templates |
+| [`docs/`](docs/README.md) | Bilingual architecture, parameter, checker and deployment guides |
+| [`experiments/`](experiments/README.md) | Public result data, plots and benchmark adapters |
+| [`deploy/nikhef/`](deploy/nikhef/README.md) | HTCondor submission templates for Nikhef Stoomboot |
 
 Installation creates `.venv/`, `.tools/`, `models/` and `backends/`. Execution creates `workspace/` and `memory/`. These directories, local credentials and raw task traces are excluded from Git.
 

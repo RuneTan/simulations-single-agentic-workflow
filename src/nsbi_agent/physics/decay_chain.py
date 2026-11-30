@@ -18,6 +18,7 @@ _INNER_DECAY = re.compile(rf',\s*\((?P<body>[^()]*)\)(?P<orders>(?:\s*{ORDER_SEL
 
 
 def process_aliases(process):
+    """Extract normalized multiparticle definitions from structured input or MadGraph commands."""
     if isinstance(process, dict):
         return {k.strip().lower(): [m.lower() for m in v]
                 for k, v in (process.get('multiparticles') or {}).items()
@@ -39,6 +40,7 @@ def process_aliases(process):
 
 
 def process_channels(process):
+    """Extract channels in input order, skipping empty lines and alias definitions."""
     if isinstance(process, list):
         raw = [item.strip() if isinstance(item, str) else item for item in process]
     elif isinstance(process, str):
@@ -55,6 +57,7 @@ def process_channels(process):
 
 
 class ProcessClause(NamedTuple):
+    """Represent one production or decay clause with ordered legs, local selectors, and child decays."""
     initial_state: tuple[str, ...]
     final_state: tuple[str, ...]
     selectors: dict[str, tuple[int, str]]
@@ -63,11 +66,13 @@ class ProcessClause(NamedTuple):
 
 
 def clause_key(clause):
+    """Build a recursive comparison key that treats outgoing leg order as immaterial."""
     return (clause.initial_state, tuple(sorted(clause.final_state)), clause.qualifiers,
             tuple(sorted(clause.selectors.items())), tuple(clause_key(c) for c in clause.children))
 
 
 def channel_key(process, *, reverse_initial=False):
+    """Normalize a channel for comparison, optionally reversing the incoming leg order."""
     text = (' '.join(process['initial_state']) + ' > ' + ' '.join(process['final_state'])
             if isinstance(process, dict) else process)
     parsed = parse_decay_chain(text, nested=True) if isinstance(text, str) else None
@@ -80,6 +85,7 @@ def channel_key(process, *, reverse_initial=False):
 
 
 def has_squared_decay_order(selectors):
+    """Flag squared or nonzero exact selectors unsupported on native decay clauses."""
     return any(name.endswith('^2') or mode == 'exact' and value != 0
                for name, (value, mode) in selectors.items())
 
@@ -93,6 +99,7 @@ def parse_clause(text):
     for name, operator, order in ORDER_SELECTOR.findall(text):
         if name in selectors:
             return None
+        # For these MG5 selectors, '=' and '<=' cap the order and '==' fixes it.
         selectors[name] = int(order), 'exact' if operator == '==' else 'cap'
     expression = ORDER_SELECTOR.sub(' ', text)
     if expression.count('>') != 1:
@@ -119,6 +126,7 @@ def parse_decay_chain(value, *, nested=False):
     clauses = []
     while pending:
         match = _WRAPPED_CLAUSE.match(pending)
+        # Treat the parenthesized subtree as one decay rooted at its first clause.
         if match is None and nested and clauses:
             match = re.match(r'\s*\(([^()]*)\)\s*(?=,|$)', pending)
             subtree = parse_decay_chain(match[1]) if match else None
@@ -144,6 +152,7 @@ def parse_decay_chain(value, *, nested=False):
 
 
 def all_decays(decays):
+    """Return direct decay clauses followed by their immediate children in branch order."""
     return tuple(node for decay in decays for node in (decay, *decay.children))
 
 
@@ -187,6 +196,7 @@ def external_legs(process):
 
 
 def sample_label(process):
+    """Format simple process clauses for display, preserving extended syntax when needed."""
     if isinstance(process, dict):
         process = ' '.join(process['initial_state']) + ' > ' + ' '.join(process['final_state'])
     if not process:
@@ -201,6 +211,7 @@ def sample_label(process):
 
 
 def is_standalone_decay(process):
+    """Recognize a process with a single incoming leg for decay-specific bookkeeping."""
     if isinstance(process, dict):
         incoming = process.get('initial_state') or []
     elif isinstance(process, str) and '>' in process:

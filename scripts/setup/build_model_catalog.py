@@ -11,6 +11,7 @@ OUTPUT = ROOT / "src/nsbi_agent/data/model_catalog.json"
 
 
 def declarations(text: str, constructor: str, fields: tuple | None = None) -> list[dict]:
+    """Extract literal constructor keywords and source lines from UFO declarations."""
     rows = []
     for node in ast.parse(text).body:
         if (isinstance(node, ast.Assign) and isinstance(node.value, ast.Call)
@@ -24,6 +25,7 @@ def declarations(text: str, constructor: str, fields: tuple | None = None) -> li
 
 
 def restriction_values(text: str) -> dict:
+    """Index restriction-card values by SLHA block and integer code tuple."""
     values, block = {}, None
     for line in text.splitlines():
         fields = line.split("#", 1)[0].split()

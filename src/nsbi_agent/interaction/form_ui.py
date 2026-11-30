@@ -24,6 +24,7 @@ def _display_value(value):
 
 
 def _show_table(review, show, *, all_fields=False):
+    """Display current values and their sources, using stable field numbers in both views."""
     show('\n编号  参数  当前值  来源')
     for index, field in enumerate(FIELDS, 1):
         if not all_fields and index > MAIN_FIELDS:
@@ -39,6 +40,7 @@ def _show_table(review, show, *, all_fields=False):
 
 
 def _show_questions(review, show):
+    """Show missing fields, unresolved source conflicts, and current validation errors."""
     for field, message in review['missing'].items():
         show(f'请明确 {field}。{message}')
     for field, conflict in review['conflicts'].items():
@@ -49,6 +51,7 @@ def _show_questions(review, show):
 
 
 def _field(name):
+    """Resolve a field name, displayed number, or unique dotted suffix."""
     if name in FIELDS:
         return name
     if name.isascii() and name.isdecimal() and len(name) <= 2 and 1 <= int(name) <= len(FIELDS):
@@ -96,6 +99,7 @@ def edit_review(path, review, read, show, *, display=True):
             form = read_json(path)['parameter_form']
             entered = form.setdefault('values', {})
             kept = form.setdefault('kept', {})
+            # An edit invalidates the token for the previously reviewed configuration.
             form.pop('confirmation', None)
             if command == '/text':
                 form['text_revision'] = form.get('text_revision', 0) + 1

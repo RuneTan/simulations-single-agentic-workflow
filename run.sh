@@ -5,6 +5,7 @@ project_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 # Isolate Python while preserving site compiler paths and library modules.
 unset PYTHONHOME PYTHONPATH PYTHONSTARTUP VIRTUAL_ENV CONDA_PREFIX
 export PATH="$project_root/.venv/bin:$project_root/.tools/bin:$PATH"
+# Allow batch jobs to keep cache writes under their own run root.
 export XDG_CACHE_HOME="${XDG_CACHE_HOME:-${NSBI_CACHE_DIR:-${NSBI_RUN_ROOT:-$project_root}/.cache}}"
 export PYTHONDONTWRITEBYTECODE=1
 export LANGSMITH_TRACING=false

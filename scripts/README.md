@@ -1,6 +1,10 @@
 # Scripts
 
+[中文](README.zh-CN.md) · [Repository README](../README.md)
+
 Run commands from the repository root. The public launchers live at the top level of this directory.
+
+## File guide
 
 | Location | Use |
 |---|---|
@@ -8,4 +12,12 @@ Run commands from the repository root. The public launchers live at the top leve
 | [setup/](setup) | Install the pinned backend and UFO sources, rebuild the model catalog or MG5 manual, and export model inventories. The JSON manifests here carry the source pins used by installation and release packaging. |
 | [verify/](verify) | Check LHE analyses and MG5 banners independently, exercise the UFO runtime, and prepare runnable checkout examples. |
 
-For example, run `.venv/bin/python -I -B scripts/verify/prepare_examples.py` to expand the example artifact paths for this checkout. [Checker examples](../docs/ToolList.md) · [Nikhef deployment](../docs/DEPLOYMENT.md)
+## Entry points
+
+Expand the example artifact paths for this checkout.
+
+```bash
+.venv/bin/python -I -B scripts/verify/prepare_examples.py
+```
+
+[Checker examples](../docs/ToolList.md) · [Nikhef deployment](../docs/DEPLOYMENT.md)

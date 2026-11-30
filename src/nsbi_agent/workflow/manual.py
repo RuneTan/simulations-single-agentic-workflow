@@ -17,6 +17,7 @@ STOP = set("a an and are as at by for from how in is it of on or the to what whi
 
 
 def words(text):
+    """Extract searchable terms from manual text."""
     result = set()
     for term in re.findall(r"[a-z0-9]+(?:[._][a-z0-9]+)*|[\u3400-\u9fff]+", text.casefold()):
         if "\u3400" <= term[0] <= "\u9fff":
@@ -29,6 +30,7 @@ def words(text):
 
 def passages(text):
     # Keep words and adjacent help lines together, even in long command descriptions.
+    """Yield searchable passages from the manual content."""
     buffer = []
     length = 0
     for word in text.split():
@@ -42,6 +44,7 @@ def passages(text):
 
 
 def entries():
+    """Read the available sources into manual search entries."""
     data = json.loads(DATA.read_text(encoding="utf-8"))
     mg = "MG5 " + data["version"]
     for name, body in data["commands"].items():
@@ -73,6 +76,7 @@ def entries():
 
 @lru_cache(maxsize=1)
 def index():
+    """Build the lookup used by manual search."""
     rows, frequencies = [], Counter()
     for section, title, source, text in entries():
         names = words(title)
@@ -83,6 +87,7 @@ def index():
 
 
 def search_manual(query, section="all"):
+    """Rank passages by matched terms and return up to three hits from the requested section."""
     if not isinstance(query, str) or not query.strip() or len(query) > 240:
         raise ValueError("Use a short topic or parameter name (1–240 characters).")
     if section not in ("all", "commands", "run_card", "workflow"):

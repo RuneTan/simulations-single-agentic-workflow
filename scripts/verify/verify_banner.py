@@ -50,6 +50,7 @@ def scalar(value):
 
 
 def parse_run_card(text):
+    """Read native value-before-key assignments directly from the banner run-card section."""
     values = {}
     for line in text.splitlines():
         line = line.split('!', 1)[0].split('#', 1)[0].strip()
@@ -63,6 +64,7 @@ def parse_run_card(text):
 
 
 def parse_param_card(text):
+    """Read SLHA block entries and decay widths directly from the banner parameter card."""
     blocks, parameters, block = {}, [], None
     for line in text.splitlines():
         line = line.split('#', 1)[0].strip()

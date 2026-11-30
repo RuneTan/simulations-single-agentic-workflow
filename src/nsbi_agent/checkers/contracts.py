@@ -111,11 +111,13 @@ class ExperienceRequest(StrictModel):
 
 
 def fingerprint(value) -> str:
+    """Hash a deterministic JSON encoding of a value for evidence comparisons."""
     raw = json.dumps(value, sort_keys=True, separators=(',', ':'), ensure_ascii=False, allow_nan=False)
     return hashlib.sha256(raw.encode('utf-8')).hexdigest()
 
 
 def number(value) -> bool:
+    """Recognize finite numeric values while excluding booleans."""
     try:
         return type(value) in (int, float) and math.isfinite(value)
     except OverflowError:
@@ -123,6 +125,7 @@ def number(value) -> bool:
 
 
 class Report:
+    """Collect checker comparisons, failures, and unresolved items for a structured result."""
     def __init__(self, tool):
         self.tool, self.checks, self.errors = tool, [], []
         self.reviews, self.agent_fields = {}, []

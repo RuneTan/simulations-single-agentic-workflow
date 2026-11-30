@@ -17,6 +17,7 @@ LEG = re.compile(r'[a-z][a-z0-9_+~-]*', re.I)
 
 
 def cut_identity(cut):
+    """Return the observable and normalized target name, enforcing particle scope for boson pT."""
     observable, particle = cut['observable'], cut.get('particle')
     if observable == BOSON_PT:
         if not isinstance(particle, str) or not LEG.fullmatch(particle):
@@ -38,12 +39,14 @@ def _particle_table(source):
 
 
 def selected_particles(model):
+    """Read particle identities and spins from the selected local UFO."""
     registry = {'registry_name': 'official_registry.json'} if model['collection'] == 'official' else {}
     local = inspect_local_model(model['model_id'], model['version'], **registry)
     return _particle_table((Path(local['ufo_path']) / 'particles.py').read_text())
 
 
 def native_aliases(massless_bottom=False):
+    """Load backend multiparticle defaults and include bottom in jet and proton aliases when massless."""
     path = Path(backend_info()['path']) / 'input/multiparticles_default.txt'
     aliases = {name.strip(): members.split() for name, members in
                (line.split('=', 1) for line in significant_lines(path.read_text()))}
@@ -82,6 +85,7 @@ def _topology(process):
 
 
 def leg_pdgs(name, aliases, particles, parents=()):
+    """Expand an external leg to possible PDG IDs while tracking aliases visited in the current branch."""
     if name in aliases and name not in parents:
         return {pdg for member in aliases[name] for pdg in leg_pdgs(member, aliases, particles, (*parents, name))}
     if name in particles:
@@ -123,6 +127,7 @@ def boson_pt_targets(cuts, process, particles, aliases=None):
         if any(daughter not in particles or daughter in aliases for daughter in daughters):
             raise ValueError('boson_pt needs explicit target daughters, without multiparticle aliases')
         ids = tuple(sorted(particles[daughter][0] for daughter in daughters))
+        # The Fortran hook identifies outgoing legs by signed PDG ID, so each must occur once.
         if len(ids) not in {1, 2} or any(counts[pdg] != 1 for pdg in ids):
             repeated = ', '.join(f'{leg} ({counts[particles[leg][0]]} occurrences)'
                                  for leg in dict.fromkeys(daughters) if counts[particles[leg][0]] != 1)
@@ -140,6 +145,7 @@ def boson_pt_targets(cuts, process, particles, aliases=None):
 
 
 def match_card_targets(targets, channels, cuts, particles, aliases=None):
+    """Require each distinct native channel to resolve to the same confirmed boson targets and bounds."""
     if not channels or len(set(map(str.strip, channels))) != len(channels):
         raise ValueError('boson_pt requires a single executed copy of each distinct production channel')
     for channel in channels:
@@ -195,6 +201,7 @@ def _fortran(bound):
 
 
 def render_boson_pt_hook(stock, targets):
+    """Replace the stock LO cut marker with fixed-form Fortran for the confirmed targets."""
     marker = '      dummy_cuts=.true.'
     if stock.count(marker) != 1:
         raise ValueError('MadGraph does not have the expected LO dummy_cuts hook')
@@ -219,6 +226,7 @@ def render_boson_pt_hook(stock, targets):
 
 
 def install_boson_pt_hook(request, cwd, model):
+    """Bind the cut to verified native channels, then install or recognize the matching hook and return its path and digest."""
     simulation = request['simulation']
     cuts = simulation.get('generation', {}).get('cuts', [])
     particles = selected_particles(model)
@@ -232,6 +240,7 @@ def install_boson_pt_hook(request, cwd, model):
     hook = cwd / 'SubProcesses' / 'dummy_fct.f'
     current, digest = read_file(str(hook))
     rendered = render_boson_pt_hook(stock, targets)
+    # Only replace the stock hook. An exact rendered match makes retries safe.
     if current == stock:
         hook.write_text(rendered, encoding='utf-8')
         digest = read_file(str(hook))[1]

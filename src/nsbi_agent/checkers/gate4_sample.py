@@ -12,6 +12,7 @@ from nsbi_agent.physics.readers import UnsupportedSyntax, regular_path
 
 
 def file_record(name, role):
+    """Validate an evidence path and return its SHA-256 record with the supplied artifact role."""
     path = regular_path(name)
     with path.open('rb') as stream:
         digest = hashlib.file_digest(stream, 'sha256').hexdigest()
@@ -19,6 +20,7 @@ def file_record(name, role):
 
 
 def numeric(text):
+    """Read a finite LHE number, accepting Fortran exponent markers."""
     value = float(text.replace('D', 'e').replace('d', 'e'))
     if not math.isfinite(value):
         raise ValueError('Finite event/weight values required: ' + text)
@@ -37,12 +39,15 @@ class HashingReader:
 
 
 class Weights:
+    """Accumulate signed weights, squared weights, and extrema without retaining individual events."""
     def __init__(self):
         self.count = self.negative = self.zero = 0
         self.total = self.correction = self.sumw2 = 0.0
         self.minimum = self.maximum = None
 
     def add(self, value):
+        """Accumulate one event weight with a compensated signed sum."""
+        # Recover low-order bits lost when accumulating weights with large cancellations.
         total = self.total + value
         self.correction += ((self.total - total) + value if abs(self.total) >= abs(value)
                             else (value - total) + self.total)
@@ -55,6 +60,7 @@ class Weights:
         self.maximum = value if self.maximum is None else max(self.maximum, value)
 
     def result(self):
+        """Return the weight summary, rejecting nonfinite totals."""
         sumw = self.total + self.correction
         if not all(math.isfinite(v) for v in (sumw, self.sumw2)):
             raise ValueError('Weight totals exceed floating-point range')
@@ -72,6 +78,7 @@ def lines(text):
 
 
 def scan_lhe(stream):
+    """Stream LHE initialization and event records, checking structure and collecting weight summaries."""
     count, groups, init, declared, nominal, weights = 0, 0, None, [], Weights(), {}
     stack = []
     for action, element in ET.iterparse(stream, events=('start', 'end')):
@@ -149,6 +156,7 @@ def scan_lhe(stream):
 
 
 def check_sample(request: SampleRequest):
+    """Validate the LHE sample and report its event statistics with artifact fingerprints."""
     report, evidence = Report('check_sample'), []
     data = {'tool_number': 4, 'scope': 'LHE structure, event count, stored weights and supplied exit code.'}
     if request.run_exit_code is not None:

@@ -10,12 +10,14 @@ REQUIRED = {'__init__.py', 'particles.py', 'parameters.py', 'vertices.py', 'coup
 
 
 class ModelStoreError(ValueError):
+    """Carry a stable error code for an invalid or unavailable local UFO installation."""
     def __init__(self, code, message):
         super().__init__(message)
         self.code = code
 
 
 def owned_path(base: Path, relative: str) -> Path:
+    """Resolve a store-relative path after rejecting traversal, symlinks, and escapes from the base."""
     if not isinstance(relative, str) or not relative or Path(relative).is_absolute() or '..' in Path(relative).parts:
         raise ModelStoreError('UNSAFE_MODEL_PATH', str(relative))
     target = base / relative
@@ -33,6 +35,7 @@ def owned_path(base: Path, relative: str) -> Path:
 
 def inspect_local_model(model_id: str, version: str, catalog_sources: dict | None = None,
                         *, registry_name: str = 'registry.json') -> dict:
+    """Verify the installed UFO files and return their identity, manifest digest, and provenance."""
     try:
         if (model_id, version) == ('sm', '2.9.27'):
             manifest = Path(__file__).parents[1] / 'data/mg5-sm-2.9.27.json'
@@ -79,6 +82,7 @@ def inspect_local_model(model_id: str, version: str, catalog_sources: dict | Non
         for path in ufo.rglob('*'):
             if path.is_symlink():
                 raise ModelStoreError('UNSAFE_MODEL_PATH', str(path))
+        # Extra files would escape the manifest even when all registered digests match.
         actual = {str(p.relative_to(ufo)) for p in ufo.rglob('*') if p.is_file()}
         if actual != set(files):
             raise ModelStoreError('MODEL_FILE_SET_MISMATCH', str(sorted(actual ^ set(files))))

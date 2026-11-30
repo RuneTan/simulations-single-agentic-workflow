@@ -64,6 +64,7 @@ def read_events(path):
 
 
 def verify_variant(model, evidence, banner_tools):
+    """Export and generate a smoke sample, then verify the native banner and LHE independently."""
     evidence.mkdir()
     with tempfile.TemporaryDirectory(prefix='nsbi-ufo-') as temporary:
         cwd = Path(temporary)

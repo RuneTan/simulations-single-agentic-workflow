@@ -44,6 +44,7 @@ def per_bin_spectrum(analysis, spectrum):
 
 
 def plot_standard(directory):
+    """Generate the standard analysis plot from the delivered numerical table."""
     program = directory / 'analysis.py'
     shutil.copyfile(template.__file__, program)
     result = subprocess.run([sys.executable, '-I', '-B', str(program)], cwd=directory,
@@ -55,6 +56,7 @@ def plot_standard(directory):
 
 
 def particle_spectrum(controller, state, config, config_path):
+    """Run and verify the configured HepMC particle analysis for the current task."""
     directory = config_path.parent
     prompt = (
         "Implement this particle-level measurement as a Python selector. The controller will "
@@ -119,6 +121,7 @@ def particle_spectrum(controller, state, config, config_path):
 
 
 def deliver_plots(controller, state, configuration, config_path, event_file, hepmc, native):
+    """Dispatch the applicable optional analysis and validate its output artifacts."""
     directory = config_path.parent
     config = read_json(config_path)
     spectrum = controller.task.get('particle_spectrum') if hepmc is not None else None

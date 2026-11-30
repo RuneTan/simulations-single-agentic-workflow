@@ -81,6 +81,7 @@ def check_extra_parameter_rows(report, actual_lha, actual, parameters, restricti
 
 
 def validate_cards(request: CardValidationRequest):
+    """Compare supplied native cards and evidence with the prepared request and report unresolved settings."""
     report = Report('validate_cards')
     prepared = validate_spec(request.request)
     report.checks.extend(prepared.checks)

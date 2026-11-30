@@ -48,16 +48,19 @@ chmod 600 .env.local
 
 | 位置 | 用途 |
 |---|---|
-| `src/nsbi_agent/workflow/` | LangGraph 阶段、模型客户端、工具、作业、状态与轨迹 |
-| `src/nsbi_agent/checkers/` | 环境、请求、原生卡片和样本检查 |
-| `src/nsbi_agent/optional/` | 绘图、图表问答和经验入库（第 5 道检查） |
-| `src/nsbi_agent/interaction/` | 任务分配与交互提问 |
-| `scripts/` | 安装、后端启动与可复用验证 |
-| `tests/` | 模块化回归与小型独立测试样例 |
-| `examples/` | 自然语言请求与检查器输入模板 |
-| `docs/` | 中英文架构、参数与部署说明 |
-| `experiments/` | 公开结果数据、图和 benchmark 适配程序 |
-| `deploy/nikhef/` | HTCondor 提交示例 |
+| [`src/`](src/README.zh-CN.md) | `nsbi_agent` 总览、CLI 入口与子包依赖关系 |
+| [`src/nsbi_agent/workflow/`](src/nsbi_agent/workflow/README.zh-CN.md) | LangGraph 阶段、模型客户端、工具、作业、shower、离线计算包、状态与轨迹 |
+| [`src/nsbi_agent/checkers/`](src/nsbi_agent/checkers/README.zh-CN.md) | 环境、请求、原生卡片和样本检查（Gate 1–4） |
+| [`src/nsbi_agent/physics/`](src/nsbi_agent/physics/README.zh-CN.md) | 确定性物理规则（耦合阶、衰变链、极化、能标、boson 切选）与 LHE/SLHA 读取器 |
+| [`src/nsbi_agent/models/`](src/nsbi_agent/models/README.zh-CN.md) | UFO 选择、官方/参考模型存储、静态目录与限制卡解析 |
+| [`src/nsbi_agent/interaction/`](src/nsbi_agent/interaction/README.zh-CN.md) | 交互终端、参数表单 UI 与任务分配 |
+| [`src/nsbi_agent/optional/`](src/nsbi_agent/optional/README.zh-CN.md) | 部分子/粒子级分析、绘图、图表问答与经验入库（Gate 5） |
+| [`scripts/`](scripts/README.zh-CN.md) | 安装、后端启动与可复用验证 |
+| [`tests/`](tests/README.zh-CN.md) | 模块化回归与小型独立测试样例 |
+| [`examples/`](examples/README.zh-CN.md) | 自然语言请求与检查器输入模板 |
+| [`docs/`](docs/README.zh-CN.md) | 中英文架构、参数、检查器与部署说明 |
+| [`experiments/`](experiments/README.zh-CN.md) | 公开结果数据、图和 benchmark 适配程序 |
+| [`deploy/nikhef/`](deploy/nikhef/README.zh-CN.md) | Nikhef Stoomboot HTCondor 提交模板 |
 
 安装生成 `.venv/`、`.tools/`、`models/` 和 `backends/`，运行生成 `workspace/` 与 `memory/`。这些目录、本地凭据和原始任务轨迹均不进入 Git。
 

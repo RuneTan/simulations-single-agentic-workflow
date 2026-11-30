@@ -34,6 +34,7 @@ class UserInputRequested(StageError):
     """A planning tool call paused the stage for a concrete user answer."""
 
     def __init__(self, question: dict):
+        """Attach the pending question to the stage pause."""
         super().__init__(question['question'])
         self.question = question
 
@@ -42,6 +43,7 @@ def run_stage(store: TaskStore, client: ModelClient, stage: str, prompt: str,
               toolbox: ToolBox, max_steps: int | None = MAX_STEPS,
               max_tokens: int | None = None, gates_enabled: bool = True,
               *, allowed_tools: frozenset[str] | None = None, review_topics: tuple | None = None) -> dict:
+    """Drive one model and tool exchange loop until the stage completes or requests user input."""
     form = stage == 'plan_resolve' and allowed_tools == FORM_TOOLS
     system = FORM_PLANNER_PROMPT if form else (SYSTEM_PROMPT if gates_enabled else ungated_system_prompt())
     conversation = [{'role': 'system', 'content': system},

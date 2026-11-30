@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def check_pythia8(hep_tools, required, errors):
+    """Check the installed shower and interface versions, enforcing presence when requested."""
     config = hep_tools/'bin/pythia8-config'
     version_file = hep_tools/'MG5aMC_PY8_interface/VERSION'
     info = {'status': 'passed', 'version': None, 'interface_version': None, 'missing': []}

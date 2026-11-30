@@ -13,6 +13,7 @@ DATA = Path(__file__).parents[1] / 'data'
 
 
 def unique_fields(pairs):
+    """Build a JSON object and reject repeated keys before one value can overwrite another."""
     result = {}
     for key, value in pairs:
         if key in result:
@@ -33,6 +34,7 @@ def finite_float(text):
 
 
 def load_json(text):
+    """Parse JSON with unique object keys and finite numeric values."""
     return json.loads(text, object_pairs_hook=unique_fields, parse_constant=reject_nonfinite,
                       parse_float=finite_float)
 
@@ -42,6 +44,7 @@ class UnsupportedSyntax(ValueError):
 
 
 def read_file(name):
+    """Return bounded UTF-8 evidence and the SHA-256 digest of its original bytes."""
     path = regular_path(name)
     if path.stat().st_size > 16 * 1024 * 1024:
         raise ValueError('Evidence file exceeds 16 MiB: ' + name)
@@ -50,6 +53,7 @@ def read_file(name):
 
 
 def regular_path(name):
+    """Require an absolute path to a regular file with no traversal or symbolic links."""
     path = Path(name)
     if not path.is_absolute():
         raise ValueError('Evidence paths must be absolute: ' + name)
@@ -62,6 +66,7 @@ def regular_path(name):
 
 
 def source_digest(name, expected_size):
+    """Check the expected UFO source size and hash the file in binary mode."""
     path = regular_path(name)
     if path.stat().st_size != expected_size:
         raise ValueError('UFO source size differs from the verified snapshot: ' + name)
@@ -70,11 +75,13 @@ def source_digest(name, expected_size):
 
 
 def significant_lines(text):
+    """Drop hash comments and blank lines, then normalize card whitespace."""
     return [' '.join(line.split('#', 1)[0].split()) for line in text.splitlines()
             if line.split('#', 1)[0].strip()]
 
 
 def read_run_card(text):
+    """Decode native value-before-key assignments and validate known settings against template types."""
     defaults = json.loads((DATA / 'run_card_lo.json').read_text())['defaults']
     values = {}
     for line in significant_lines(text):
@@ -120,6 +127,7 @@ def read_run_card(text):
 
 
 def banner_sections(text):
+    """Extract recorded SLHA, run, and process cards, rejecting duplicate sections."""
     output = {}
     for name in ('slha', 'mgruncard', 'mg5proccard'):
         matches = re.findall(r'<' + name + r'\b[^>]*>(.*?)</' + name + r'\s*>', text, flags=re.I | re.S)
@@ -136,11 +144,13 @@ def banner_sections(text):
 
 
 def parse_lha(text):
+    """Read finite SLHA block values and DECAY widths keyed by block and integer coordinates."""
     rows, block, blocks = {}, None, set()
     for line in significant_lines(text):
         fields = line.split()
         if fields[0].upper() == 'BLOCK':
             block = fields[1].upper()
+            # QNUMBERS describes particle properties and can occur for multiple species.
             if block == 'QNUMBERS':
                 block = None
             elif block in blocks:
@@ -166,6 +176,7 @@ def parse_lha(text):
 
 # The exported plot program also implements this convention so it can run standalone.
 def init_processes(init, decay=False):
+    """Decode LHE subprocess rates and integration errors as widths in GeV or cross sections in pb."""
     rows = [line.split() for line in (init.text or '').splitlines() if line.split() and not line.lstrip().startswith('#')]
     nprocess = int(rows[0][9])
     if nprocess < 1 or len(rows) <= nprocess:
@@ -178,6 +189,7 @@ def init_processes(init, decay=False):
 
 
 def read_init(path, decay=False):
+    """Read the initialization block from plain or gzip-compressed LHE and stop before the events."""
     opener = gzip.open if str(path).lower().endswith('.gz') else open
     with opener(path, 'rb') as stream:
         for _, element in ET.iterparse(stream, events=('end',)):

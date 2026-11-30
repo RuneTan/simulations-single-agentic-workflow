@@ -44,6 +44,7 @@ def create_task(user_request: str, root: Path | None = None, *, runtime: dict | 
 
 
 def task_path(name: str, root: Path | None = None) -> Path:
+    """Resolve a task number or canonical task name to its existing request file."""
     name = 'task' + name if name.isdecimal() else name
     if not TASK_NAME.fullmatch(name):
         raise ValueError('请输入任务编号，例如 /resume task1。')
@@ -54,6 +55,7 @@ def task_path(name: str, root: Path | None = None) -> Path:
 
 
 def save_answer(path: Path, topic: str, answer: str) -> None:
+    """Persist a nonblank answer under its review topic in the task request file."""
     if not answer.strip():
         raise ValueError('请填写回答，或输入 /quit 稍后继续。')
     payload = json.loads(path.read_text(encoding='utf-8'))
@@ -64,9 +66,11 @@ def save_answer(path: Path, topic: str, answer: str) -> None:
 
 
 def save_parameter_form(path: Path, form: dict, *, text: str | None = None) -> None:
+    """Save the draft and clear earlier clarification answers when replacement text is supplied."""
     payload = json.loads(path.read_text(encoding='utf-8'))
     payload['parameter_form'] = form
     if text is not None:
+        # Earlier clarifications apply to the previous request text.
         payload['user_request'] = text.strip()
         payload['user_decisions'] = {
             key: value for key, value in (payload.get('user_decisions') or {}).items()
@@ -76,6 +80,7 @@ def save_parameter_form(path: Path, form: dict, *, text: str | None = None) -> N
 
 
 def list_tasks(root: Path | None = None) -> list[tuple[str, str]]:
+    """Return numbered tasks in numeric order with their recorded status."""
     root = _task_root(root)
     if not root.is_dir():
         return []
@@ -117,6 +122,7 @@ def save_outputs(task_file: Path, result: dict) -> Path | None:
 
 
 def _write_json(path: Path, value: dict) -> None:
+    """Replace the destination with a complete UTF-8 JSON document."""
     temporary = path.with_name(path.name + '.tmp')
     temporary.write_text(json.dumps(value, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
     temporary.replace(path)

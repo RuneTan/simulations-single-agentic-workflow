@@ -11,6 +11,7 @@ def parameter_constraints(values: dict, parameters: dict) -> dict:
         block = parameters[name]['block'].upper()
         if value in (0, 1) or value in RETAIN_DEFAULTS or block == 'DECAY':
             continue
+        # Equal magnitudes within a block can merge inputs at import, with signs preserved.
         groups.setdefault((block, abs(value)), []).append((name, 1 if value > 0 else -1))
     equal, signed = [], []
     for group in groups.values():

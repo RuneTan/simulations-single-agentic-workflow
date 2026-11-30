@@ -52,6 +52,7 @@ def prepare_files(archive_path: Path, lock: dict) -> dict:
 
 
 def install(archive_path: Path, lock: dict) -> dict:
+    """Build variant metadata and install the verified UFO payload after checking all destinations."""
     payload = prepare_files(archive_path, lock)
     store = ROOT / 'models'
     release = Path('smeftsim/official') / lock['version']

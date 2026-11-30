@@ -27,6 +27,7 @@ CARDS = {'process_card': 'proc_card_mg5.dat', 'run_card': 'run_card.dat',
 
 
 def _metadata(request):
+    """Derive offline execution metadata and supported options from the request."""
     try:
         sim = request['simulation']
         generation = sim['generation']
@@ -47,15 +48,18 @@ def _metadata(request):
 
 
 def _roles(request):
+    """Map the request's required card roles to their native filenames."""
     return {role: name for role, name in CARDS.items()
             if role != 'reweight_card' or request['simulation'].get('reweighting')}
 
 
 def _write_json(path, obj):
+    """Write a JSON record for the bundle or its computation receipt."""
     path.write_text(json.dumps(obj, indent=2, ensure_ascii=False, allow_nan=False) + '\n', encoding='utf-8')
 
 
 def _check_canonical_launch_script(script: Path, cwd: Path) -> None:
+    """Require the reviewed script to use the supported native launch form."""
     lines = [line.strip() for line in script.read_text(encoding='utf-8').splitlines()
              if line.strip() and not line.lstrip().startswith('#')]
     if not lines:
@@ -76,6 +80,7 @@ def _check_canonical_launch_script(script: Path, cwd: Path) -> None:
 
 
 def _new_output(path):
+    """Resolve a fresh destination for a bundle or computation result."""
     if os.path.lexists(path):
         raise FileExistsError(f'Output already exists: {path}')
 
@@ -87,6 +92,7 @@ UNSUPPORTED = {'madspin_card.dat', 'shower_card.dat', 'pythia8_card.dat', 'pythi
 
 
 def _checked_hashes(task_dir, task):
+    """Recover card digests from retained Checker 3 evidence bound to the request."""
     check = task.get('checks', {}).get('cards') or {}
     if check.get('status') != 'succeeded' or not check.get('path'):
         raise ValueError('Missing succeeded Checker 3 evidence')
@@ -106,6 +112,7 @@ def _checked_hashes(task_dir, task):
 
 
 def _reviewed_inputs(task_dir, task, hashes):
+    """Reconstruct the launch binding and require matching approval for those inputs."""
     job = task.get('proposed_job') or {}
     if not job.get('cwd') or not job.get('script'):
         raise ValueError('Missing reviewed launch directory or script')
@@ -127,6 +134,8 @@ def _reviewed_inputs(task_dir, task, hashes):
     for role, name in roles.items():
         path = cards / name
         digest = hashes['cards/' + name]
+        # Before launch, live files must still match the reviewed bytes. After launch,
+        # MadGraph may have rewritten them, so packing uses the frozen copies.
         if (not live.get(role) or Path(live[role]).resolve() != path.resolve()
                 or pending and read_file(str(path))[1] != digest):
             raise ValueError(f'Native {role} differs from reviewed snapshot')
@@ -194,6 +203,11 @@ def _reviewed_inputs(task_dir, task, hashes):
 
 
 def pack_bundle(task_dir: Path, output_dir: Path) -> Path:
+    """Package a reviewed request with its frozen native cards.
+
+    Each card digest must match both the snapshot and retained Checker 3
+    evidence. The manifest carries those file digests and the launch approval.
+    """
     _new_output(output_dir)
     task_dir = task_dir.resolve(strict=True)
     task = load_json(regular_path(str(task_dir / 'state.json')).read_text())
@@ -233,8 +247,9 @@ def pack_bundle(task_dir: Path, output_dir: Path) -> Path:
 
 
 def _verified_inputs(directory):
-    # Keep the verified bytes. Reads after a long queue wait or during computation
-    # must never silently substitute newer inputs for the ones in the receipt.
+    """Verify the exact file set and return the verified bytes with the manifest digest."""
+    # Keep the verified bytes so computation uses the same inputs as the receipt,
+    # even if a file changes after verification.
     root = directory.absolute()
     if '..' in root.parts or any(p.is_symlink() for p in (root, *root.parents)) or not root.is_dir():
         raise ValueError('Expected a bundle directory without traversal or symlinks')
@@ -269,10 +284,12 @@ def _verified_inputs(directory):
 
 
 def verify_bundle(bundle_dir: Path) -> dict:
+    """Validate an offline bundle and return its manifest."""
     return _verified_inputs(bundle_dir)[0]
 
 
 def _export_commands(text, model, identity):
+    """Rebuild native export commands for the worker's process directory."""
     imports, channels, _, others = process_records(text)
     if (len(imports) != 1 or len(imports[0]) != 1 or not channels
             or others and tuple(others) != NATIVE_LO_PREAMBLE):
@@ -301,12 +318,14 @@ def _export_commands(text, model, identity):
 
 
 def _succeeded(name, result):
+    """Require successful checker evidence before advancing offline computation."""
     if result.status != 'succeeded':
         detail = [c.name for c in result.checks if c.status != 'pass'] + result.data.get('review_items', [])
         raise ValueError(f'{name} checker {result.status}: {detail}')
 
 
 def _compute(work, manifest, request, contents, intent, spec, cores):
+    """Recreate the reviewed configuration, run generation, and record the resulting evidence."""
     model, commands = _export_commands(contents['cards/proc_card_mg5.dat'], manifest['model'], spec.data['model'])
     card_preparation.export_process(model, commands, work, 'process')
     process = work / 'process'
@@ -388,6 +407,7 @@ def _compute(work, manifest, request, contents, intent, spec, cores):
 
 def run_bundle(bundle_dir: Path, output_dir: Path, *, expected_bundle_sha256: str,
                cores: int = 2, scratch: Path | None = None) -> dict:
+    """Verify an offline bundle and execute it from the verified inputs."""
     _new_output(output_dir)
     if not isinstance(expected_bundle_sha256, str) or not re.fullmatch(r'[a-fA-F0-9]{64}', expected_bundle_sha256):
         raise ValueError('Expected a 64-character bundle SHA-256')

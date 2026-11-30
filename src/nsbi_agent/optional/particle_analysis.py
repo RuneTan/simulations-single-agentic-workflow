@@ -56,10 +56,12 @@ def has_open_heavy_flavour(pid, flavour):
 
 
 def is_prompt(particle):
+    """Classify a particle as prompt when its ancestry contains no hadron."""
     return not any(is_hadron(parent.pid) for parent in ancestors(particle))
 
 
 def nominal_weight(event):
+    """Select the unique nominal HepMC weight using run metadata when multiple weights are present."""
     weights = event.weights
     if not len(weights):
         raise ValueError('Missing nominal HepMC weight')
@@ -105,6 +107,7 @@ def histogram(path: Path, case_id, edges, select, *, units="GeV", counters=()):
                 continue
             if not isfinite(value):
                 raise ValueError("Nonfinite observable")
+            # Internal edges start new bins, and the final edge belongs to overflow.
             i = bisect_right(edges,value)
             counts[i] += 1
             weights[i] += w
@@ -129,6 +132,7 @@ class ParticleEvent:
         self._prompt = {}
 
     def vector(self, p):
+        """Return a particle four-vector in GeV using the event momentum scale."""
         import fastjet
         if p.id not in self._vectors:
             v = p.momentum
@@ -146,6 +150,7 @@ class ParticleEvent:
     ancestors = staticmethod(ancestors)
 
     def last_copies(self, pid, *, hard=False):
+        """Find terminal copies of a signed PDG species, optionally requiring hard-process origin."""
         copies = [p for p in self.particles if p.pid == pid and all(c.pid != pid for c in p.children)]
         if not hard:
             return copies
@@ -169,6 +174,7 @@ class ParticleEvent:
                 and not any(has_open_heavy_flavour(c.pid, flavour) for c in p.children)]
 
     def dressed(self, radius=0.1):
+        """Build dressed lepton four-vectors using nearby prompt photons."""
         leptons = [p for p in self.stable if abs(p.pid) in (11,13) and self.prompt(p)]
         momenta = [self.vector(p) for p in leptons]
         if leptons:
@@ -244,6 +250,7 @@ def render_selector(config_path, program):
     sigma = sum(x['cross_section_pb'] for x in read_init(cfg['hard_event_file']))
     if table['total_sumw'] == 0:
         raise ValueError('Undefined normalization for zero total nominal weight')
+    # Normalize with all events to retain the selection efficiency. Bin errors scale with the factor's magnitude.
     factor = sigma / table['total_sumw']
     table.update(observable=label,observable_unit=spec['units'],selection=selection,
                  cross_section_per_bin_pb=[factor * weight for weight in table['sumw']],

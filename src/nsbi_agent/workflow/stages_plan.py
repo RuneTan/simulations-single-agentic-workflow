@@ -17,11 +17,15 @@ PARAMETER_EXTRACTION_SCHEMA_VERSION = 2
 
 
 class PlanStages:
+    """Allocate the workspace, resolve simulation inputs, and route checker dispositions."""
+
     @staticmethod
     def _owner_stage(number) -> str:
+        """Return the stage that owns the current review."""
         return {2: 'plan_resolve', 3: 'prepare_cards', 4: 'prepare_cards'}.get(number, 'prepare_cards')
 
     def node_allocate(self, state: TaskState) -> dict:
+        """Initialize task artifacts and route to environment validation or planning."""
         from nsbi_agent.workflow.graph import checks
 
         self.store.create()
@@ -49,6 +53,7 @@ class PlanStages:
         }
 
     def node_check_environment(self, state: TaskState) -> dict:
+        """Run the environment gate before planning."""
         from nsbi_agent.workflow.graph import checks
 
         record = checks.run_environment_check(self.store)
@@ -60,6 +65,7 @@ class PlanStages:
         return updates
 
     def node_plan_resolve(self, state: TaskState) -> dict:
+        """Resolve the request through the parameter form or the model-driven planner."""
         from nsbi_agent.workflow.graph import shower
 
         if 'parameter_form' in self.task:
@@ -103,6 +109,7 @@ class PlanStages:
         return updates
 
     def _pause_planning(self, clarifications: list, pause: UserInputRequested) -> dict:
+        """Preserve planning clarifications and pause for the pending user answer."""
         question = {'topic': 'clarification_%03d' % (len(clarifications) + 1), **pause.question}
         self.store.event('user_question', stage='plan_resolve', **question)
         return {'stage': 'awaiting_user', 'status': 'awaiting_user', 'exit_code': 5,
@@ -110,6 +117,7 @@ class PlanStages:
                 'message': question['question']}
 
     def _plan_parameters(self, state: TaskState) -> dict:
+        """Extract and merge form values, repair unresolved drafts, and confirm only ready requests."""
         form = self.task['parameter_form']
         user_text = self.task['user_request'].strip()
         text_version = json_fingerprint([user_text, form.get('text_revision', 0)])
@@ -129,6 +137,7 @@ class PlanStages:
         inherited_orders = inherited & prefilled_orders
 
         def sourced_values(values, inherited_fields):
+            """Remove inferred values for orders inherited from the prefilled form."""
             if inherited_fields and isinstance(values, dict):
                 return {key: value for key, value in values.items() if key not in inherited_fields}
             return values
@@ -153,11 +162,13 @@ class PlanStages:
                    'parameter_confirmation': None, 'parameter_confirmation_mode': None}
 
         def review_defaults(review):
+            """Expose default values with their provenance to extraction and review."""
             return {key: {'value': review['values'][key], 'source': source}
                     for key, source in review['sources'].items()
                     if not source.startswith(('手填', '文字'))}
 
         def extract(**feedback):
+            """Ask the model for structured form values with current defaults and optional repair evidence."""
             preview = build_review(prefilled, {}, kept, seed, check_physics=False,
                                    include_reference_inputs=True)
             defaults = review_defaults(preview)
@@ -182,11 +193,13 @@ class PlanStages:
             return sourced_values(result.get('request'), inherited_orders)
 
         def merged_review():
+            """Merge current extraction and form input under the active validation policy."""
             return build_review(prefilled, extraction.get('values', {}), kept, seed,
                                 check_physics=self.gates_enabled, inherited_orders=inherited_orders,
                                 user_statements=[user_text, *(item['answer'] for item in clarifications)])
 
         def schedule_repair(review, errors, checker_record=None):
+            """Persist draft feedback so a repair can continue after a user pause."""
             repair_review = {name: review[name] for name in ('values', 'sources', 'missing', 'conflicts')}
             repair_review['errors'] = errors
             if checker_record is not None:
@@ -217,6 +230,7 @@ class PlanStages:
                     review = merged_review()
                 checked_sha = (checker_record.get('bindings') or {}).get('request_sha256') or state.get('request_sha256')
                 version = checker_record.get('version') or state.get('spec_version') or 0
+                # Checker feedback applies only to the request it evaluated.
                 if json_fingerprint(review['request']) != checked_sha:
                     if (extraction.get('repair_review') or {}).get('checker_feedback'):
                         extraction.pop('repair_review')
@@ -261,6 +275,7 @@ class PlanStages:
             # Reopening the form needs fresh consent even when spec checks are disabled.
             binding['card_version'] = state.get('card_version', 0)
         review['confirmation'] = json_fingerprint(binding)
+        # A complete draft can advance automatically when no explicit review is required.
         ready = not (review['missing'] or review['conflicts'] or review['errors'])
         explicit = form.get('confirmation') == review['confirmation']
         require_review = ((self.task.get('runtime') or {}).get('require_parameter_review', False)
@@ -293,6 +308,7 @@ class PlanStages:
                 'message': '已确认仿真参数。'}
 
     def node_check_spec(self, state: TaskState) -> dict:
+        """Validate the resolved request and route to cards, repair, or review."""
         from nsbi_agent.workflow.graph import checks
 
         version = int(state.get('spec_version') or 0) + 1

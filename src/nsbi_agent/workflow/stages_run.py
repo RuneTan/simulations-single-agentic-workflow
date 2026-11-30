@@ -8,7 +8,9 @@ from nsbi_agent.workflow.state import TaskState, json_fingerprint, sha256_file
 
 
 class RunStages:
+    """Poll generation, verify output and run-record evidence, and hand off particle-level events."""
     def node_await_job(self, state: TaskState) -> dict:
+        """Poll the saved job and route completion, timeout, or loss without launching another job."""
         from nsbi_agent.workflow.graph import checks, load_job
 
         record = self.jobs.status(load_job(self.store, state['job']['job_id']))
@@ -29,6 +31,7 @@ class RunStages:
         timeout_info = {}
         if record['status'] == 'timeout':
             record = self.jobs.cancel(record)
+            # The original job may still write outputs until its exit is observed.
             if not record.get('cancel_confirmed') and record.get('remote_host'):
                 job_id = record.get('job_id') or 'remote'
                 topic = f'remote_timeout_{job_id}'
@@ -67,6 +70,7 @@ class RunStages:
         return {'job': record, 'timing': timing, **self._fail(reason)}
 
     def node_check_sample(self, state: TaskState) -> dict:
+        """Verify events and the native run record before analysis or targeted repair."""
         from nsbi_agent.workflow.graph import checks
 
         version = int(state.get('attempts') or 1)
@@ -104,6 +108,7 @@ class RunStages:
                            message='generation or run-record checks found an invalid request; '
                                    'rechecking the plan before another run')
             return updates
+        # An empty phase space sends the task back to planning to review cuts and inputs.
         zero_diag = _zero_cross_section_diagnostic(state.get('job')) if status == 'failed' else None
         if zero_diag is not None:
             self.store.event('zero_cross_section_detected', job_id=(state.get('job') or {}).get('job_id'),
@@ -160,6 +165,7 @@ class RunStages:
         return updates
 
     def node_shower(self, state: TaskState) -> dict:
+        """Bind the Pythia input to the accepted LHE and retain the shower output for analysis."""
         from nsbi_agent.workflow.graph import checks, shower
 
         lhe = self._inside(checks.find_event_file(state.get('job') or {}), self.store.workspace)
@@ -184,6 +190,7 @@ class RunStages:
 
 
 def _zero_cross_section_diagnostic(job: dict | None) -> str | None:
+    """Find the native zero-cross-section diagnostic in the available job log."""
     if not isinstance(job, dict):
         return None
     text = ''

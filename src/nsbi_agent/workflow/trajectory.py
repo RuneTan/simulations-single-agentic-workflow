@@ -22,7 +22,9 @@ def _visible(value):
 
 
 class Trajectory:
+    """Retain stage messages and selected tool evidence for task inspection."""
     def __init__(self, path: Path):
+        """Set up trajectory recording for the task."""
         self.path = path
         self.sequence = 0
         if path.exists():
@@ -30,6 +32,7 @@ class Trajectory:
                 self.sequence = sum(1 for line in stream if line.strip())
 
     def append(self, kind: str, **fields):
+        """Append a trajectory entry with visible message content."""
         self.sequence += 1
         record = {'schema_version': 1, 'sequence': self.sequence,
                   'ts': datetime.now(timezone.utc).isoformat(timespec='milliseconds'),
@@ -39,6 +42,7 @@ class Trajectory:
 
 
 def write_summary(store, task_summary: dict) -> dict:
+    """Write a compact summary of the recorded model and tool activity."""
     counts, tool_counts, check_counts, stage_counts = Counter(), Counter(), Counter(), {}
     calls = tokens_in = tokens_out = tool_errors = 0
     latency = 0.0

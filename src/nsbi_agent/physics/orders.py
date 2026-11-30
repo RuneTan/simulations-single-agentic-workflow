@@ -5,6 +5,7 @@ This does not establish that diagrams of those orders exist in a process.
 """
 from itertools import product
 
+# NP counts EFT interactions while NPprop tracks propagator insertions separately.
 REFERENCE_SELECTORS = {
     'sm': {'NP': (0, 'cap'), 'NPprop': (0, 'cap')},
     'interference': {'NP': (1, 'cap'), 'NP^2': (1, 'exact'), 'NPprop': (0, 'cap')},
@@ -19,6 +20,7 @@ COMBINED_NP_CAPS = {
 
 
 def normalize_production_order(value):
+    """Normalize integer caps and explicit exact selectors, preserving an unset value."""
     if value is None:
         return None
     if type(value) is int:
@@ -31,10 +33,12 @@ def normalize_production_order(value):
 
 
 def accepts_order(value, rule):
+    """Test an order against a cap or exact match, treating an absent rule as unrestricted."""
     return rule is None or (value == rule[0] if rule[1] == 'exact' else value <= rule[0])
 
 
 def allowed_pairs(selectors, order):
+    """Enumerate amplitude-order pairs, or return None when the bounds are uncertain or too large."""
     amplitude, squared = selectors.get(order), selectors.get(order + '^2')
     # Missing amplitude limits can invoke implicit model defaults. Do not guess.
     if amplitude is None and (squared is None or squared[0] != 0):
@@ -44,11 +48,13 @@ def allowed_pairs(selectors, order):
     if limit > 16:
         return None  # Bounded coverage, rather than an unbounded enumeration.
 
+    # NP^2 constrains the sum of the orders of the amplitude and its conjugate.
     return {(a, b) for a, b in product(range(limit + 1), repeat=2)
             if accepts_order(a, amplitude) and accepts_order(b, amplitude) and accepts_order(a + b, squared)}
 
 
 def check_combined_np_orders(report, selectors, prediction):
+    """Check the NP pairs for a recognized combined prediction and return whether it was handled."""
     squared_cap = COMBINED_NP_CAPS.get(prediction) if isinstance(prediction, str) else None
     if squared_cap is None:
         return False
@@ -76,6 +82,7 @@ def check_combined_np_orders(report, selectors, prediction):
 
 
 def check_excluded_propagator_orders(report, selectors):
+    """Require zero propagator order on both sides of the squared matrix element."""
     name = 'process_card.order_pairs.NPprop'
     actual = allowed_pairs(selectors, 'NPprop')
     if actual is None:
@@ -85,6 +92,7 @@ def check_excluded_propagator_orders(report, selectors):
 
 
 def check_eft_orders(report, selectors, term):
+    """Compare native order pairs with the requested EFT term and flag overlaps that need review."""
     for order in ('NP', 'NPprop'):
         actual = allowed_pairs(selectors, order)
         expected = allowed_pairs(REFERENCE_SELECTORS[term], order)

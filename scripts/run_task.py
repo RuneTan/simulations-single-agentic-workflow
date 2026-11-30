@@ -31,6 +31,7 @@ def main():
                                     'require_card_review': not args.no_card_review})
         print('Task:', task, flush=True)
         result = run_task(task)
+    # Resume pending compute jobs inside the current allocation. Review pauses return to the submitter.
     while result['exit_code'] == 3:
         time.sleep(10)
         result = run_resume(task)

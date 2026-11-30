@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 project_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+# Normalize Nikhef batch inputs to a fresh request or a resume of an existing review checkpoint.
 case "$#:${1:-}:${2:-}" in
     2:--resume:*) args=(--resume "$2") ;;
     2:--no-card-review:*) args=(--request-file "$2" --no-card-review) ;;
