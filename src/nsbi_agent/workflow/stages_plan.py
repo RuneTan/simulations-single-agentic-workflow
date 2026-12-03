@@ -7,7 +7,8 @@ from secrets import randbelow
 from nsbi_agent.workflow.agent import StageError, UserInputRequested
 from nsbi_agent.workflow.dispositions import top_level_topics
 from nsbi_agent.workflow.parameters import (
-    FIELDS, MODEL_DEFAULT, ORDER_FIELDS, build_review, check_values, inherited_production_orders,
+    FIELDS, FORM_SOURCE, MODEL_DEFAULT, ORDER_FIELDS, TEXT_SOURCE, build_review, check_values,
+    inherited_production_orders,
 )
 from nsbi_agent.workflow.prompts import stage_dispositions, stage_parameter_text, stage_plan
 from nsbi_agent.workflow.state import TaskState, json_fingerprint, memory_root, read_json, sha256_file, utc_now
@@ -165,7 +166,7 @@ class PlanStages:
             """Expose default values with their provenance to extraction and review."""
             return {key: {'value': review['values'][key], 'source': source}
                     for key, source in review['sources'].items()
-                    if not source.startswith(('手填', '文字'))}
+                    if not source.startswith((FORM_SOURCE, TEXT_SOURCE))}
 
         def extract(**feedback):
             """Ask the model for structured form values with current defaults and optional repair evidence."""
@@ -173,7 +174,7 @@ class PlanStages:
                                    include_reference_inputs=True)
             defaults = review_defaults(preview)
             if preview.get('reference_p_members'):
-                process_default = defaults.setdefault('simulation.process', {'source': 'MadGraph proc_card.mg5 模板'})
+                process_default = defaults.setdefault('simulation.process', {'source': 'MadGraph proc_card.mg5 template'})
                 process_default['implicit_p_members'] = preview['reference_p_members']
                 if preview['values'].get('simulation.generation.beam_types') == [1, 1]:
                     process_default['default_initial_state'] = {
@@ -258,7 +259,7 @@ class PlanStages:
         request = review.pop('request')
         request_sha = json_fingerprint(request)
         if extraction.get('error'):
-            review['errors'].append('文字解析：' + extraction['error'] + '。可用 /text 修改、重试或清空。')
+            review['errors'].append('Text extraction: ' + extraction['error'] + '. Use /text to revise, retry, or clear.')
         if checker_record and request_sha == state.get('request_sha256'):
             review['errors'].extend(checker_record.get('errors') or [])
         review['text'] = user_text
@@ -283,7 +284,7 @@ class PlanStages:
         if not ready or (require_review and not explicit):
             return {**updates, 'stage': 'awaiting_user', 'status': 'awaiting_user', 'exit_code': 5,
                     'question_return': 'parameter_review', 'user_questions': [],
-                    'parameter_review': review, 'message': '等待编辑或确认仿真参数。'}
+                    'parameter_review': review, 'message': 'Awaiting simulation parameter edits or confirmation.'}
 
         confirmation_mode = 'user' if explicit else 'auto'
         defaults = review_defaults(review)
@@ -305,7 +306,7 @@ class PlanStages:
                 'human_interventions': int(state.get('human_interventions') or 0) + int(explicit),
                 'question_return': None, 'user_questions': [], 'repair_feedback': None,
                 'stage': 'check_spec' if self.gates_enabled else 'prepare_cards',
-                'message': '已确认仿真参数。'}
+                'message': 'Simulation parameters confirmed.'}
 
     def node_check_spec(self, state: TaskState) -> dict:
         """Validate the resolved request and route to cards, repair, or review."""

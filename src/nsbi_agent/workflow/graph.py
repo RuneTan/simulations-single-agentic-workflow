@@ -102,8 +102,11 @@ class TaskController(PlanStages, CardStages, RunStages, DeliveryStages):
                    'experience': (6, 1600)}
         max_steps, max_tokens = budgets.get(stage, (10, 1600))
         runtime = self.task.get('runtime') or {}
+        # Layer 2 (native_card_preparation) also gates the semi-deterministic export_process helper:
+        # when disabled, Card Agent must author cards via general tools (write_file + run_command).
+        use_export_tool = runtime.get('require_card_review', True) and runtime.get('native_card_preparation', True)
         if runtime.get('require_card_review', True):
-            if stage == 'prepare_cards':
+            if stage == 'prepare_cards' and use_export_tool:
                 allowed_tools = frozenset({'search_manual', 'export_process', 'write_file', 'read_file',
                                            'list_dir', 'finish_stage'})
                 attempt = int(state.get('attempts') or 0) + 1
@@ -231,6 +234,8 @@ class TaskController(PlanStages, CardStages, RunStages, DeliveryStages):
                     updates = controller._fail(str(error))
                 except (OSError, ValueError, KeyError, TypeError, RuntimeError) as error:
                     updates = controller._fail('%s: %s' % (type(error).__name__, error))
+                # Intercept every particle-level handoff into analyze_deliver (including
+                # ungated runs and post-disposition resumes) so Pythia showering always runs.
                 if (updates.get('stage') == 'analyze_deliver' and name != 'shower'
                         and (state.get('request') or {}).get('simulation', {}).get('stage') == 'particle'):
                     updates['stage'] = 'shower'

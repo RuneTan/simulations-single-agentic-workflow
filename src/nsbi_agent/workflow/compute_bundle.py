@@ -408,6 +408,9 @@ def _compute(work, manifest, request, contents, intent, spec, cores):
 def run_bundle(bundle_dir: Path, output_dir: Path, *, expected_bundle_sha256: str,
                cores: int = 2, scratch: Path | None = None) -> dict:
     """Verify an offline bundle and execute it from the verified inputs."""
+    # Offline worker replay requires no LLM access: it verifies the approved bundle digest
+    # and card hashes, runs MadGraph (+ optional Pythia 8) inside a scratch directory,
+    # re-checks Gates 2/3/4, and atomically publishes the output directory with receipt.json.
     _new_output(output_dir)
     if not isinstance(expected_bundle_sha256, str) or not re.fullmatch(r'[a-fA-F0-9]{64}', expected_bundle_sha256):
         raise ValueError('Expected a 64-character bundle SHA-256')

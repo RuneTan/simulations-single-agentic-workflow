@@ -31,20 +31,19 @@ _QUESTION_PLACEHOLDERS = {
     '', 'placeholder', 'placeholder question', 'question placeholder', 'question here',
     'insert question here', 'your question here', 'clarification question',
     'clarifying question', 'clarification', 'question', 'tbd', 'todo', 'n a',
-    'none', 'null', '占位', '占位符', '待补充', '待定',
-    '请填写问题',
+    'none', 'null',
 }
+# Reject empty or rubber-stamp clarification calls that do not ask for a real choice.
 _NO_CLARIFICATION = re.compile(
     r'no (?:further |additional |extra )?(?:(?:clarifications?|(?:user )?input|information)'
     r'(?: is| are)? (?:needed|required|necessary)|questions?)\b'
-    r'|无需(?:进一步)?澄清|不需要(?:进一步)?澄清|没有需要澄清的问题'
 )
 _PROCEED = r'(?:proceed|continue)(?: with (?:extraction|planning|the plan))?'
 _CONSENT_ONLY = re.compile(
     rf'(?:can|may|shall|should) (?:i|we) {_PROCEED}|'
     r'(?:can|may|shall|should) (?:i|we) (?:record|keep|retain|confirm) .+ as (?:already )?'
     r'(?:prefilled|provided|entered|specified)|'
-    rf'(?:is there )?anything (?:else|not covered)(?: no {_PROCEED})?|是否继续|可以继续吗'
+    rf'(?:is there )?anything (?:else|not covered)(?: no {_PROCEED})?'
 )
 
 
@@ -55,8 +54,8 @@ def _words(normalized: str) -> str:
 
 def _placeholder(normalized: str) -> bool:
     """Identify placeholder values in tool arguments."""
-    note = re.search(r'[\[(]([^()\[\]?]*)[\])]\s*[.!。]?$', normalized)
-    if note and re.search(r'delet|remov|replac|删|替换', note[1]):
+    note = re.search(r'[\[(]([^()\[\]?]*)[\])]\s*[.!]?$', normalized)
+    if note and re.search(r'delet|remov|replac', note[1]):
         normalized = normalized[:note.start()]
     # Numbered template slots (e.g. "question_02" and "placeholder v2") are still empty.
     unnumbered = re.sub(r'(?:v(?:ersion)?\s*)?\d+', ' ', _words(normalized))
@@ -355,8 +354,8 @@ class ToolBox:
                 not isinstance(choice, str) or not choice.strip() for choice in choices):
             raise ToolError('choices must contain up to six nonempty strings')
         labels = {_words(unicodedata.normalize('NFKC', choice).casefold()) for choice in choices}
-        yes = {label for label in labels if re.fullmatch(_PROCEED + r'|yes|y|ok(?:ay)?|confirm|是|好的|确认|继续', label)}
-        no = labels & {'no', 'n', '否', '不'}
+        yes = {label for label in labels if re.fullmatch(_PROCEED + r'|yes|y|ok(?:ay)?|confirm', label)}
+        no = labels & {'no', 'n'}
         consent_only = _CONSENT_ONLY.fullmatch(words) and labels <= yes | no
         if labels and (labels == yes or labels == no):
             raise ToolError('Ask one concrete question about a missing user choice. All options give the same '

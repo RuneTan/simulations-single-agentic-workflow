@@ -26,7 +26,7 @@ def test_proton_alias_default_includes_inactive_members_and_preserves_an_explici
     ('Keep both Z bosons transverse.', 'e+ e- > z{T} z h', [], True),
     ('Keep both Z bosons transverse.', 'e+ e- > z{T} z{T} h', [], False),
     ('Use all vector bosons longitudinal.', 'e+ e- > w+{0} w- z{0}', [], True),
-    ('两个 Z 玻色子均为横向极化。', 'e+ e- > z{T} z h', [], True),
+    ('Both Z bosons must be transversely polarized.', 'e+ e- > z{T} z h', [], True),
     ('Keep both Z bosons transverse.', 'e+ e- > z{T} z h', ['Actually polarize just one Z.'], False),
     ('One boson is transverse; leave the other unpolarized.', 'e+ e- > z{T} z', [], False),
     ('Require both bosons transverse momenta to exceed the cut.', 'e+ e- > z{T} z', [], False),
@@ -104,7 +104,7 @@ def test_repeated_helicity_on_a_decay_parent_is_returned_before_confirmation():
 def test_pair_mass_template_checks_the_observable_before_confirmation(name, supported):
     entered = {**DILEPTON_FORM, 'analysis.observable': name}
     review = build_review(entered, {}, {}, 1, check_physics=False)
-    assert any('不变质量谱' in str(error) for error in review['errors']) is not supported
+    assert any('invariant-mass' in str(error) for error in review['errors']) is not supported
 
 
 @pytest.mark.parametrize('extracted_unit', [None, '', '  '])
@@ -256,5 +256,5 @@ def test_default_preview_shows_ufo_references_without_changing_the_review():
     assert p_members == preview['values']['simulation.process']['multiparticles']['p']
     assert preview == effective
     assert preview['values']['simulation.sm_inputs'] == {'MT': 172.5}
-    assert preview['sources']['simulation.sm_inputs'] == '手填'
+    assert preview['sources']['simulation.sm_inputs'] == 'manual'
 

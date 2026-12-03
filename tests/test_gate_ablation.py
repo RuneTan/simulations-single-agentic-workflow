@@ -72,3 +72,86 @@ def test_gate_setting_must_be_boolean(tmp_path,value):
     path=tmp_path/'task.json';path.write_text(json.dumps({'task_id':'t','workspace':str(PROJECT_ROOT/'workspace/t'),
         'user_request':'test','runtime':{'gates_enabled':value}}))
     with pytest.raises(runner.TaskFileError,match='gates_enabled'):runner.load_task_file(path)
+
+
+@pytest.mark.parametrize('value', [0, 1, 'false', None])
+def test_native_card_preparation_setting_must_be_boolean(tmp_path, value):
+    path = tmp_path / 'task.json'
+    path.write_text(json.dumps({
+        'task_id': 't', 'workspace': str(PROJECT_ROOT / 'workspace/t'),
+        'user_request': 'test', 'runtime': {'native_card_preparation': value},
+    }))
+    with pytest.raises(runner.TaskFileError, match='native_card_preparation'):
+        runner.load_task_file(path)
+
+
+def test_disabling_native_card_preparation_uses_general_card_agent(tmp_path, monkeypatch):
+    store = TaskStore(tmp_path / 'workspace').create()
+    monkeypatch.setattr(graph, 'prepare_confirmed',
+                        lambda *a, **k: pytest.fail('prepare_confirmed must not run when native_card_preparation=False'))
+    cards = {}
+    for name in ('param_card', 'run_card', 'process_card'):
+        cards[name] = str(store.write_json('cards/' + name + '.dat', {}))
+    script = store.workspace / 'run_events.sh'
+    script.write_text('true\n')
+    seen_tools = []
+
+    class Client:
+        def chat(self, messages, tools=None, **kwargs):
+            seen_tools.append({t['function']['name'] for t in (tools or [])})
+            call = {'id': '1', 'type': 'function', 'function': {
+                'name': 'finish_stage', 'arguments': json.dumps({
+                    'stage': 'prepare_cards', 'complete': True, 'summary': 'authored via general tools',
+                    'artifacts': cards,
+                    'proposed_job': {'script': str(script), 'cwd': str(store.workspace),
+                                     'expected_outputs': [str(store.workspace / 'Events')]},
+                })}}
+            return {'content': '', 'tool_calls': [call], 'usage': {}, 'model': 'fake', 'latency_s': 0}
+
+    request = {'simulation': {'process': 'p p > e+ e-', 'stage': 'parton',
+                              'model': {'collection': 'builtin', 'model_id': 'sm', 'restriction': 'default'},
+                              'generation': {'nevents': 10, 'seed': 1, 'beam_types': [1, 1],
+                                             'beam_energies_GeV': [6500, 6500], 'cuts': [],
+                                             'pdf': {'label': 'nn23lo1', 'set_id': 230000}}},
+               'production': {'qcd_order': 0, 'qed_order': 2}}
+    task = {'task_id': 't', 'task_file': 't.json', 'workspace': str(store.workspace), 'user_request': 'test',
+            'fixtures': [], 'experience': {}, 'analysis': {},
+            'parameter_form': {'values': {}, 'kept': {}},
+            'runtime': {**runner.DEFAULT_RUNTIME, 'native_card_preparation': False, 'require_card_review': True}}
+    controller = graph.TaskController(store, Client(), task)
+    from nsbi_agent.workflow.state import json_fingerprint
+    state = {**runner.initial_state(task), 'stage': 'prepare_cards', 'request': request,
+             'request_sha256': json_fingerprint(request),
+             'parameter_confirmation': 'confirmed-token'}
+    updates = controller.node_prepare_cards(state)
+    assert updates['stage'] == 'inject_fixture'
+    assert len(seen_tools) == 1
+    assert 'run_command' in seen_tools[0] and 'export_process' not in seen_tools[0]
+
+
+def test_free_form_plan_can_still_use_layer2_native_card_preparation(tmp_path, monkeypatch):
+    store = TaskStore(tmp_path / 'workspace').create()
+    cards = {}
+    for name in ('param_card', 'run_card', 'process_card'):
+        cards[name] = str(store.write_json('cards/' + name + '.dat', {}))
+    script = store.workspace / 'launch_confirmed.sh'
+    script.write_text('true\n')
+    called = []
+
+    def fake_prepare(request, target, **kwargs):
+        called.append((request, target))
+        return {'artifacts': cards,
+                'proposed_job': {'script': str(script), 'cwd': str(store.workspace),
+                                 'expected_outputs': [str(store.workspace / 'Events')]},
+                'summary': 'Prepared natively.'}
+
+    monkeypatch.setattr(graph, 'prepare_confirmed', fake_prepare)
+    task = {'task_id': 't', 'task_file': 't.json', 'workspace': str(store.workspace), 'user_request': 'test',
+            'fixtures': [], 'experience': {}, 'analysis': {},
+            'runtime': {**runner.DEFAULT_RUNTIME, 'native_card_preparation': True, 'gates_enabled': True}}
+    controller = graph.TaskController(store, None, task)
+    request = {'simulation': {'process': 'p p > e+ e-', 'stage': 'particle', 'generation': {'cuts': []}}}
+    state = {**runner.initial_state(task), 'stage': 'prepare_cards', 'request': request, 'request_sha256': 'abc'}
+    updates = controller.node_prepare_cards(state)
+    assert len(called) == 1
+    assert updates['stage'] == 'inject_fixture'

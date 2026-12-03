@@ -248,19 +248,19 @@ def test_reopen_questions_without_plot_uses_table_and_does_not_rerun(tmp_path, m
             call = {'id':'t1','type':'function','function':{'name':'read_series',
                     'arguments':json.dumps({'key':'sumw_per_bin','offset':155})}}
             return {'choices':[{'message':{'tool_calls':[call]}}], 'usage':{}}
-        return {'choices':[{'message':{'content':'已读取该样本的读数。'}}], 'usage':{}}
+        return {'choices':[{'message':{'content':'Read the delivered sample table.'}}], 'usage':{}}
     monkeypatch.setattr(plot_questions.ModelClient, '_post', post)
-    entries = iter(['/resume task1', '最后一个箱的权重？', '这个误差是什么？', '/quit'])
+    entries = iter(['/resume task1', 'What is the last bin weight?', 'What is this uncertainty?', '/quit'])
     shown = []
     terminal.run_chat(tasks_root=tmp_path, input_fn=lambda _: next(entries), output_fn=shown.append,
                       run_fn=lambda _: pytest.fail('should not rerun the task'),
                       resume_fn=lambda _: {'status':'completed','delivery':delivery})
-    assert len(kinds) == 3 and shown.count('已读取该样本的读数。') == 2
+    assert len(kinds) == 3 and shown.count('Read the delivered sample table.') == 2
     assert '1.5' in kinds[0]['messages'][1]['content']
     tool_reply = next(m for m in kinds[1]['messages'] if m['role'] == 'tool')
     assert json.loads(tool_reply['content']) == [155,156,157,158,159]
-    assert any(m['role'] == 'assistant' and m['content'] == '已读取该样本的读数。' for m in kinds[2]['messages'])
+    assert any(m['role'] == 'assistant' and m['content'] == 'Read the delivered sample table.' for m in kinds[2]['messages'])
     assert store.load_state() == state and sha256_file(table) == delivery['table_sha256']
     table.write_text('{}')
-    with pytest.raises(ValueError, match='改变'):
+    with pytest.raises(ValueError, match='changed after delivery'):
         plot_questions.answer_question(task_file, 'how many?', [])

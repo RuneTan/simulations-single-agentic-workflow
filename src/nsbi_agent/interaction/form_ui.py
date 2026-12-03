@@ -7,14 +7,14 @@ from nsbi_agent.workflow.parameters import FIELDS, model_inputs
 from nsbi_agent.workflow.state import read_json
 
 HELP = (
-    '  /list  常用参数  /all  完整表单\n'
-    '  /ufo [名称]  查询所选模型的 SM 输入和 Wilson 系数\n'
-    '  /set <字段或编号> <值>  修改参数，例如 /set nevents 2000\n'
-    '  /reset <字段>  撤销手填，恢复默认值或文字提取值\n'
-    '  /text [补充说明]  确认前输入或替换自然语言，单独输入 /text 可清空\n'
-    '  /keep <字段>  保留手填值  /use <字段>  采用文字提取值\n'
-    '  /confirm  复核全部参数，输入 yes 或 确认后开始制卡\n'
-    '  /back  保存草稿并返回聊天'
+    '  /list  common parameters  /all  full parameter form\n'
+    '  /ufo [name]  inspect SM inputs and Wilson coefficients of the selected model\n'
+    '  /set <field or number> <value>  edit a parameter, e.g. /set nevents 2000\n'
+    '  /reset <field>  clear a manual entry and restore the default or extracted value\n'
+    '  /text [notes]  set or replace the request text before confirmation; bare /text clears it\n'
+    '  /keep <field>  keep the manual value  /use <field>  adopt the extracted text value\n'
+    '  /confirm  review all parameters and type yes to start card preparation\n'
+    '  /back  save draft and return to chat'
 )
 MAIN_FIELDS = 18
 
@@ -25,7 +25,7 @@ def _display_value(value):
 
 def _show_table(review, show, *, all_fields=False):
     """Display current values and their sources, using stable field numbers in both views."""
-    show('\n编号  参数  当前值  来源')
+    show('\nNo  Parameter  Value  Source')
     for index, field in enumerate(FIELDS, 1):
         if not all_fields and index > MAIN_FIELDS:
             break
@@ -33,21 +33,21 @@ def _show_table(review, show, *, all_fields=False):
             shown = _display_value(review['values'][field])
             source = review['sources'][field]
         else:
-            shown, source = '未填写', '待选择' if field in review['missing'] else '可选'
+            shown, source = 'unset', 'required' if field in review['missing'] else 'optional'
         show(f'{index:>2}  {field}  {shown}  [{source}]')
     if review['text']:
-        show('补充说明  ' + review['text'])
+        show('Request text  ' + review['text'])
 
 
 def _show_questions(review, show):
     """Show missing fields, unresolved source conflicts, and current validation errors."""
     for field, message in review['missing'].items():
-        show(f'请明确 {field}。{message}')
+        show(f'Specify {field}. {message}')
     for field, conflict in review['conflicts'].items():
-        show(f'{field} 有冲突。手填 {_display_value(conflict["form"])}，'
-             f'文字 {_display_value(conflict["text"])}。用 /keep 或 /use 选择。')
+        show(f'Conflict on {field}: manual {_display_value(conflict["form"])}, '
+             f'text {_display_value(conflict["text"])}. Resolve with /keep or /use.')
     for error in review['errors']:
-        show('请检查 ' + error)
+        show('Check error: ' + error)
 
 
 def _field(name):
@@ -59,23 +59,24 @@ def _field(name):
     matches = [field for field in FIELDS if name and field.endswith('.' + name)]
     if len(matches) == 1:
         return matches[0]
-    raise ValueError('请输入 /all 中的字段名或编号。')
+    raise ValueError('Enter a valid field name or number from /all.')
 
 
 def edit_review(path, review, read, show, *, display=True):
     """Return when the draft changes or receives explicit confirmation."""
     if review.get('fallback_notice'):
-        show('原生制卡未能直接处理当前设置：' + review['fallback_notice'] + '。请核对参数，或输入 /confirm 继续。')
+        show('Native card preparation could not handle this setup directly: '
+             + review['fallback_notice'] + '. Review the parameters or type /confirm to continue.')
     if display:
         for correction in review.get('card_review_feedback', []):
-            show('上次审卡时要求修改：' + correction)
+            show('Requested change from previous card review: ' + correction)
         _show_table(review, show)
         show(HELP)
     _show_questions(review, show)
     if not (review['missing'] or review['conflicts'] or review['errors']):
-        show('参数已齐。用 /confirm 查看完整配置。')
+        show('All required parameters are ready. Type /confirm to review the complete configuration.')
     while True:
-        command, _, arguments = read('\n参数 /params > ').strip().partition(' ')
+        command, _, arguments = read('\n/params > ').strip().partition(' ')
         arguments = arguments.strip()
         if command in ('/quit', '/exit'):
             raise EOFError
@@ -89,7 +90,7 @@ def edit_review(path, review, read, show, *, display=True):
             if command == '/ufo':
                 for field, name, value, unit, source in model_inputs(review['values']):
                     if arguments.lower() in name.lower():
-                        if source == '覆盖值':
+                        if source == 'override':
                             source = review['sources'][field]
                         show(f'{field}.{name}  {value} {unit}  [{source}]')
                 continue
@@ -107,21 +108,21 @@ def edit_review(path, review, read, show, *, display=True):
                 return True
             if command == '/confirm':
                 if review['missing'] or review['conflicts'] or review['errors']:
-                    show('请先补齐参数并解决冲突。')
+                    show('Fill all missing parameters and resolve conflicts before confirming.')
                     _show_questions(review, show)
                     continue
                 _show_table(review, show, all_fields=True)
-                answer = read('输入 yes 或 确认，使用这份配置制卡 > ').strip().lower()
+                answer = read('Type yes to confirm and start card preparation > ').strip().lower()
                 if answer in ('/quit', '/exit'):
                     raise EOFError
-                if answer not in ('yes', '确认'):
+                if answer not in ('yes', 'y'):
                     continue
                 form['confirmation'] = review['confirmation']
             else:
                 name, _, raw = arguments.partition(' ')
                 field = _field(name)
                 if command in ('/keep', '/use') and field not in review['conflicts']:
-                    raise ValueError('该字段当前没有冲突。')
+                    raise ValueError('That field has no unresolved conflict.')
                 kept.pop(field, None)
                 if command == '/keep':
                     kept[field] = review['conflicts'][field]['token']
@@ -134,11 +135,11 @@ def edit_review(path, review, read, show, *, display=True):
                         entered[field] = load_json(raw.strip())
                     except json.JSONDecodeError:
                         if raw.lstrip().startswith(('[', '{', '"')):
-                            raise ValueError('数组、对象和带引号的字符串请使用有效 JSON。') from None
+                            raise ValueError('Use valid JSON for lists, objects, and quoted strings.') from None
                         entered[field] = raw.strip()
                 else:
                     entered.pop(field, None)
             save_parameter_form(path, form)
             return True
         except (TypeError, ValueError) as error:
-            show('参数输入有误。' + str(error))
+            show('Invalid parameter input: ' + str(error))

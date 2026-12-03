@@ -8,31 +8,32 @@ from nsbi_agent.workflow.model_client import ModelError
 from nsbi_agent.workflow import runner
 
 HELP = (
-    '\n聊天命令\n'
-    '  直接输入自然语言，参数齐全无误时默认直接制卡，审阅实际卡片后再启动。\n'
-    '  /params [补充说明]  打开参数表，也可以在同一行附上自然语言\n'
-    '  /tasks  查看任务  /resume taskN  继续任务\n'
-    '  /help  显示命令  /quit  退出\n'
-    '\n进入 /params 后可用\n'
+    '\nChat commands\n'
+    '  Enter a natural-language physics request directly. Complete requests proceed to card preparation and pause once for card review before launch.\n'
+    '  /params [notes]  open the editable parameter form, optionally with request text\n'
+    '  /tasks  list tasks  /resume taskN  resume an existing task\n'
+    '  /help  show commands  /quit  exit\n'
+    '\nAvailable inside /params\n'
     + PARAMETER_HELP
 )
-STATUS = {'created': 'created / 已创建', 'running': 'running / 运行中', 'waiting_job': 'job running / 后台作业运行中',
-          'awaiting_user': 'awaiting answer / 等待回答', 'completed': 'completed / 已完成', 'failed': 'failed / 失败'}
+STATUS = {'created': 'created', 'running': 'running', 'waiting_job': 'job running',
+          'awaiting_user': 'awaiting user input', 'completed': 'completed', 'failed': 'failed'}
 
 
 def run_chat(*, tasks_root: Path | None = None, input_fn=None, output_fn=None,
              run_fn=None, resume_fn=None, sleep_fn=None) -> int:
+    """Drive the interactive terminal chat session over the task runner."""
     read = input_fn or input
     show = output_fn or print
     run = run_fn or runner.run_task
     resume = resume_fn or runner.run_resume
     sleep = sleep_fn or time.sleep
     active = None
-    show('Simulations Single Agentic Workflow · 自然语言任务窗口')
+    show('Simulations Single Agentic Workflow · Interactive Task Console')
     show(HELP)
     try:
         while True:
-            text = read('\nYou / 你：').strip()
+            text = read('\nYou: ').strip()
             if not text:
                 continue
             if text in {'/quit', '/exit'}:
@@ -42,14 +43,14 @@ def run_chat(*, tasks_root: Path | None = None, input_fn=None, output_fn=None,
                 continue
             if text == '/tasks':
                 entries = list_tasks(tasks_root)
-                show('\n'.join(f'{name}：{STATUS.get(status, status)}' for name, status in entries)
-                     or 'No tasks yet / 还没有编号任务。')
+                show('\n'.join(f'{name}: {STATUS.get(status, status)}' for name, status in entries)
+                     or 'No tasks yet.')
                 continue
             try:
                 parameter_command = text == '/params' or text.startswith('/params ')
                 if text.startswith('/resume '):
                     active = task_path(text.split(maxsplit=1)[1].strip(), tasks_root)
-                    show(f'Resuming / 继续 {active.parent.name}。')
+                    show(f'Resuming {active.parent.name}.')
                     result = resume(str(active))
                 elif text.startswith('/') and not parameter_command:
                     show(HELP)
@@ -58,29 +59,29 @@ def run_chat(*, tasks_root: Path | None = None, input_fn=None, output_fn=None,
                     request = text.removeprefix('/params').strip() if parameter_command else text
                     active = create_task(request, tasks_root, parameter_form=True,
                                          runtime={'require_parameter_review': True} if parameter_command else None)
-                    show(f'Created / 已创建 {active.parent.name}：{active}')
+                    show(f'Created {active.parent.name}: {active}')
                     if request:
-                        show('Planner 正在提取参数，请稍候。')
+                        show('Planner is extracting parameters; please wait.')
                     result = run(str(active))
                 result = _continue_task(active, result, read, show, resume, sleep)
                 index = save_outputs(active, result)
                 _show_result(result, show)
                 if index:
-                    show(f'Outputs / 输出索引：{index}')
+                    show(f'Outputs index: {index}')
                 if result.get('status') == 'completed' and (result.get('delivery') or {}).get('table'):
                     if not _plot_dialog(active, read, show):
                         break
                 active = None
             except (OSError, ValueError) as error:
-                show(f'Task input / 任务入口：{error}')
+                show(f'Task input error: {error}')
                 if active:
-                    show(f'Task file / 任务文件：{active}')
+                    show(f'Task file: {active}')
                 active = None
     except (EOFError, KeyboardInterrupt):
         show('')
         if active:
-            show(f'Task saved / 任务已保留。Resume / 继续：/resume {active.parent.name}')
-    show('Exited / 已退出任务窗口。')
+            show(f'Task saved. Resume with: /resume {active.parent.name}')
+    show('Exited interactive task console.')
     return 0
 
 
@@ -88,7 +89,7 @@ def _plot_dialog(path, read, show):
     """Handle follow-up questions about delivered plots in the current terminal session."""
     history = []
     while True:
-        question = read('数值表已生成。直接提问，/back 返回任务窗口，/quit 退出 > ').strip()
+        question = read('Numerical table ready. Ask a question, /back to return, /quit to exit > ').strip()
         if question.lower() in ('/quit', '/exit', 'quit', 'exit'):
             return False
         if question == '/back':
@@ -96,13 +97,13 @@ def _plot_dialog(path, read, show):
         if question == '/ask' or question.startswith('/ask '):
             question = question[4:].strip()
         if not question or question.startswith('/'):
-            show('请输入关于当前样本的问题，或输入 /back、/quit。')
+            show('Enter a question about the current sample, or use /back or /quit.')
             continue
         try:
             from nsbi_agent.optional.plot_questions import answer_question
             answer = answer_question(path, question, history)
         except (ModelError, OSError, ValueError) as error:
-            show(f'本次问答未完成。数值表已保存。{error}')
+            show(f'Question could not be answered. The numerical table remains saved. {error}')
             continue
         show(answer)
         history = [*history[-6:], {'role': 'user', 'content': question}, {'role': 'assistant', 'content': answer}]
@@ -115,14 +116,14 @@ def _continue_task(path, result, read, show, resume, sleep):
     while result.get('exit_code') in (3, 5):
         if result['exit_code'] == 3:
             if not waiting_notice:
-                show('Job running; will resume automatically / 后台作业运行中，完成后自动继续。Ctrl+C: leave and resume later / 退出后可恢复。')
+                show('Job running; will resume automatically. Press Ctrl+C to leave and resume later.')
                 waiting_notice = True
             sleep(2)
         elif review := result.get('card_review'):
             show(review['preview'])
-            show('完整清单和原卡：' + review['path'])
+            show('Full checklist and native cards: ' + review['path'])
             while True:
-                action = read('/run 启动，/params 参数表修改，/revise <物理设定> 退回规划，/recard <卡片问题> 退回制卡，/back 稍后再审 > ').strip()
+                action = read('/run launch, /params edit form, /revise <physics>, /recard <card issue>, /back defer > ').strip()
                 if action in ('/quit', '/exit'):
                     raise EOFError
                 if action == '/back':
@@ -130,52 +131,53 @@ def _continue_task(path, result, read, show, resume, sleep):
                 if action in ('/run', '/params') or (action.partition(' ')[0] in ('/revise', '/recard')
                                                       and action.partition(' ')[2].strip()):
                     break
-                show('请输入上述命令，退回时请写出要修改的内容。')
+                show('Enter one of the commands above; include concrete feedback with /revise or /recard.')
             # Bind the decision to the review topic before resuming the task.
             save_answer(path, review['topic'], action)
             last_review = None
         elif (review := result.get('parameter_review')) is not None:
             if not edit_review(path, review, read, show,
                                display=last_review is None or last_review['text'] != review['text']):
-                show(f'已保存配置草稿。用 /resume {path.parent.name} 继续。')
+                show(f'Draft configuration saved. Resume with /resume {path.parent.name}.')
                 return result
             last_review = review
         else:
             last_review = None
             questions = result.get('user_questions') or []
             if not questions:
-                show('Review the saved question, then /resume / 请查看任务记录后用 /resume 继续。')
+                show('Review the saved question, then continue with /resume.')
                 return result
             for question in questions:
-                show('\nAgent：' + str(question.get('question') or question.get('reason') or question['topic']))
+                show('\nAgent: ' + str(question.get('question') or question.get('reason') or question['topic']))
                 choices = question.get('choices') or []
                 for index, choice in enumerate(choices, 1):
                     show(f'  {index}. {choice}')
                 while True:
-                    answer = read('Your answer / 你的回答：').strip()
+                    answer = read('Your answer: ').strip()
                     if answer in {'/quit', '/exit'}:
                         raise EOFError
                     if answer:
                         break
-                    show('Enter an answer or /quit / 请填写回答，或输入 /quit 稍后继续。')
+                    show('Enter an answer or /quit to resume later.')
                 if answer.isdecimal() and 1 <= int(answer) <= len(choices):
                     answer = choices[int(answer) - 1]
                 save_answer(path, question['topic'], answer)
-            show('Answer saved; resuming / 回答已保存，继续当前任务。')
+            show('Answer saved; resuming task.')
             waiting_notice = False
         result = resume(str(path))
     return result
 
 
 def _show_result(result, show):
+    """Print the terminal summary and delivered artifact paths for a task."""
     status = result.get('status', 'unknown')
-    show(f'\n{result.get("task_id") or "任务"}：{STATUS.get(status, status)}')
+    show(f'\n{result.get("task_id") or "task"}: {STATUS.get(status, status)}')
     if result.get('message'):
         show(str(result['message']))
     delivery = result.get('delivery') or {}
-    for key, label in [('summary', 'Summary / 结果说明'), ('plot', 'Plot / 图'), ('table', 'Table / 数值表'),
-                       ('events', 'LHE / 硬过程事件'), ('hepmc', 'HepMC2 / 粒子级事件')]:
+    for key, label in [('summary', 'Summary'), ('plot', 'Plot'), ('table', 'Table'),
+                       ('events', 'LHE'), ('hepmc', 'HepMC2')]:
         if delivery.get(key):
-            show(f'{label}：{delivery[key]}')
+            show(f'{label}: {delivery[key]}')
     if result.get('workspace'):
-        show('Workspace / 工作区：' + result['workspace'])
+        show('Workspace: ' + result['workspace'])

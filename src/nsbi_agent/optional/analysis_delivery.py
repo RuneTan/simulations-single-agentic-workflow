@@ -23,9 +23,8 @@ def per_bin_spectrum(analysis, spectrum):
     plot = str(analysis.get('plot_request', ''))
     # Only an explicitly nominal/central weight is supported by this renderer.
     plot = re.sub(r'(?<!non[- ])\b(?:nominal|central)\s+(?:event\s+)?weights?\b', '', plot, flags=re.I)
-    plot = re.sub(r'(?<!非)(?:名义|中心)(?:事例)?权重', '', plot)
     if re.search(r'\bweights?\b|\bre[- ]?weight|\brwgt|\bnon[- ]?nominal|\bmulti[- ]?weight'
-                 r'|\b(?:scale|PDF)\s+(?:variation|envelope)|\bSM\s+(?:vs\.?|versus)\s+EFT|重加权|权重|非名义',
+                 r'|\b(?:scale|PDF)\s+(?:variation|envelope)|\bSM\s+(?:vs\.?|versus)\s+EFT',
                  plot, re.I):
         return False
     for options in (analysis, spectrum):
@@ -39,7 +38,7 @@ def per_bin_spectrum(analysis, spectrum):
     return not re.search(
         r'unit[-\s]+(?:area|normali[sz]ed)|probability[-\s]+density|normali[sz](?:ed?|ation)\s+to\s+(?:1\b|one\b|unity)'
         r'|d\s*(?:σ|\\?sigma)\s*/\s*d|differential\s+cross[-\s]section'
-        r'|(?:pb\s*/|\bper\s+)\s*(?:GeV|TeV|MeV)\b|单位面积|概率密度|归一化(?:到|为)\s*1|微分截面',
+        r'|(?:pb\s*/|\bper\s+)\s*(?:GeV|TeV|MeV)\b',
         text, re.I)
 
 

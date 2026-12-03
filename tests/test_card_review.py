@@ -54,7 +54,7 @@ def test_public_resume_checks_bytes_then_starts_once(tmp_path, monkeypatch, gate
     def resume():
         return runner.run_resume(str(path))
     first = resume()['card_review']
-    assert 'Gluon fusion' in first['preview'] and '实际硬散射初态：p p' in first['preview']
+    assert 'Gluon fusion' in first['preview'] and 'Actual hard-scattering initial state: p p' in first['preview']
     assert 'define p = g u u~' in first['preview'] and 'lpp1=1' in first['preview']
     assert 'MB=4.18' in first['preview'] and '# MB' in Path(first['path']).read_text()
     save_answer(path, first['topic'], 'yes')

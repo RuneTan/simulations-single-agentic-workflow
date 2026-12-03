@@ -225,6 +225,8 @@ def _external_charge(legs, aliases, numbers):
 
 def check_lepton_number(report, legs, aliases, model):
     """Veto an imbalance only for a quantum number conserved by every selected tree vertex."""
+    # Parse UFO particle charges and vertices statically via AST so untrusted or Python-2
+    # model files are never imported or executed during validation.
     if not legs:
         return
     try:

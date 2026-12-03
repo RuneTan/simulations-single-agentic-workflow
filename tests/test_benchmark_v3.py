@@ -284,13 +284,13 @@ def test_model_restriction_suffix_normalization_and_zero_xsec_routing(tmp_path, 
         {}, {'simulation.model.model_id': 'sm-does_not_exist', 'simulation.model.collection': 'builtin'}, {}, 1,
         check_physics=False,
     )
-    assert any('模型选择' in err for err in bad_suffix['errors'])
+    assert any('model selection' in err for err in bad_suffix['errors'])
     conflict = build_review(
         {}, {'simulation.model.model_id': 'sm-no_b_mass', 'simulation.model.collection': 'builtin',
              'simulation.model.restriction': 'zeromass_ckm'}, {}, 1,
         check_physics=False,
     )
-    assert any('模型选择' in err for err in conflict['errors'])
+    assert any('model selection' in err for err in conflict['errors'])
     # 2. Zero cross section in MG5 job log routes directly back to plan_resolve instead of looping in prepare_cards
     log = tmp_path / 'job.log'
     log.write_text('INFO: End survey\nSurvey return zero cross section.\nZero result detected: cuts too strong\n')

@@ -198,7 +198,7 @@ def test_particle_rate_label_preserves_bin_values(tmp_path, monkeypatch, decay, 
     ('plot dσ/dpT', {}, True), ('plot dσ/dm', {}, True), ('plot in pb/GeV', {}, True),
     ('jet pT', {'normalization': 'unit area'}, True),
     ('SM vs EFT weights in pb/bin', {}, True), ('non-nominal weights', {}, True),
-    ('重加权对比谱', {}, True), ('nominal event weights in pb/bin', {}, False),
+    ('reweighted comparison spectrum', {}, True), ('nominal event weights in pb/bin', {}, False),
 ])
 def test_particle_dispatch_and_shower_config(tmp_path, monkeypatch, plot, options, custom):
     store = TaskStore(tmp_path).create()

@@ -20,6 +20,7 @@ from nsbi_agent.workflow.state import PROJECT_ROOT
 _ENVIRONMENT = f"""## Project environment (paths below are relative to the project root)
 - Project root: {PROJECT_ROOT}
 - Pinned MadGraph5_aMC@NLO 2.9.27: backends/madgraph/2.9.27/source
+- Built-in Standard Model UFO: backends/madgraph/2.9.27/source/models/sm
 - Pinned SMEFTsim 3.0.2 UFOs: models/smeftsim/official/3.0.2/<model ID>
 - Python: .venv/bin/python (3.12.12, matplotlib installed)
 - Launch MadGraph only through the project wrappers:
@@ -34,7 +35,7 @@ _ENVIRONMENT = f"""## Project environment (paths below are relative to the proje
 
 ## MadGraph card facts
 - Model import line: import model <UFO path from the request>[-<restriction>]
-  A trailing -full means restriction=full (no restriction card is applied).
+  A trailing -full means restriction=full (no restriction card is applied). For built-in sm with restriction=default, omit the suffix.
 - run_card.dat format is `value = key ! comment`; booleans are `.true.`/`.false.`.
   The baseline lists every neutral cut explicitly. Change only the fields the
   request needs and keep every other cut neutral (0.0 lower / -1.0 upper).
@@ -170,24 +171,30 @@ BOSON_PT_CUT = (
 
 PLAN_SKELETON = """{
   "simulation": {
-    "process": {"initial_state": [<legs>], "final_state": [<legs>],
-                "multiparticles": {<alias>: [<members>]}, "kind": <decay|collision|hadron_collision|lepton_collision>},
-    "model": {"collection": "official", "model_id": <model id from request>,
-              "version": <version>, "basis": <basis>, "flavour_scheme": <scheme>,
-              "ew_input_scheme": <scheme>, "restriction": <restriction or full>},
-    "eft": {"cutoff_GeV": <Lambda>, "coefficients": {<name>: <value>},
+    "process": <MadGraph process string/list (including define lines and decay chains) or {"initial_state": [<legs>], "final_state": [<legs>], "multiparticles": {<alias>: [<members>]}, "kind": <decay|collision|hadron_collision|lepton_collision>}>,
+    "model": {"collection": <"official"|"builtin"|"tutorial">, "model_id": <model id from request>,
+              "version": <version; "2.9.27" for builtin sm, "3.0.2" for official SMEFTsim>,
+              "basis": <"Warsaw"; omit for builtin sm>, "flavour_scheme": <scheme; omit for builtin sm>,
+              "ew_input_scheme": <scheme; omit for builtin sm>, "restriction": <restriction, "default", or "full">},
+    "sm_inputs": {<SM input overrides; omit or {} if native defaults>},
+    "eft": {"cutoff_GeV": <Lambda; omit for builtin sm>, "coefficients": {<name>: <value>},
             "coefficient_policy": "zero_then_set", "width_policy": "fixed_ufo_defaults",
-            "prediction": <requested prediction; omit if absent>,
-            "propagator_corrections": <requested included|excluded; omit if absent>,
+            "contribution": <sm|interference|dim6_squared|propagator_interference; omit if using prediction>,
+            "prediction": <sm_plus_linear|sm_plus_linear_and_dim6_squared; omit if using contribution>,
+            "propagator_corrections": <excluded|linearized; omit if absent>,
             "sm_higgs_loop_vertices": "excluded"},
     "generation": {"nevents": <count>, "seed": <seed>, "beam_energies_GeV": [<e1>, <e2>],
                     "beam_types": [<lpp1>, <lpp2>], "pdf": {"label": <label>, "set_id": <id>},
+                    "reverse_beams": <boolean; omit if false>, "cut_decays": <boolean; omit if automatic>,
                     "cuts": [{"observable": <name>, "minimum": <value>, "maximum": <value>, "unit": <unit>}]},
-    "stage": <parton or particle delivery stage>
+    "stage": <"parton" or "particle">,
+    "shower": {"seed": <Pythia seed>, "dipole_recoil": <boolean>, "decays": [<Pythia decay commands>]}
   },
-  "production": {"qcd_order": <cap or {"mode": "exact", "value": <n>}>,
-                  "qed_order": <cap or {"mode": "exact", "value": <n>}>,
-                  "renormalization_scale_GeV": <value>, "factorization_scale_GeV": <value|null>,
+  "production": {"qcd_order": <cap, {"mode": "exact", "value": <n>}, or null>,
+                  "qed_order": <cap, {"mode": "exact", "value": <n>}, or null>,
+                  "renormalization_scale_GeV": <value|null>, "factorization_scale_GeV": <value|null>,
+                  "dynamical_scale_choice": <-1|1|2|3|4; omit if fixed scales>,
+                  "maxjetflavor": <nonnegative integer>, "bwcutoff": <positive number>,
                   "me_frame": <external leg indices; omit if unspecified>},
   "analysis": {"observable": <name>, "bins": <n>, "range_GeV": [<lo>, <hi>],
                "normalization": "per-bin sum of stored nominal XWGTUP weights"}
@@ -230,8 +237,9 @@ def stage_plan(request_text: str, workspace: str, experience: dict | None,
     lines = [
         '## Stage: plan_resolve (no MadGraph)',
         'Resolve the user request into one explicit structured request. Use the request '
-        'values; do not copy settings from examples or from this prompt. Read '
-        'docs/ParaList.md only if a field meaning is genuinely unclear.',
+        'values; do not copy settings from examples or from this prompt. Use search_manual or read '
+        'docs/ParaList.md only if a field meaning is genuinely unclear; do not explore repository '
+        'source code or test files.',
         '',
         'User request:',
         request_text.strip(),
@@ -247,9 +255,15 @@ def stage_plan(request_text: str, workspace: str, experience: dict | None,
         '- Honor explicit requests to clarify first. Ask in the user\'s language. Use documented '
         'defaults for routine omitted settings and record their sources in defaults.json.',
         '- ' + NATIVE_PARTON_CUT_SCOPE,
+        '- ' + NATIVE_SETTINGS,
         '- ' + POLARIZATION_AND_FRAME,
         '- ' + BOSON_PT_CUT,
         PLOT_REQUEST,
+        '- For the built-in MadGraph Standard Model use model_id="sm", collection="builtin", and the requested restriction '
+        '(or "default" for plain import model sm); omit SMEFTsim basis, flavour_scheme, ew_input_scheme, and eft.cutoff_GeV. '
+        'Write channels in simulation.process directly without MadGraph command prefixes ("generate" / "add process"). '
+        'For particle-level runs, set simulation.stage="particle" and put shower settings under simulation.shower; '
+        'if no custom spectrum analysis is requested, analysis may be {}.',
         '- Do not run MadGraph in this stage.',
         '- For a pair invariant-mass histogram, put the two final-state PDG IDs into '
         'analysis.pair_pdg_ids (e.g. [11,-11], [23,25], or [6,-6]). Preserve requested '

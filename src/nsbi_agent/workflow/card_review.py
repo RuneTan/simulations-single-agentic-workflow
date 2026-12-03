@@ -45,31 +45,32 @@ def checklist(store, state, hook):
                and any(line.split()[1] in channel.split() for channel in incoming)]
     request = state.get('request') or {}
     sim = request.get('simulation') or {}
-    settings = ['# 运行前核对', '原始要求：' + (state.get('user_request') or '见参数表')]
-    settings += ['用户补充：' + item['answer'] for item in state.get('clarifications') or []]
-    settings += ['规划的过程：' + json.dumps(sim.get('process'), ensure_ascii=False),
-                 '实际硬散射初态：' + (' / '.join(incoming) or '请查阅原始过程卡'),
+    # Render a concise human-readable summary ahead of the verbatim card dumps.
+    settings = ['# Pre-launch Card Review', 'Original request: ' + (state.get('user_request') or 'see parameter form')]
+    settings += ['User clarification: ' + item['answer'] for item in state.get('clarifications') or []]
+    settings += ['Planned process: ' + json.dumps(sim.get('process'), ensure_ascii=False),
+                 'Actual hard-scattering initial state: ' + (' / '.join(incoming) or 'see raw process card'),
                  *aliases]
     if aliases:
-        settings.append('这些入射别名代表所列 parton。满足矩阵元要求的味道组合都可参与。')
+        settings.append('Incoming aliases expand to the listed partons; all flavour combinations permitted by the matrix element contribute.')
     settings += [*processes, *[line for line in lines if line.startswith('import model ')]]
     try:
         run = read_run_card(source['run_card'])
     except ValueError as error:
-        settings.append('运行卡部分字段无法解析，请查阅下方完整卡：' + str(error))
+        settings.append('Some run-card fields could not be parsed; inspect the full card below: ' + str(error))
     else:
         def group(label, fields):
             """Append a summary of the native run-card values in this field group."""
             parts = [f'{key}={run[key]}' for key in dict.fromkeys(fields) if key in run]
-            settings.append(label + '：' + (', '.join(parts) or '卡中未显式指定'))
-        group('束流类型和单束能量 (GeV)，lpp=1 表示质子', ['lpp1','lpp2','ebeam1','ebeam2'])
-        group('PDF 和尺度 (GeV)', ['pdlabel','lhaid','fixed_ren_scale','fixed_fac_scale','fixed_fac_scale1',
-                                  'fixed_fac_scale2','scale','dsqrt_q2fact1','dsqrt_q2fact2','dynamical_scale_choice'])
-        group('事例数、种子和参考系', ['nevents','iseed','me_frame','bwcutoff'])
-        group('生成切选（运行卡显式值）',
-              ['maxjetflavor','cut_decays','ptb','ptheavy', *(k for pair in CUT_FIELDS.values() for k in pair)])
+            settings.append(label + ': ' + (', '.join(parts) or 'not explicitly set in card'))
+        group('Beam types and per-beam energies (GeV), lpp=1 denotes proton', ['lpp1', 'lpp2', 'ebeam1', 'ebeam2'])
+        group('PDF and scales (GeV)', ['pdlabel', 'lhaid', 'fixed_ren_scale', 'fixed_fac_scale', 'fixed_fac_scale1',
+                                       'fixed_fac_scale2', 'scale', 'dsqrt_q2fact1', 'dsqrt_q2fact2', 'dynamical_scale_choice'])
+        group('Event count, seed, and frame', ['nevents', 'iseed', 'me_frame', 'bwcutoff'])
+        group('Generation cuts (explicit run-card values)',
+              ['maxjetflavor', 'cut_decays', 'ptb', 'ptheavy', *(k for pair in CUT_FIELDS.values() for k in pair)])
     cuts = (sim.get('generation') or {}).get('cuts') or []
-    settings.append('规划的生成切选：' + json.dumps(cuts, ensure_ascii=False))
+    settings.append('Planned generation cuts: ' + json.dumps(cuts, ensure_ascii=False))
     requested = {**(sim.get('sm_inputs') or {}), **((sim.get('eft') or {}).get('coefficients') or {})}
     values = []
     block = ''
@@ -85,17 +86,17 @@ def checklist(store, state, hook):
         elif comment.strip() and len(fields) >= 2:
             name = comment.strip().split()[0]
             try:
-                value = float(fields[-1].lower().replace('d','e'))
+                value = float(fields[-1].lower().replace('d', 'e'))
             except ValueError:
                 continue
-            if (name in requested or (block in ('MASS', 'YUKAWA') and fields[0] in ('5','6','23','24','25'))
+            if (name in requested or (block in ('MASS', 'YUKAWA') and fields[0] in ('5', '6', '23', '24', '25'))
                     or block == 'SMEFTCUTOFF' or (block.startswith('SMEFT') and value != 0)):
                 values.append(f'{name}={fields[-1]}')
-    settings.append('模型参数摘录（完整参数卡见清单）：' + (', '.join(values) or '见完整卡'))
+    settings.append('Model parameter excerpt (see full parameter card below): ' + (', '.join(values) or 'see full card'))
     if hook.is_file():
-        settings.append('本次生成使用的切选钩子文件：' + str(hook))
+        settings.append('Generation cut hook file used for this run: ' + str(hook))
     preview = '\n'.join(settings)
-    sections = ['\n\n'.join(settings), '## 完整的已规划参数\n\n```json\n' + json.dumps(request, indent=2, ensure_ascii=False) + '\n```']
+    sections = ['\n\n'.join(settings), '## Complete Planned Request\n\n```json\n' + json.dumps(request, indent=2, ensure_ascii=False) + '\n```']
     sections.extend(f'## {name}\n{files[name]}\nSHA-256 {digest}\n```text\n{source[name]}\n```'
                     for name, (_, digest) in binding.items())
     target.parent.mkdir(exist_ok=True)

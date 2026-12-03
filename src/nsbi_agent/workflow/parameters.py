@@ -22,69 +22,73 @@ from nsbi_agent.physics.readers import load_json, read_run_card
 from nsbi_agent.workflow.shower import shower_commands
 from nsbi_agent.workflow.state import json_fingerprint
 
+# Editable simulation, production, and analysis fields surfaced to both the CLI form
+# and the LLM parameter-extraction prompt. Keep descriptions concise and unambiguous.
 FIELDS = {
-    'simulation.process': 'MadGraph 过程表达式（多通道可逐行或用字符串数组）或含 initial_state、final_state、multiparticles 的 JSON 对象。'
-    '极化用原生标记，例如 z{0} 指纵向，w+{T} 指横向求和。',
-    'simulation.model.restriction': '实际限制卡名称，例如 full',
-    'simulation.eft.terms': 'EFT 贡献：' + ', '.join(sorted(CONTRIBUTIONS | PREDICTIONS)),
-    'simulation.eft.coefficients': 'Wilson 系数覆盖值，例如 {"cHW": 1}',
-    'simulation.eft.cutoff_GeV': 'EFT 截断尺度 Λ（GeV）',
-    'simulation.eft.propagator_corrections': '传播子修正：excluded 或 linearized',
-    'production.qcd_order': 'QCD 振幅阶：非负整数表示上限（对应 MadGraph 语法 QCD=n 或 QCD<=n），仅当显式写 QCD==n 或要求“恰为”时用 {"mode":"exact","value":n}，null 表示不限阶',
-    'production.qed_order': 'QED 振幅阶：非负整数表示上限（对应 MadGraph 语法 QED=n 或 QED<=n），仅当显式写 QED==n 或要求“恰为”时用 {"mode":"exact","value":n}，null 表示不限阶',
-    'simulation.generation.beam_energies_GeV': '两束各自的能量（GeV），例如 [6500, 6500]',
-    'simulation.generation.beam_types': '两个 MadGraph lpp 整数，例如 [1, 1] 表示 pp',
-    'simulation.generation.pdf': 'PDF，例如 {"label":"nn23lo1","set_id":230000}，无 PDF 用 null',
-    'simulation.generation.cuts': '生成切选 [{observable, minimum, maximum, unit}]，[] 表示无切选。'
-    '光子切选使用 photon_pt、abs_photon_eta。boson_pt 用 particle 指定唯一的产生级玻色子名称。'
-    '可用量及单位：' + ', '.join(f'{name} ({unit})' for name, unit in CUTS.items()),
-    'simulation.generation.nevents': '生成事件数（正整数）',
-    'simulation.generation.seed': '随机种子（正整数）',
-    'analysis.pair_pdg_ids': '不变质量谱的两个不同 PDG ID，例如 [23, 25]',
-    'analysis.range_GeV': '谱的质量范围（GeV），例如 [200, 2000]',
-    'analysis.bins': '谱的分箱数（正整数）',
-    'analysis.observable': '标准不变质量谱的名称，例如 m_Zh。其他观测量请用 analysis.plot_request 描述。',
-    'simulation.model.collection': 'UFO 来源：official、tutorial 或 builtin',
-    'simulation.model.model_id': 'UFO 名称，如 sm 或 SMEFTsim_U35_MwScheme_UFO',
-    'simulation.model.version': 'UFO 版本，例如 3.0.2',
-    'simulation.model.basis': '算符基底，例如 Warsaw',
-    'simulation.model.flavour_scheme': '味方案：general、U35、MFV、top 或 topU3l',
-    'simulation.model.ew_input_scheme': '电弱输入方案：MwScheme 或 alphaScheme',
-    'simulation.sm_inputs': 'SM 输入覆盖值，例如 {"MT": 172.5}',
-    'simulation.eft.coefficient_policy': 'Wilson 系数策略：zero_then_set',
-    'simulation.eft.varying_coefficients': '独立变化的 Wilson 系数，例如 ["cHW"]',
-    'simulation.eft.width_policy': '宽度策略：fixed_ufo_defaults（或通过 SM 输入覆盖）',
-    'simulation.eft.sm_higgs_loop_vertices': 'SM Higgs 圈顶点：excluded',
-    'simulation.reweighting': '重加权点数组 [{weight_id, contribution, coefficients}]',
-    'simulation.stage': '交付层级：parton 或 particle（Pythia shower 和强子化）',
-    'simulation.generation.reverse_beams': '额外生成交换两个入射粒子后的硬通道（布尔值）',
-    'simulation.generation.cut_decays': '是否将生成级切选作用于衰变产物（布尔值，默认自动；若仅切选产生级喷注如 mmjj 而强子衰变不应被切选则设为 false）',
-    'simulation.shower.dipole_recoil': 'VBS/VBF/WW shower 的 dipole recoil 开关（布尔值，默认 false）',
-    'production.dynamical_scale_choice': '动态尺度选择（整数 -1、1、2、3 或 4）',
-    'simulation.shower.seed': 'Pythia 独立随机种子，1 至 900000000',
-    'simulation.shower.decays': 'Pythia 衰变命令，可显式指定 SpaceShower:dipoleRecoil，默认空列表',
-    'production.renormalization_scale_GeV': '固定 μR（GeV），null 表示使用动态尺度',
-    'production.factorization_scale_GeV': '固定 μF（GeV），null 表示使用动态尺度',
-    'production.maxjetflavor': '最高 jet flavour（非负整数）',
-    'production.bwcutoff': '共振窗口（宽度的倍数）',
-    'production.me_frame': '极化参考系：参与构造静止系的矩阵元外腿编号，正整数数组，从 1 开始。'
-    '[1, 2] 表示双入射 parton 的质心系。all_final_state 表示全部末态外腿。',
-    'analysis.plot_request': '自定义制图要求，仅在观测量、配对、分析切选或归一化超出标准双粒子不变质量谱时填写。',
+    'simulation.process': 'MadGraph process expression (multi-channel via newline-separated lines or string list) or a JSON object with initial_state, final_state, and multiparticles. '
+    'Use native helicity tags for polarization, e.g. z{0} for longitudinal and w+{T} for transverse sum.',
+    'simulation.model.restriction': 'Installed restriction card name, e.g. full or default',
+    'simulation.eft.terms': 'EFT contribution or prediction: ' + ', '.join(sorted(CONTRIBUTIONS | PREDICTIONS)),
+    'simulation.eft.coefficients': 'Wilson coefficient overrides, e.g. {"cHW": 1}',
+    'simulation.eft.cutoff_GeV': 'EFT cutoff scale Lambda (GeV)',
+    'simulation.eft.propagator_corrections': 'Propagator corrections: excluded or linearized',
+    'production.qcd_order': 'QCD amplitude order: nonnegative integer upper bound (MadGraph QCD=n or QCD<=n), {"mode":"exact","value":n} only for explicit QCD==n or exact-order requests, or null for unrestricted',
+    'production.qed_order': 'QED amplitude order: nonnegative integer upper bound (MadGraph QED=n or QED<=n), {"mode":"exact","value":n} only for explicit QED==n or exact-order requests, or null for unrestricted',
+    'simulation.generation.beam_energies_GeV': 'Per-beam energies (GeV), e.g. [6500, 6500]',
+    'simulation.generation.beam_types': 'Two MadGraph lpp integers, e.g. [1, 1] for pp',
+    'simulation.generation.pdf': 'PDF choice, e.g. {"label":"nn23lo1","set_id":230000}, or null without PDF',
+    'simulation.generation.cuts': 'Generation cuts [{observable, minimum, maximum, unit}], or [] for neutral cuts. '
+    'Use photon_pt and abs_photon_eta for photons; boson_pt uses particle to name a unique production boson. '
+    'Supported observables and units: ' + ', '.join(f'{name} ({unit})' for name, unit in CUTS.items()),
+    'simulation.generation.nevents': 'Number of events to generate (positive integer)',
+    'simulation.generation.seed': 'Random seed (positive integer)',
+    'analysis.pair_pdg_ids': 'Two distinct PDG IDs for the invariant-mass pair, e.g. [23, 25]',
+    'analysis.range_GeV': 'Histogram mass range (GeV), e.g. [200, 2000]',
+    'analysis.bins': 'Number of histogram bins (positive integer)',
+    'analysis.observable': 'Name for the standard pair invariant-mass spectrum, e.g. m_Zh. Describe any other observable in analysis.plot_request.',
+    'simulation.model.collection': 'UFO source collection: official, tutorial, or builtin',
+    'simulation.model.model_id': 'UFO model identifier, e.g. sm or SMEFTsim_U35_MwScheme_UFO',
+    'simulation.model.version': 'UFO version, e.g. 3.0.2',
+    'simulation.model.basis': 'Operator basis, e.g. Warsaw',
+    'simulation.model.flavour_scheme': 'Flavour scheme: general, U35, MFV, top, or topU3l',
+    'simulation.model.ew_input_scheme': 'Electroweak input scheme: MwScheme or alphaScheme',
+    'simulation.sm_inputs': 'SM input overrides, e.g. {"MT": 172.5}',
+    'simulation.eft.coefficient_policy': 'Wilson coefficient policy: zero_then_set',
+    'simulation.eft.varying_coefficients': 'Independently varied Wilson coefficients, e.g. ["cHW"]',
+    'simulation.eft.width_policy': 'Width policy: fixed_ufo_defaults (or override via simulation.sm_inputs)',
+    'simulation.eft.sm_higgs_loop_vertices': 'SM Higgs loop vertices: excluded',
+    'simulation.reweighting': 'Reweighting point list [{weight_id, contribution, coefficients}]',
+    'simulation.stage': 'Delivery stage: parton or particle (Pythia 8 shower and hadronization)',
+    'simulation.generation.reverse_beams': 'Also generate the beam-swapped hard channel (boolean)',
+    'simulation.generation.cut_decays': 'Apply generation cuts to decay products (boolean; auto by default; set false when cuts such as mmjj apply only to production jets and not hadronic decays)',
+    'simulation.shower.dipole_recoil': 'Enable SpaceShower:dipoleRecoil for VBS/VBF/WW showering (boolean, default false)',
+    'production.dynamical_scale_choice': 'Dynamical scale choice (integer -1, 1, 2, 3, or 4)',
+    'simulation.shower.seed': 'Independent Pythia random seed in [1, 900000000]',
+    'simulation.shower.decays': 'Ordered Pythia decay or recoil commands (may include SpaceShower:dipoleRecoil); default empty list',
+    'production.renormalization_scale_GeV': 'Fixed renormalization scale mu_R (GeV), or null for dynamical scale',
+    'production.factorization_scale_GeV': 'Fixed factorization scale mu_F (GeV), or null for dynamical scale',
+    'production.maxjetflavor': 'Maximum quark flavour included in native jets (nonnegative integer)',
+    'production.bwcutoff': 'Breit-Wigner resonance cutoff in multiples of the width',
+    'production.me_frame': 'Polarization rest frame: 1-based external matrix-element leg indices (positive integer list). '
+    '[1, 2] is the incoming parton-parton center-of-mass frame; all_final_state selects all final-state external legs.',
+    'analysis.plot_request': 'Custom analysis/plotting specification when the observable, pairing, selection, or normalization goes beyond a standard pair invariant-mass spectrum.',
 }
 GENERATION = 'simulation.generation.'
 MODEL = 'simulation.model.'
 EFT = 'simulation.eft.'
 TEMPLATES = Path(__file__).with_name('templates')
-RUN_DEFAULT = 'MadGraph run_card.dat 模板'
-MODEL_DEFAULT = 'SMEFTsim 模型目录'
+FORM_SOURCE = 'manual'
+TEXT_SOURCE = 'request / clarification'
+RUN_DEFAULT = 'MadGraph run_card.dat template'
+MODEL_DEFAULT = 'SMEFTsim model catalog'
 _ORDER_FAMILIES = {
-    'production.qcd_order': r'(?:(?<![a-z])(?:qcd|strong|alpha[_ ]?s|g_s)(?![a-z])|α_?s|强(?:相互作用|耦合))',
-    'production.qed_order': r'(?:(?<![a-z])(?:qed|ew|electroweak|electromagnetic|alpha[_ ]?ew)(?![a-z])|电弱|电磁)',
+    'production.qcd_order': r'(?:(?<![a-z])(?:qcd|strong|alpha[_ ]?s|g_s)(?![a-z])|α_?s)',
+    'production.qed_order': r'(?:(?<![a-z])(?:qed|ew|electroweak|electromagnetic|alpha[_ ]?ew)(?![a-z]))',
 }
 ORDER_FIELDS = tuple(_ORDER_FAMILIES)
-_LEVEL = r'(?:(?<![a-z])(?:lo|leading[- ]order|tree[- ]level|born[- ]level)(?![a-z])|树(?:图)?级|树水平|领头阶|最低阶)'
-_ORDER_WORD = (r'\b(?:orders?|powers?|vert(?:ex|ices)|caps?|unrestricted|uncapped)\b|阶数|耦合阶|顶点|幂次|不限阶'
-               r'|[零一二两三四五六七八九十\d]+\s*阶|\b(?:\d+|(?:exactly|at most|up to) [\w-]+)\s+couplings?\b')
+_LEVEL = r'(?:(?<![a-z])(?:lo|leading[- ]order|tree[- ]level|born[- ]level)(?![a-z]))'
+_ORDER_WORD = (r'\b(?:orders?|powers?|vert(?:ex|ices)|caps?|unrestricted|uncapped)\b'
+               r'|\b(?:\d+|(?:exactly|at most|up to) [\w-]+)\s+couplings?\b')
 CUTS_FIELD = GENERATION + 'cuts'
 CUT_BOUNDS = ('minimum', 'maximum')
 
@@ -92,10 +96,10 @@ CUT_BOUNDS = ('minimum', 'maximum')
 def check_values(values):
     """Validate editable field names and finite JSON shared by the UI and extractor."""
     if not isinstance(values, dict):
-        raise ValueError('参数必须是字段名到值的 JSON 对象。')
+        raise ValueError('Parameters must be a JSON object mapping field names to values.')
     unknown = values.keys() - FIELDS.keys()
     if unknown:
-        raise ValueError('不支持的参数：' + ', '.join(sorted(unknown)))
+        raise ValueError('Unsupported parameters: ' + ', '.join(sorted(unknown)))
     json_fingerprint(values)
     return values
 
@@ -120,7 +124,7 @@ def model_inputs(values):
         overrides = values.get(path) or {}
         for name, default in sorted(defaults.items()):
             unit = parameter_unit(name, catalog['parameters'][name])
-            yield path, name, overrides.get(name, default), unit, '覆盖值' if name in overrides else source
+            yield path, name, overrides.get(name, default), unit, 'override' if name in overrides else source
 
 
 def _with_dimensionless_cut_units(values):
@@ -160,22 +164,22 @@ def inherited_production_orders(prefilled, request_text, clarifications):
     def may_specify(clause, family, other):
         # A choice about a decay does not set a production order.
         """Detect whether a user statement may explicitly set this coupling order."""
-        decay = r'\b(?:each|every|per|in the|for the) decay\b|\bdecay (?:order|vertex|coupling)|逐条衰变|每(?:个|条)?衰变|衰变(?:阶|顶点)'
-        if re.search(decay, clause) and not re.search(r'\b(?:production|hard process|hard scattering)\b|产生|生产', clause):
+        decay = r'\b(?:each|every|per|in the|for the) decay\b|\bdecay (?:order|vertex|coupling)'
+        if re.search(decay, clause) and not re.search(r'\b(?:production|hard process|hard scattering)\b', clause):
             return False
         for axis, _, _ in ORDER_SELECTOR.findall(clause):
             if re.fullmatch(family, axis):
                 return True
         clause = ORDER_SELECTOR.sub(' ', clause)  # Squared and other-axis selectors have their own scope.
-        if re.search(rf'{family}\s*(?:[=<>≤≥^]|(?:is\s+)?(?:exactly|at most|up to|limited to)\b|恰为|最多|至多)', clause):
+        if re.search(rf'{family}\s*(?:[=<>≤≥^]|(?:is\s+)?(?:exactly|at most|up to|limited to)\b)', clause):
             return True
         no_level = re.sub(_LEVEL, ' ', clause)
         # Selecting a pure interaction can explicitly exclude the other one.
-        if re.search(rf'(?:\bpure(?:ly)?\s+|纯\s*){other}|{other}[- ]only\b', no_level):
+        if re.search(rf'(?:\bpure(?:ly)?\s+){other}|{other}[- ]only\b', no_level):
             return True
         # Remove only familiar qualitative mentions. A remaining mention can carry a user choice.
-        link = r'[\s-]*(?:(?:at|in|the|pure|purely|only)\s+|的\s*)*'
-        qualitative = rf'{_LEVEL}{link}{family}|{family}{link}{_LEVEL}|(?:\bpure(?:ly)?\s*|纯\s*){family}|{family}[- ]only\b'
+        link = r'[\s-]*(?:(?:at|in|the|pure|purely|only)\s+)*'
+        qualitative = rf'{_LEVEL}{link}{family}|{family}{link}{_LEVEL}|(?:\bpure(?:ly)?\s*){family}|{family}[- ]only\b'
         residue = re.sub(qualitative, ' ', clause)
         residue = re.sub(_LEVEL, ' ', residue)
         return (re.search(family, residue) or
@@ -183,11 +187,11 @@ def inherited_production_orders(prefilled, request_text, clarifications):
 
     clauses = []
     for text in statements:
-        for sentence in re.split(r'[;!?\n；。！？]|\.(?=\s|$)', text):
+        for sentence in re.split(r'[;!?\n]|\.(?=\s|$)', text):
             native = parse_decay_chain(sentence.strip(' `')) if '>' in sentence and ',' in sentence else None
             if native and native[1]:
                 sentence = sentence.partition(',')[0]
-            clauses.extend(re.split(r'[,，]|\band\s+(?=use\b|set\b|apply\b|require\b)', sentence))
+            clauses.extend(re.split(r',|\band\s+(?=use\b|set\b|apply\b|require\b)', sentence))
     inherited = set()
     for field, family in _ORDER_FAMILIES.items():
         if field not in prefilled:
@@ -210,26 +214,26 @@ def _inverted_cut(cut):
 def _index_cuts(cuts):
     """Index cut rows for comparison and merging."""
     if not isinstance(cuts, list):
-        raise ValueError('需要切选列表。')
+        raise ValueError('Generation cuts must be a JSON list.')
     indexed = {}
     for index, cut in enumerate(cuts):
         observable = cut.get('observable') if isinstance(cut, dict) else None
         if not isinstance(observable, str) or not observable.strip():
-            raise ValueError(f'cuts.{index}.observable 需要量名。')
+            raise ValueError(f'cuts.{index}.observable must be a nonempty observable name.')
         key = cut_identity(cut)
         if key in indexed:
-            raise ValueError(f'cuts.{index}.observable 和目标重复：{key}。')
+            raise ValueError(f'cuts.{index}.observable duplicates an existing target: {key}.')
         bounds = [cut.get(bound) for bound in CUT_BOUNDS]
         unit = CUTS.get(observable)
         if ((bounds == [None, None])
                 or any(value is not None and (not number(value) or value < 0) for value in bounds)
                 or _inverted_cut(cut)):
-            raise ValueError(f'cuts.{index}.range 的界限不合法：{observable}。')
+            raise ValueError(f'cuts.{index}.range has invalid bounds for {observable}.')
         if unit is not None and cut.get('unit') != unit:
-            raise ValueError(f'cuts.{index}.range 的单位不合法：{observable} 期望单位 {unit}。')
+            raise ValueError(f'cuts.{index}.range has an invalid unit for {observable}: expected {unit}.')
         if 'parton_scope' in cut and (observable not in PARTON_CUTS or
                                      cut['parton_scope'] not in ('native_jets', 'all_hard_partons')):
-            raise ValueError(f'cuts.{index}.parton_scope 不合法：{observable}。')
+            raise ValueError(f'cuts.{index}.parton_scope is invalid for {observable}.')
         indexed[key] = cut
     return indexed
 
@@ -309,8 +313,8 @@ def build_review(entered, extracted, kept, seed, *, check_physics=True, include_
                 if fields.get('production.me_frame') == 'all_final_state':
                     fields['production.me_frame'] = frame
     values = {**extracted, **entered}
-    sources = {key: '文字 / 澄清' for key in extracted}
-    sources.update(dict.fromkeys(entered, '手填'))
+    sources = {key: TEXT_SOURCE for key in extracted}
+    sources.update(dict.fromkeys(entered, FORM_SOURCE))
     conflicts, missing, errors = {}, {}, []
     if inherited_orders and 'simulation.process' not in entered and isinstance(extracted.get('simulation.process'), str):
         chain = parse_decay_chain(extracted['simulation.process'])
@@ -340,13 +344,13 @@ def build_review(entered, extracted, kept, seed, *, check_physics=True, include_
                 form_choice, text_choice, form_disputed, text_disputed = _merge_cuts(form_cuts, text_cuts)
                 values[key] = form_choice
                 if form_choice != form_value:
-                    sources[key] = '手填 + 文字 / 澄清'
+                    sources[key] = f'{FORM_SOURCE} + {TEXT_SOURCE}'
                 if form_disputed:
                     token = json_fingerprint([form_disputed, text_disputed])
                     use_token = json_fingerprint(['use', form_disputed, text_disputed])
                     if kept.get(key) == use_token:
                         values[key] = text_choice
-                        sources[key] = '手填 + 文字 / 澄清（已采用文字冲突项）'
+                        sources[key] = f'{FORM_SOURCE} + {TEXT_SOURCE} (text conflict adopted)'
                     elif kept.get(key) != token:
                         conflicts[key] = {'form': form_disputed, 'text': text_disputed,
                                           'token': token, 'use_token': use_token}
@@ -360,7 +364,7 @@ def build_review(entered, extracted, kept, seed, *, check_physics=True, include_
         if form_value != text_value or isinstance(form_value, bool) != isinstance(text_value, bool):
             token = json_fingerprint([entered[key], extracted[key]])
             if kept.get(key) == token:
-                sources[key] = '手填（已处理文字冲突）'
+                sources[key] = f'{FORM_SOURCE} (text conflict resolved)'
             else:
                 conflicts[key] = {'form': entered[key], 'text': extracted[key], 'token': token}
 
@@ -389,7 +393,7 @@ def build_review(entered, extracted, kept, seed, *, check_physics=True, include_
         ):
             default(EFT + 'width_policy', 'fixed_ufo_defaults', MODEL_DEFAULT)
     except ValueError as error:
-        errors.append('模型选择：' + str(error))
+        errors.append('model selection: ' + str(error))
 
     raw_process = values.get('simulation.process')
     has_command_prefix = isinstance(raw_process, str) and bool(
@@ -407,11 +411,11 @@ def build_review(entered, extracted, kept, seed, *, check_physics=True, include_
             p_members = [*p_members, *(m for m in ('b', 'b~') if m not in p_members)]
         if implicit_p:
             process['multiparticles']['p'] = list(p_members)
-            sources['simulation.process'] += ' + proc_card.mg5 的 p 定义'
+            sources['simulation.process'] += ' + proc_card.mg5 p definition'
         if implicit_j:
             process['multiparticles']['j'] = list(p_members)
             if not implicit_p:
-                sources['simulation.process'] += ' + proc_card.mg5 的 j 定义'
+                sources['simulation.process'] += ' + proc_card.mg5 j definition'
     if process:
         values['simulation.process'] = process
 
@@ -423,10 +427,10 @@ def build_review(entered, extracted, kept, seed, *, check_physics=True, include_
         default(GENERATION + 'beam_energies_GeV', [run['ebeam1'], run['ebeam2']], RUN_DEFAULT)
         default(GENERATION + 'pdf', {'label': run['pdlabel'], 'set_id': run['lhaid']}, RUN_DEFAULT)
     elif values.get(GENERATION + 'beam_types') == [0, 0] or len(incoming) == 1:
-        default(GENERATION + 'pdf', None, '单粒子束或衰变，无 PDF')
+        default(GENERATION + 'pdf', None, 'single-particle beam or decay, no PDF')
     default(GENERATION + 'nevents', run['nevents'], RUN_DEFAULT)
-    default(GENERATION + 'seed', seed, '任务创建时生成')
-    default(GENERATION + 'cuts', [], RUN_DEFAULT + '的中性切选')
+    default(GENERATION + 'seed', seed, 'generated at task creation')
+    default(GENERATION + 'cuts', [], RUN_DEFAULT + ' neutral cuts')
     for name in ('maxjetflavor', 'bwcutoff'):
         default('production.' + name, run[name], RUN_DEFAULT)
     for name, switch, setting in (
@@ -434,16 +438,16 @@ def build_review(entered, extracted, kept, seed, *, check_physics=True, include_
         ('factorization_scale_GeV', 'fixed_fac_scale', 'dsqrt_q2fact1'),
     ):
         default('production.' + name, run[setting] if run[switch] else None, RUN_DEFAULT)
-    default('simulation.stage', 'parton', '当前生成流程')
-    default('simulation.sm_inputs', {}, MODEL_DEFAULT + '的 SM 参考值')
-    default('simulation.reweighting', [], '空重加权列表')
-    default(EFT + 'coefficients', {}, 'zero_then_set（未列出的系数为零）')
-    default(EFT + 'coefficient_policy', 'zero_then_set', '现有 EFT 参数策略')
-    default(EFT + 'varying_coefficients', [], '空变化系数列表')
-    default(EFT + 'sm_higgs_loop_vertices', 'excluded', '现有制卡流程')
+    default('simulation.stage', 'parton', 'default generation workflow')
+    default('simulation.sm_inputs', {}, MODEL_DEFAULT + ' SM reference values')
+    default('simulation.reweighting', [], 'empty reweighting list')
+    default(EFT + 'coefficients', {}, 'zero_then_set (unlisted coefficients set to zero)')
+    default(EFT + 'coefficient_policy', 'zero_then_set', 'default EFT parameter policy')
+    default(EFT + 'varying_coefficients', [], 'empty varying-coefficient list')
+    default(EFT + 'sm_higgs_loop_vertices', 'excluded', 'default card preparation policy')
     coefficients = values[EFT + 'coefficients']
     if isinstance(coefficients, dict) and not any(coefficients.values()):
-        default(EFT + 'terms', 'sm', 'Wilson 系数零点')
+        default(EFT + 'terms', 'sm', 'Wilson coefficient zero point')
 
     required = ['simulation.process', MODEL + 'restriction', EFT + 'terms',
                 'production.qcd_order', 'production.qed_order']
@@ -451,13 +455,13 @@ def build_review(entered, extracted, kept, seed, *, check_physics=True, include_
     if 'analysis.plot_request' not in values and (values.get('simulation.stage') != 'particle' or has_analysis):
         required.extend(['analysis.pair_pdg_ids', 'analysis.range_GeV'])
         if process and sorted(process['final_state']) == ['e+', 'e-']:
-            default('analysis.pair_pdg_ids', [11, -11], '双电子分析模板')
+            default('analysis.pair_pdg_ids', [11, -11], 'dielectron analysis template')
             pair = values['analysis.pair_pdg_ids']
             if pair in ([11, -11], [-11, 11]):
-                default('analysis.range_GeV', [66.0, 116.0], '双电子分析模板')
-                default('analysis.observable', 'm_ee', '双电子分析模板')
-        default('analysis.observable', 'm_pair', '双粒子不变质量分析')
-        default('analysis.bins', 10, '现有分析模板')
+                default('analysis.range_GeV', [66.0, 116.0], 'dielectron analysis template')
+                default('analysis.observable', 'm_ee', 'dielectron analysis template')
+        default('analysis.observable', 'm_pair', 'pair invariant-mass analysis')
+        default('analysis.bins', 10, 'standard analysis template')
     if len(incoming) != 1:
         required.extend(GENERATION + name for name in ('beam_types', 'beam_energies_GeV', 'pdf'))
     terms = values.get(EFT + 'terms')
@@ -467,19 +471,19 @@ def build_review(entered, extracted, kept, seed, *, check_physics=True, include_
     eft_requested = ((isinstance(terms, str) and terms != 'sm')
                      or (isinstance(coefficients, dict) and any(coefficients.values())))
     if eft_requested and EFT + 'cutoff_GeV' not in entered and EFT + 'cutoff_GeV' not in extracted:
-        missing[EFT + 'cutoff_GeV'] = '请指定 EFT 截断尺度（GeV）。可用 /set 采用上面的模型默认值。'
+        missing[EFT + 'cutoff_GeV'] = 'Specify the EFT cutoff scale (GeV). Use /set to adopt the model default shown above.'
 
     errors.extend(_input_errors(values))
     request = _request(values)
     if check_physics and not (missing or errors or conflicts):
         result = validate_spec(IntentRequest.model_validate(request))
-        errors.extend(f'{item.name}：期望 {item.expected}，当前 {item.actual}'
+        errors.extend(f'{item.name}: expected {item.expected}, got {item.actual}'
                       for item in result.checks if item.status == 'fail')
         for group in result.data.get('review_items', []):
             for example in group['examples']:
                 if example['item'].startswith('process.alias.') and 'definition missing' in example['value']:
                     missing['simulation.process'] = (
-                        '请在过程对象的 multiparticles 中定义所用别名。')
+                        'Define all used aliases in the process multiparticles mapping.')
         if not (errors or missing):
             for process in process_channels(values['simulation.process']):
                 errors.extend(_polarization_coverage(user_statements, process, identity))
@@ -563,16 +567,13 @@ def _polarization_coverage(statements, process, model):
     """Check an explicit common helicity against the selected UFO's outgoing vectors."""
     for statement in reversed(statements):
         if not isinstance(statement, str) or not re.search(
-                r'polariz|polaris|helicit|longitudinal|transverse(?! moment)|极化|螺旋度', statement, re.I):
+                r'polariz|polaris|helicit|longitudinal|transverse(?! moment)', statement, re.I):
             continue
         match = re.search(
             r'\b(both|all)\s+(?:(\w+)\s+)?bosons?\s+(?:(?:are|must be|to be)\s+)?'
             r'(longitudinal|transverse)(?:ly)?\b(?!\s+(?:moment|energy))', statement, re.I)
-        if not match:
-            match = re.search(r'(两个|所有)\s*([a-zA-Z0-9]*)\s*玻色子(?:都|均)?(?:为|取|是)?'
-                              r'(纵向|横向)极化', statement)
         if not match or re.search(r'\b(?:not|except|either|unless|if|whether|left-handed|right-handed)\b'
-                                  r'|\bor (?:transverse|longitudinal)|并非|除外|不要求', statement, re.I):
+                                  r'|\bor (?:transverse|longitudinal)', statement, re.I):
             break
         count, family, direction = (word.casefold() if word else '' for word in match.groups())
         head = production_head(process)
@@ -590,8 +591,8 @@ def _polarization_coverage(statements, process, model):
                     return []  # The unqualified noun also admits a non-vector boson.
                 if spin == 3:
                     targets.append((leg, tag))
-        required = '0' if direction in ('longitudinal', '纵向') else 'T'
-        if targets and (count not in ('both', '两个') or len(targets) == 2):
+        required = '0' if direction == 'longitudinal' else 'T'
+        if targets and (count != 'both' or len(targets) == 2):
             if any(tag != required for _, tag in targets):
                 return [f'simulation.process: the user specified "{match.group(0)}". '
                         f'Preserve {{{required}}} on every corresponding production leg: '
@@ -610,11 +611,11 @@ def _input_errors(values):
     if 'simulation.process' in values and not (
         isinstance(process, dict) or channels and all(isinstance(ch, str) and ch.strip() for ch in channels)
     ):
-        errors.append('simulation.process 需要过程字符串或 JSON 对象。')
+        errors.append('simulation.process must be a process string, list of channels, or JSON object.')
     if any(isinstance(ch, str) and re.match(r'^\s*(?:generate|add\s+process)\b', ch, re.I) for ch in channels):
         errors.append(
-            'simulation.process 不应包含 MadGraph 命令前缀（generate / add process）；'
-            '请直接写过程表达式本身，例如 "g g > z b b~, z > mu+ mu- QED=1"。'
+            'simulation.process must not include MadGraph command prefixes (generate / add process); '
+            'write the process expression directly, e.g. "g g > z b b~, z > mu+ mu- QED=1".'
         )
     elif chain := parse_decay_chain(process):
         production, decays = chain
@@ -634,7 +635,7 @@ def _input_errors(values):
     if MODEL + 'restriction' in values and not (
         isinstance(restriction, str) and re.fullmatch(r'[A-Za-z0-9_+\-]+', restriction)
     ):
-        errors.append('simulation.model.restriction 需要一个限制卡名称或 full。')
+        errors.append('simulation.model.restriction must be a restriction card name or "full".')
     terms = values.get(EFT + 'terms')
     if EFT + 'terms' in values and not (isinstance(terms, str) and terms in CONTRIBUTIONS | PREDICTIONS):
         errors.append(FIELDS[EFT + 'terms'])
@@ -671,7 +672,7 @@ def _input_errors(values):
         errors.append(FIELDS[GENERATION + 'beam_energies_GeV'])
     pdf = values.get(GENERATION + 'pdf')
     if valid_types and any(abs(beam) == 1 for beam in beam_types) and pdf is None:
-        errors.append('有质子或反质子束时，请指定 PDF。')
+        errors.append('Specify a PDF when proton or antiproton beams are used.')
     if pdf is not None and not (
         isinstance(pdf, dict) and set(pdf) == {'label', 'set_id'}
         and isinstance(pdf['label'], str) and pdf['label'].strip()
@@ -740,8 +741,8 @@ def mass_observable(name):
     pair = rf'(?:pair|{particle}\s*{particle})'
     return isinstance(name, str) and bool(re.fullmatch(
         rf'm(?:ass|({particle})\1(?:bar)?|_{pair}|\s*\({pair}\)|_?\{{{pair}\}})?'
-        r'|(?:dressed[\s_-]+)?(?:(?:pair|dilepton|dijet)[\s_-]+)?(?:invariant[\s_-]+)?mass'
-        r'|不变质量', name.strip(), re.I))
+        r'|(?:dressed[\s_-]+)?(?:(?:pair|dilepton|dijet)[\s_-]+)?(?:invariant[\s_-]+)?mass',
+        name.strip(), re.I))
 
 
 def mass_settings(analysis):

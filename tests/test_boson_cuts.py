@@ -48,7 +48,7 @@ def test_cut_form_merges_by_observable_and_selected_particle():
     assert not conflicts
     _, _, conflicts, _ = _merge_cuts(form, _index_cuts([cut('z', minimum=145)]))
     assert conflicts == [cut('z', minimum=150)]
-    with pytest.raises(ValueError, match='重复'):
+    with pytest.raises(ValueError, match='duplicates'):
         _index_cuts([cut('z'), cut('Z')])
 
 

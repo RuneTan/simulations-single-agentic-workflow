@@ -43,9 +43,9 @@ def test_numbering_preserves_existing_tasks_and_uses_runner_contract(tmp_path, m
     (root / 'task3').mkdir()
     (root / 'T0-sm-baseline').mkdir()
     (root / 'task3/keep.txt').write_text('existing')
-    path = tasks.create_task('生成一个 SM 样本', root)
+    path = tasks.create_task('Generate an SM sample', root)
     assert path == root / 'task4/task4.json'
-    assert payload(path) == {'task_id': 'task4', 'user_request': '生成一个 SM 样本',
+    assert payload(path) == {'task_id': 'task4', 'user_request': 'Generate an SM sample',
                               'workspace': str(path.parent)}
     assert (root / 'task3/keep.txt').read_text() == 'existing'
     monkeypatch.setattr(runner, 'PROJECT_ROOT', project)
@@ -83,9 +83,9 @@ def test_terminal_creates_asks_answers_polls_and_finishes_same_task(tmp_path):
 
     def run(path):
         calls.append(('run', path))
-        assert payload(path)['user_request'] == '生成 SM 事件'
+        assert payload(path)['user_request'] == 'Generate SM events'
         return {'exit_code': 5, 'user_questions': [
-            {'topic': 'clarification_001', 'question': '使用什么碰撞能量？',
+            {'topic': 'clarification_001', 'question': 'Which collision energy should be used?',
              'choices': ['13 TeV', '14 TeV']}]}
 
     def resume(path):
@@ -96,14 +96,14 @@ def test_terminal_creates_asks_answers_polls_and_finishes_same_task(tmp_path):
         return {'exit_code': 0, 'status': 'completed', 'task_id': 'task1',
                 'workspace': str(Path(path).parent)}
 
-    assert terminal.run_chat(tasks_root=tmp_path, input_fn=reader(['生成 SM 事件', '2', '/quit']),
+    assert terminal.run_chat(tasks_root=tmp_path, input_fn=reader(['Generate SM events', '2', '/quit']),
                              output_fn=messages.append, run_fn=run, resume_fn=resume,
                              sleep_fn=sleeps.append) == 0
     assert [name for name, _ in calls] == ['run', 'resume', 'resume']
     assert len({path for _, path in calls}) == 1
     assert list(tmp_path.iterdir()) == [tmp_path / 'task1']
     assert sleeps == [2]
-    assert any('使用什么碰撞能量' in value for value in messages)
+    assert any('Which collision energy' in value for value in messages)
 
 
 def test_exit_during_question_keeps_pending_task_without_default_answer(tmp_path):
@@ -139,7 +139,7 @@ def test_output_index_keeps_plots_tables_and_event_data_in_the_task(tmp_path):
         files[name] = str(target)
     index = tasks.save_outputs(path, {'status': 'completed', 'delivery': files})
     assert index == path.parent / 'outputs.json' and payload(index)['files'] == files
-    with pytest.raises(ValueError, match='当前工作区'):
+    with pytest.raises(ValueError, match='current workspace'):
         tasks.save_outputs(path, {'status': 'completed', 'delivery': {'plot': str(tmp_path / 'other.png')}})
     assert payload(index)['files'] == files
     Path(files['plot']).unlink()
@@ -171,11 +171,11 @@ class Client:
 def test_ask_user_pauses_before_other_tools_in_the_same_batch(tmp_path):
     store = TaskStore(tmp_path).create()
     toolbox = ToolBox(store, JobManager(store))
-    client = Client([response(('ask_user', {'question': '哪一个过程？'}),
+    client = Client([response(('ask_user', {'question': 'Which process should be generated?'}),
                               ('write_file', {'path': 'must-not-exist', 'content': 'x'}))])
     with pytest.raises(UserInputRequested) as paused:
         run_stage(store, client, 'plan_resolve', 'Clarify the process.', toolbox)
-    assert paused.value.question['question'] == '哪一个过程？'
+    assert paused.value.question['question'] == 'Which process should be generated?'
     assert not (tmp_path / 'must-not-exist').exists()
     assert any(t['function']['name'] == 'ask_user' for t in client.inputs[0]['tools'])
     assert (store.model_trace_dir / 'plan_resolve.messages.json').exists()
@@ -199,23 +199,23 @@ def test_form_question_identifies_the_choice_before_pausing(tmp_path, invalid, f
     assert 'field' in ask['parameters']['required']
 
 
-@pytest.mark.parametrize('invalid', ['<PLACEHOLDER>', 'TBD', '\u5360\u4f4d\u7b26', '\uff1f\u2026',
-                                     '占位（将删除）', 'Placeholder v2 [replace before sending]'])
+@pytest.mark.parametrize('invalid', ['<PLACEHOLDER>', 'TBD', 'placeholder question', '?...',
+                                     'placeholder (to remove)', 'Placeholder v2 [replace before sending]'])
 def test_placeholder_clarification_is_a_recoverable_tool_error(tmp_path, invalid):
     store = TaskStore(tmp_path).create()
     toolbox = ToolBox(store, JobManager(store))
     client = Client([response(('ask_user', {'question': invalid})),
-                     response(('ask_user', {'question': 'PDF\uff1f'}))])
+                     response(('ask_user', {'question': 'Which PDF?'}))])
     with pytest.raises(UserInputRequested) as paused:
         run_stage(store, client, 'plan_resolve', 'Clarify the PDF.', toolbox)
-    assert paused.value.question['question'] == 'PDF\uff1f'
+    assert paused.value.question['question'] == 'Which PDF?'
     assert len(client.inputs) == 2
     tool_error = client.inputs[1]['messages'][-1]
     assert tool_error['role'] == 'tool'
     assert 'Ask one concrete question' in tool_error['content']
 
 
-@pytest.mark.parametrize('numbered', ['placeholder2', 'placeholder v02', 'question_２', '占位符-3', '2. placeholder'])
+@pytest.mark.parametrize('numbered', ['placeholder2', 'placeholder v02', 'question_2', 'todo-3', '2. placeholder'])
 def test_indexed_clarifications_remain_recoverable_and_cannot_skip_tool_feedback(tmp_path, numbered):
     store = TaskStore(tmp_path).create()
     tools = ToolBox(store, JobManager(store))
@@ -250,7 +250,7 @@ def test_consent_without_a_physics_choice_returns_feedback(tmp_path, question, c
     ('No clarification needed for the cuts. Which PDF set should I use?', ['nn23lo1', 'n/a']),
     ('Should the jet definition include bottom quarks?', ['yes', 'no']),
     ('Which decay channel should replace the placeholder?', ['electrons', 'muons']),
-    ('占位（用哪个重整化尺度？）', ['固定', '动态']),
+    ('Placeholder (which renormalization scale should I use?)', ['fixed', 'dynamical']),
     ('Which mass window should I use?', ['60–120 GeV']),
 ])
 def test_a_real_physics_choice_is_preserved(tmp_path, question, choices):
@@ -327,9 +327,9 @@ def test_real_graph_pauses_resumes_planning_and_runs_request_checker(tmp_path, m
     project = tmp_path / 'project'
     monkeypatch.setattr(runner, 'PROJECT_ROOT', project)
     monkeypatch.setattr(experience, 'ENTRY_DIR', tmp_path / 'empty-memory')
-    path = tasks.create_task('生成 e+ e- > mu+ mu-，请先问我碰撞能量。', project / 'workspace/tasks')
+    path = tasks.create_task('Generate e+ e- > mu+ mu-, and ask me the collision energy first.', project / 'workspace/tasks')
     workspace = path.parent
-    first = Client([response(('ask_user', {'question': '质心能量是多少？'}))])
+    first = Client([response(('ask_user', {'question': 'What is the center-of-mass energy?'}))])
     request = {'simulation': {'process': 'e+ e- > mu+ mu-',
                               'generation': {'beam_energies_GeV': [125.0, 125.0], 'beam_types': [0, 0]}}}
     second = Client([
@@ -364,20 +364,20 @@ def test_real_graph_pauses_resumes_planning_and_runs_request_checker(tmp_path, m
     assert finished['clarifications'][0]['answer'] == '250 GeV'
     assert finished['checks']['spec']['status'] == 'succeeded'
     prompt = second.inputs[0]['messages'][1]['content']
-    assert '质心能量是多少' in prompt and '250 GeV' in prompt
-    assert payload(path)['user_request'].endswith('请先问我碰撞能量。')
+    assert 'What is the center-of-mass energy?' in prompt and '250 GeV' in prompt
+    assert payload(path)['user_request'].endswith('ask me the collision energy first.')
 
 
 def test_chat_cli_opens_and_exits_without_creating_a_task():
     result = subprocess.run([str(PROJECT_ROOT / 'run.sh'), 'chat'], input='/quit\n',
                             text=True, capture_output=True, timeout=30)
     assert result.returncode == 0, result.stderr
-    assert '自然语言任务窗口' in result.stdout and '已退出' in result.stdout
-    startup, prompt, _ = result.stdout.partition('You / 你：')
+    assert 'Interactive Task Console' in result.stdout and 'Exited interactive task console.' in result.stdout
+    startup, prompt, _ = result.stdout.partition('You: ')
     assert prompt
-    assert '直接输入自然语言' in startup and '审阅实际卡片后再启动' in startup
-    assert '/params [补充说明]' in startup
-    assert '进入 /params 后可用' in startup
+    assert 'Enter a natural-language physics request directly' in startup and 'card review before launch' in startup
+    assert '/params [notes]' in startup
+    assert 'Available inside /params' in startup
     for command in ('/list', '/all', '/set', '/reset', '/ufo', '/text',
                     '/keep', '/use', '/confirm', '/back'):
         assert command in startup
@@ -436,10 +436,10 @@ def test_parameter_form_waits_for_missing_eft_choices_and_confirmation(parameter
     assert request['analysis']['pair_pdg_ids'] == [23, 25]
     assert len(list(root.iterdir())) == 1
     defaults = payload(root / 'task1/defaults.json')
-    assert defaults['simulation.generation.nevents']['source'] == 'MadGraph run_card.dat 模板'
+    assert defaults['simulation.generation.nevents']['source'] == 'MadGraph run_card.dat template'
     assert 'simulation.eft.cutoff_GeV' not in defaults
-    assert any('请指定 EFT 截断尺度' in item for item in messages)
-    assert any('请先补齐' in item for item in messages)
+    assert any('Specify the EFT cutoff scale' in item for item in messages)
+    assert any('Fill all missing parameters' in item for item in messages)
 
 
 
@@ -599,7 +599,7 @@ def test_status_only_clarification_returns_feedback_and_planner_finishes(
             'question': 'No additional information is required. Proceeding.',
         })),
         response(('ask_user', {'field': 'simulation.process',
-                               'question': '\u65e0\u9700\u8fdb\u4e00\u6b65\u6f84\u6e05\uff0c\u7ee7\u7eed\u89c4\u5212\u3002'})),
+                               'question': 'No further clarification needed, continue planning.'})),
         parameter_response({
             'simulation.process': 'p p > e+ e-',
             'simulation.model.restriction': 'full',
@@ -763,7 +763,7 @@ def test_tree_level_prose_uses_prefilled_production_orders(parameter_tasks, monk
     assert 'g' in beam_default['implicit_p_members']
     assert not review['conflicts'] and not review['missing'] and not review['errors']
     for field, order in orders.items():
-        assert review['values'][field] == order and review['sources'][field] == '手填'
+        assert review['values'][field] == order and review['sources'][field] == 'manual'
     tasks.save_parameter_form(path, {**form, 'confirmation': review['confirmation']})
     assert runner.run_resume(str(path))['status'] == 'completed'
     assert len(client.inputs) == 1
@@ -778,7 +778,7 @@ def test_tree_level_prose_uses_prefilled_production_orders(parameter_tasks, monk
     ('At tree level, restrict QED to exactly four electroweak vertices.', {'qcd'}),
     ('Use tree-level QCD at most 4 and QED==2.', set()),
     ('At tree level, keep QCD unrestricted and use at most two QED vertices.', set()),
-    ('树级电弱产生，产生振幅要求 QED 恰为四阶。', {'qcd'}),
+    ('Tree-level electroweak production requiring QED order exactly four.', {'qcd'}),
     ('At LO use QCD^2==4. Apply QED=1 in each decay.', {'qcd', 'qed'}),
     ('Use tree-level production with QCD=0 and apply QED=1 in each decay.', {'qed'}),
     ('Use tree-level QCD with exactly twelve couplings.', {'qed'}),
@@ -900,7 +900,7 @@ def test_editing_order_presence_refreshes_cached_inference(parameter_tasks, monk
                                 lambda _: None)
     review = runner.run_resume(str(path))['parameter_review']
     assert not review['conflicts'] and review['values'][field] == {'mode': 'exact', 'value': 2}
-    assert review['sources'][field] == '手填'
+    assert review['sources'][field] == 'manual'
 
     if legacy_cached:
         store = TaskStore(path.parent)
@@ -910,7 +910,7 @@ def test_editing_order_presence_refreshes_cached_inference(parameter_tasks, monk
     assert terminal.edit_review(path, review, reader(['/reset qed_order']), lambda _: None)
     review = runner.run_resume(str(path))['parameter_review']
     assert not review['conflicts'] and review['values'][field] == 2
-    assert review['sources'][field] == '文字 / 澄清'
+    assert review['sources'][field] == 'request / clarification'
     assert len(client.inputs) == 3 and not cards
 
 
@@ -1117,7 +1117,7 @@ def test_reset_restores_explicit_text_and_clarification_values(parameter_tasks, 
         review = resumed['parameter_review']
         assert not review['errors'] and not review['conflicts']
         assert review['values'][field] == value
-        assert review['sources'][field] == '文字 / 澄清'
+        assert review['sources'][field] == 'request / clarification'
         assert resumed['clarifications'][0]['answer'] == answer
 
     assert len(client.inputs) == len(responses)
@@ -1162,7 +1162,7 @@ def test_parameter_text_conflict_requires_a_choice(parameter_tasks, monkeypatch,
     }
     answers = [
         response(('write_file', {'path': 'must-not-exist', 'content': 'a card'}),
-                 ('ask_user', {'field': 'simulation.model.restriction', 'question': '使用哪种限制卡？'})),
+                 ('ask_user', {'field': 'simulation.model.restriction', 'question': 'Which restriction card should be used?'})),
         parameter_response(extracted),
     ]
     if entry == 'form':
@@ -1181,18 +1181,18 @@ def test_parameter_text_conflict_requires_a_choice(parameter_tasks, monkeypatch,
     assert {tool['function']['name'] for tool in client.inputs[0]['tools']} == {'ask_user', 'finish_stage', 'search_manual'}
     assert not (root / 'task1/must-not-exist').exists()
     assert len(client.inputs) == len(answers)
-    assert any('使用哪种限制卡？' in item for item in messages)
-    assert any('MadGraph run_card.dat 模板' in item for item in messages)
+    assert any('Which restriction card should be used?' in item for item in messages)
+    assert any('MadGraph run_card.dat template' in item for item in messages)
     if entry == 'chat':
-        assert any('simulation.generation.nevents  50  [文字 / 澄清]' in item for item in messages)
-    assert any('有冲突。手填 25，文字 50' in item for item in messages)
-    assert any('请先补齐' in item for item in messages)
+        assert any('simulation.generation.nevents  50  [request / clarification]' in item for item in messages)
+    assert any('Conflict on simulation.generation.nevents: manual 25, text 50' in item for item in messages)
+    assert any('Fill all missing parameters' in item for item in messages)
     request, = cards
     assert request['simulation']['generation']['nevents'] == expected
     confirmed = payload(root / 'task1/parameter_confirmation.json')
     assert confirmed['clarifications'][0]['answer'] == 'full'
     assert confirmed['sources']['simulation.generation.nevents'].startswith(
-        '手填' if expected == 25 else '文字')
+        'manual' if expected == 25 else 'request / clarification')
 
 
 @pytest.mark.parametrize(('choice', 'mass_minimum'), [('/keep cuts', 45), ('/use cuts', 40)])

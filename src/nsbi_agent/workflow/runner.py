@@ -25,8 +25,13 @@ EXIT_INVALID = 2
 EXIT_WAITING = 3
 EXIT_AWAITING_USER = 5
 
+# Default runtime controls:
+# - gates_enabled (Layer 3): toggle independent checkers 1-4 and review/repair handoffs.
+# - native_card_preparation (Layer 2): toggle deterministic LO export and template card writers.
+# - Layer 1 (structured parameter form) is toggled by supplying task['parameter_form'].
 DEFAULT_RUNTIME = {'max_repairs': 2, 'cores': 2, 'job_timeout_seconds': 3600,
-                   'gates_enabled': True, 'require_parameter_review': False, 'require_card_review': True,
+                   'gates_enabled': True, 'native_card_preparation': True,
+                   'require_parameter_review': False, 'require_card_review': True,
                    'particle_analysis': False}
 
 
@@ -97,7 +102,8 @@ def load_task_file(path: str | Path) -> dict:
         if raw_analysis not in ('true', 'false', '1', '0'):
             raise TaskFileError('NSBI_PARTICLE_ANALYSIS must be true, false, 1 or 0')
         runtime['particle_analysis'] = raw_analysis in ('true', '1')
-    for key in ('gates_enabled', 'require_parameter_review', 'require_card_review', 'particle_analysis'):
+    for key in ('gates_enabled', 'native_card_preparation', 'require_parameter_review',
+                'require_card_review', 'particle_analysis'):
         if type(runtime[key]) is not bool:
             raise TaskFileError(f'task.runtime.{key} must be a boolean')
     for key in ('max_repairs', 'cores', 'job_timeout_seconds', 'agent_budget_multiplier'):
@@ -196,7 +202,8 @@ def _resume_locked(task: dict, store: TaskStore) -> dict:
         raise TaskFileError('the parameter form is missing from this task')
     # A resume picks up the current task file (runtime may be extended),
     # but keeps the original request and history from the checkpoint.
-    for key in ('require_parameter_review', 'require_card_review'):
+    # Preserve review and card-preparation policies recorded in the checkpoint on resume.
+    for key in ('require_parameter_review', 'require_card_review', 'native_card_preparation'):
         if key in (state.get('runtime') or {}):
             task['runtime'][key] = state['runtime'][key]
     state['runtime'] = task['runtime']

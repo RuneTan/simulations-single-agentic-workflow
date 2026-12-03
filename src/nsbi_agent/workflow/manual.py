@@ -17,14 +17,11 @@ STOP = set("a an and are as at by for from how in is it of on or the to what whi
 
 
 def words(text):
-    """Extract searchable terms from manual text."""
+    """Extract searchable English and identifier tokens from manual text."""
     result = set()
-    for term in re.findall(r"[a-z0-9]+(?:[._][a-z0-9]+)*|[\u3400-\u9fff]+", text.casefold()):
-        if "\u3400" <= term[0] <= "\u9fff":
-            result.update(term[i:i + 2] for i in range(max(1, len(term) - 1)))
-        else:
-            result.add(term)
-            result.update(re.split(r"[._]", term))
+    for term in re.findall(r"[a-z0-9]+(?:[._][a-z0-9]+)*", text.casefold()):
+        result.add(term)
+        result.update(re.split(r"[._]", term))
     return result - STOP
 
 

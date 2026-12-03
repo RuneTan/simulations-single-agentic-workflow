@@ -51,7 +51,7 @@ def test_malformed_tag_is_an_error_even_in_a_complex_process():
 def test_matrix_element_frame_requires_distinct_positive_native_indices(bad_frame):
     entered = {**BASE_FORM, 'simulation.process': POLARIZED_DECAY, 'production.me_frame': bad_frame}
     review = build_review(entered, {}, {}, 701, check_physics=False)
-    assert any(error.startswith('极化参考系') for error in review['errors'])
+    assert any(error.startswith('Polarization rest frame') for error in review['errors'])
 
 
 def test_matrix_element_frame_indices_cannot_exceed_known_flat_process_legs():

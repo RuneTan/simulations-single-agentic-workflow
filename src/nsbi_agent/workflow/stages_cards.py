@@ -31,10 +31,13 @@ class CardStages:
         attempt = int(state.get('attempts') or 0) + 1
         feedback = state.get('repair_feedback')
         feedback = feedback['record'] if feedback and feedback.get('check') in (3, 4) else None
+        runtime = self.task.get('runtime') or {}
+        native_enabled = runtime.get('native_card_preparation', True)
+        use_export_tool = runtime.get('require_card_review', True) and native_enabled
         prompt = stage_prepare_cards(state['request'], state['workspace'], attempt, feedback,
                                      self._experience_retrieval(state), parameters_confirmed=confirmed,
                                      request_text=state.get('user_request'),
-                                     human_review=(self.task.get('runtime') or {}).get('require_card_review', True))
+                                     human_review=use_export_tool)
         finished = None
         failed = (feedback or {}).get('failed_checks') or []
         short_run = bool(failed) and all(
@@ -42,7 +45,10 @@ class CardStages:
             and str(row[1]).isdigit() and str(row[2]).isdigit() and 0 < int(row[2]) < int(row[1])
             for row in failed)
         request_changed = state.get('prepared_request_sha256') != state.get('request_sha256')
-        if confirmed and ((not feedback and (attempt == 1 or request_changed)) or short_run):
+        # Layer 2 (native_card_preparation): attempt deterministic LO export whenever enabled,
+        # for both parameter-form tasks and free-form plans (supporting orthogonal L1 ablation).
+        can_try_native = native_enabled and (confirmed or 'parameter_form' not in self.task)
+        if can_try_native and ((not feedback and (attempt == 1 or request_changed)) or short_run):
             try:
                 target = self.store.workspace / 'attempts' / f'{attempt:03d}'
                 # An isolated event shortfall calls for more survey effort with the same request.
@@ -50,7 +56,7 @@ class CardStages:
                     finished = prepare_confirmed(state['request'], target, hard_survey=min(2, attempt - 1))
                     self.store.event('short_sample_integration_retry', failures=failed, attempt=attempt)
                 else:
-                    effort = (self.task.get('runtime') or {}).get('integration_effort', 0)
+                    effort = runtime.get('integration_effort', 0)
                     finished = (prepare_confirmed(state['request'], target, hard_survey=effort)
                                 if effort else prepare_confirmed(state['request'], target))
             except NoDiagrams as error:
@@ -94,6 +100,10 @@ class CardStages:
             raise StageError('proposed job working directory must be a task workspace directory')
         if state['request']['simulation'].get('reweighting'):
             cards['reweight_card'] = str(self._inside(str(cwd / 'Cards/reweight_card.dat'), self.store.workspace))
+        # Ensure the deterministic boson_pt Fortran hook is installed before Gate 3 inspects
+        # SubProcesses/dummy_fct.f, even when cards were authored via the general Card Agent.
+        # Defer binding errors to Gate 3 so the repair loop can fix malformed process cards.
+        self._install_boson_pt_if_requested(state['request'], cwd, strict=False)
         expected = [str(Path(item).resolve()) for item in (proposed.get('expected_outputs') or [])]
         if any(not Path(path).is_relative_to(self.store.workspace) for path in expected):
             raise StageError('job outputs must stay inside the task workspace')
@@ -219,6 +229,22 @@ class CardStages:
             snapshot[name] = {'path': str(target), 'sha256': sha256_file(target)}
         return snapshot
 
+    def _install_boson_pt_if_requested(self, request: dict, cwd: Path, *, strict: bool = True) -> None:
+        """Install the deterministic boson_pt Fortran hook when requested and not yet installed."""
+        simulation = request.get('simulation') or {}
+        cuts = (simulation.get('generation') or {}).get('cuts') or []
+        if not any(isinstance(cut, dict) and cut.get('observable') == BOSON_PT for cut in cuts):
+            return
+        query = simulation_model_query(simulation.get('model') or {})
+        try:
+            hook, digest = install_boson_pt_hook(request, cwd,
+                                                 {**select_identity(query), 'collection': query.collection})
+        except (OSError, ValueError) as error:
+            if strict:
+                raise StageError(f'Cannot install the confirmed boson pT cut: {error}') from error
+            return
+        self.store.event('generation_cut_hook_installed', path=str(hook), sha256=digest)
+
     def node_launch(self, state: TaskState) -> dict:
         """Recheck the launch inputs and approval before starting background generation."""
         proposed = state.get('proposed_job') or {}
@@ -241,17 +267,7 @@ class CardStages:
                     return {'stage': 'check_cards', 'card_approval': None,
                             'message': 'The launch cards changed and require a new check.'}
                 raise StageError('checked card changed before launch: ' + name)
-        request = state.get('request') or {}
-        simulation = request.get('simulation') or {}
-        cuts = (simulation.get('generation') or {}).get('cuts') or []
-        if any(isinstance(cut, dict) and cut.get('observable') == BOSON_PT for cut in cuts):
-            query = simulation_model_query(simulation.get('model', {}))
-            try:
-                hook, digest = install_boson_pt_hook(request, cwd,
-                                                   {**select_identity(query), 'collection': query.collection})
-            except (OSError, ValueError) as error:
-                raise StageError(f'Cannot install the confirmed boson pT cut: {error}') from error
-            self.store.event('generation_cut_hook_installed', path=str(hook), sha256=digest)
+        self._install_boson_pt_if_requested(state.get('request') or {}, cwd)
         signature = cold_launch_signature(cwd, script, live, self.job_timeout) if self.gates_enabled else None
         previous = state.get('timed_out_launch') or {}
         # A fresh directory alone cannot make an identical timed-out launch productive.
@@ -271,7 +287,7 @@ class CardStages:
                 return {'stage': 'awaiting_user', 'status': 'awaiting_user', 'exit_code': 5,
                         'proposed_job': {**proposed, 'process_card_sha256': exported or sha256_file(Path(live['process_card']))},
                         'question_return': 'card_review', 'card_review': review, 'card_approval': None,
-                        'user_questions': [], 'message': '请复核实际卡片，确认后才启动事例生成。'}
+                        'user_questions': [], 'message': 'Review the native cards and approve with /run before starting event generation.'}
         job = self.jobs.start(name='generate_' + state['task_id'], command='bash ' + _quote(str(script)),
                               cwd=str(cwd), expected_outputs=proposed.get('expected_outputs') or [],
                               timeout_seconds=self.job_timeout, cores=(state.get('runtime') or {}).get('cores'))

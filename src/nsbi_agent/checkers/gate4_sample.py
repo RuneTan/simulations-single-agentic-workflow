@@ -79,6 +79,8 @@ def lines(text):
 
 def scan_lhe(stream):
     """Stream LHE initialization and event records, checking structure and collecting weight summaries."""
+    # Stream with ElementTree.iterparse and clear each <event> element immediately after
+    # parsing so large samples stay bounded in memory while preserving exact weight sums.
     count, groups, init, declared, nominal, weights = 0, 0, None, [], Weights(), {}
     stack = []
     for action, element in ET.iterparse(stream, events=('start', 'end')):

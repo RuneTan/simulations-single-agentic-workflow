@@ -19,7 +19,7 @@ def create_task(user_request: str, root: Path | None = None, *, runtime: dict | 
                 parameter_form: bool = False) -> Path:
     """Reserve the next number with mkdir, then write taskN/taskN.json."""
     if not user_request.strip() and not parameter_form:
-        raise ValueError('请输入任务内容。')
+        raise ValueError('Please enter a simulation request.')
     root = _task_root(root).resolve()
     root.mkdir(parents=True, exist_ok=True)
     numbers = [int(match[1]) for path in root.iterdir()
@@ -47,17 +47,17 @@ def task_path(name: str, root: Path | None = None) -> Path:
     """Resolve a task number or canonical task name to its existing request file."""
     name = 'task' + name if name.isdecimal() else name
     if not TASK_NAME.fullmatch(name):
-        raise ValueError('请输入任务编号，例如 /resume task1。')
+        raise ValueError('Specify a task identifier, e.g. /resume task1.')
     path = _task_root(root).resolve() / name / f'{name}.json'
     if not path.is_file():
-        raise ValueError(f'找不到 {name}，可用 /tasks 查看已有任务。')
+        raise ValueError(f'Task {name} not found. Run /tasks to list existing tasks.')
     return path
 
 
 def save_answer(path: Path, topic: str, answer: str) -> None:
     """Persist a nonblank answer under its review topic in the task request file."""
     if not answer.strip():
-        raise ValueError('请填写回答，或输入 /quit 稍后继续。')
+        raise ValueError('Please provide an answer, or enter /quit to resume later.')
     payload = json.loads(path.read_text(encoding='utf-8'))
     decisions = dict(payload.get('user_decisions') or {})
     decisions[topic] = answer.strip()
@@ -93,7 +93,7 @@ def list_tasks(root: Path | None = None) -> list[tuple[str, str]]:
             try:
                 status = json.loads(state.read_text(encoding='utf-8')).get('status', 'created')
             except (OSError, ValueError):
-                status = '状态文件读取失败'
+                status = 'unreadable state file'
         result.append((path.name, status))
     return result
 
@@ -110,7 +110,7 @@ def save_outputs(task_file: Path, result: dict) -> Path | None:
             continue
         artifact = Path(delivery[name]).resolve()
         if not artifact.is_relative_to(workspace):
-            raise ValueError('任务产物应位于当前工作区：' + str(artifact))
+            raise ValueError('Task artifact must live inside the current workspace: ' + str(artifact))
         if name in ('plot', 'plot_vector') and not artifact.is_file():
             continue
         files[name] = str(artifact)

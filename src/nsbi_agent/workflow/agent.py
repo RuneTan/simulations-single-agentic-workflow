@@ -171,7 +171,7 @@ def run_stage(store: TaskStore, client: ModelClient, stage: str, prompt: str,
             if toolbox.pending_question:
                 store.trace_messages(stage, conversation)
                 raise UserInputRequested(toolbox.pending_question)
-        _trim_old_tool_outputs(conversation)
+        _trim_old_tool_outputs(conversation, protected=recent_manual_messages)
         if rejected_review is not None and not rejected_review.feedback['retry_available']:
             store.trace_messages(stage, conversation)
             raise StageError(str(rejected_review))
@@ -232,10 +232,13 @@ def run_stage(store: TaskStore, client: ModelClient, stage: str, prompt: str,
     raise StageError('stage %s exceeded %d model steps' % (stage, max_steps))
 
 
-def _trim_old_tool_outputs(conversation: list) -> None:
+def _trim_old_tool_outputs(conversation: list, *, protected: list | None = None) -> None:
     """Keep the recent tool results verbatim, shorten older ones in place."""
+    keep = {id(message) for message in (protected or ())}
     tool_indices = [i for i, message in enumerate(conversation) if message.get('role') == 'tool']
     for index in tool_indices[:-3]:
+        if id(conversation[index]) in keep:
+            continue
         content = conversation[index].get('content') or ''
         if len(content) > OLD_TOOL_TRIM:
             conversation[index]['content'] = content[:OLD_TOOL_TRIM] + '\n[older result shortened]'

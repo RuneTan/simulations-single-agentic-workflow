@@ -46,10 +46,10 @@ def process_commands(sim, production):
 
 def _channel_commands(sim, production, process, command, existing=frozenset()):
     """Translate one requested channel into native process syntax."""
-    eft = sim['eft']
+    eft = sim.get('eft') or {}
     aliases = {}
     if isinstance(process, dict):
-        if process.keys() - {'initial_state', 'final_state', 'multiparticles'}:
+        if process.keys() - {'initial_state', 'final_state', 'multiparticles', 'kind'}:
             raise UnsupportedCards('Additional structured process settings')
         aliases = process.get('multiparticles', {})
         process = ' '.join(process['initial_state']) + ' > ' + ' '.join(process['final_state'])
@@ -61,6 +61,9 @@ def _channel_commands(sim, production, process, command, existing=frozenset()):
             raise UnsupportedCards('Multiparticle definition needs review')
     head, decays = chain
     term, prediction = eft.get('contribution'), eft.get('prediction')
+    # Treat an omitted EFT selector with all-zero Wilson coefficients as pure SM.
+    if term is None and prediction is None and not any((eft.get('coefficients') or {}).values()):
+        term = 'sm'
     if term in REFERENCE_SELECTORS and not prediction:
         orders = REFERENCE_SELECTORS[term].copy()
     elif prediction in COMBINED_NP_CAPS and not term:
@@ -173,7 +176,7 @@ def run_card_text(generation, production, decays):
                                                   or production.get('factorization_scale_GeV') is None):
         values['dynamical_scale_choice'] = production['dynamical_scale_choice']
     assigned = set()
-    for cut in generation['cuts']:
+    for cut in generation.get('cuts') or []:
         observable = cut['observable']
         if observable == BOSON_PT:
             continue  # The workflow installs the confirmed hook before launch.
@@ -189,7 +192,7 @@ def run_card_text(generation, production, decays):
     if type(generation.get('cut_decays')) is bool:
         values['cut_decays'] = generation['cut_decays']
     else:
-        required = decay_cut_required(decays, generation['cuts'], production.get('maxjetflavor', 4))
+        required = decay_cut_required(decays, generation.get('cuts') or [], production.get('maxjetflavor', 4))
         if required is None:
             raise UnsupportedCards('A decay alias needs native-cut coverage review')
         if required:
@@ -214,10 +217,13 @@ def run_card_text(generation, production, decays):
 
 def parameter_text(native, catalog, sim):
     """Apply confirmed model inputs to the native parameter card."""
-    eft = sim['eft']
-    names = {**reference_sm_inputs(catalog, sim.get('model', {}).get('restriction')), **sim.get('sm_inputs', {}),
-             **dict.fromkeys(coefficient_names(catalog), 0), **eft['coefficients'],
-             **({'LambdaSMEFT': eft['cutoff_GeV']} if 'LambdaSMEFT' in catalog['parameters'] else {})}
+    eft = sim.get('eft') or {}
+    cutoff = eft.get('cutoff_GeV')
+    if cutoff is None and 'LambdaSMEFT' in catalog['parameters']:
+        cutoff = catalog['parameters']['LambdaSMEFT']['ufo_default']
+    names = {**reference_sm_inputs(catalog, (sim.get('model') or {}).get('restriction')), **(sim.get('sm_inputs') or {}),
+             **dict.fromkeys(coefficient_names(catalog), 0), **(eft.get('coefficients') or {}),
+             **({'LambdaSMEFT': cutoff} if 'LambdaSMEFT' in catalog['parameters'] else {})}
     if (eft.get('contribution') == 'propagator_interference' or eft.get('propagator_corrections') == 'linearized'
             or any(point.get('contribution') == 'propagator_interference' for point in sim.get('reweighting', []))):
         if 'linearPropCorrections' not in catalog['parameters']:
@@ -269,11 +275,12 @@ def prepare_confirmed(request, attempt, *, hard_survey=0):
     no-diagram diagnostic can return the request to planning for correction.
     """
     sim, production = request['simulation'], request.get('production') or {}
-    eft, model = sim['eft'], sim['model']
-    if (sim.keys() - {'process','generation','stage','shower','model','eft','sm_inputs','reweighting'}
-            or sim['stage'] not in ('parton', 'particle') or sim.get('reweighting')
+    eft, model = sim.get('eft') or {}, sim.get('model') or {}
+    if (sim.keys() - {'process', 'generation', 'stage', 'shower', 'model', 'eft', 'sm_inputs', 'reweighting'}
+            or sim.get('stage', 'parton') not in ('parton', 'particle') or sim.get('reweighting')
             or (simulation_model_query(model).collection == 'tutorial' and model.get('restriction') not in ('full', 'default'))
-            or eft.get('coefficient_policy') != 'zero_then_set' or eft.get('width_policy') != 'fixed_ufo_defaults'
+            or eft.get('coefficient_policy', 'zero_then_set') != 'zero_then_set'
+            or eft.get('width_policy', 'fixed_ufo_defaults') != 'fixed_ufo_defaults'
             or eft.get('varying_coefficients') or eft.keys() - {
                 'contribution', 'prediction', 'cutoff_GeV', 'width_policy', 'coefficients', 'coefficient_policy',
                 'varying_coefficients', 'sm_higgs_loop_vertices', 'propagator_corrections'}):

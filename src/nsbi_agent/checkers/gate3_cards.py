@@ -82,6 +82,8 @@ def check_extra_parameter_rows(report, actual_lha, actual, parameters, restricti
 
 def validate_cards(request: CardValidationRequest):
     """Compare supplied native cards and evidence with the prepared request and report unresolved settings."""
+    # Re-run Gate 2 on the supplied request first so card checks always compare against
+    # an authoritative, fingerprint-bound physics specification.
     report = Report('validate_cards')
     prepared = validate_spec(request.request)
     report.checks.extend(prepared.checks)

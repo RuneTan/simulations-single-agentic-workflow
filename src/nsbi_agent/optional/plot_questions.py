@@ -12,7 +12,7 @@ def _local_file(store, name):
     """Resolve an analysis artifact within the current task workspace."""
     path = Path(name).resolve()
     if not path.is_relative_to(store.workspace):
-        raise ValueError('结果文件不在当前任务中。')
+        raise ValueError('Result file is outside the current task workspace.')
     return path
 
 
@@ -22,10 +22,10 @@ def answer_question(task_file, question, history):
     state = store.load_state()
     delivery = state.get('delivery') or {}
     if state.get('status') != 'completed' or not delivery.get('table'):
-        raise ValueError('该任务尚未交付数值表。')
+        raise ValueError('This task has not delivered a numerical table yet.')
     table_path = _local_file(store, delivery['table'])
     if delivery.get('table_sha256') and sha256_file(table_path) != delivery['table_sha256']:
-        raise ValueError('数值表自交付后已改变，请核对文件。')
+        raise ValueError('The numerical table changed after delivery; inspect the file.')
     table = read_json(table_path)
     excerpt = {}
     for key, value in table.items():
@@ -70,7 +70,7 @@ def answer_question(task_file, question, history):
         if not calls:
             answer = (reply.get('content') or '').strip()
             if not answer:
-                raise ModelError('分析模型返回了空回答，可重新提问。')
+                raise ModelError('The analysis model returned an empty reply; try asking again.')
             store.event('plot_question_answered', model=reply.get('model'), usage=client.usage.summary())
             return answer
         messages.append({'role': 'assistant', 'content': reply.get('content') or '', 'tool_calls': calls})
@@ -85,4 +85,4 @@ def answer_question(task_file, question, history):
             except (ValueError, KeyError, TypeError):
                 values = {'error': 'Use a listed series key and a nonnegative integer offset.'}
             messages.append({'role': 'tool', 'tool_call_id': call['id'], 'content': json.dumps(values)})
-    raise ModelError('分析模型未能根据当前数值表完成回答。')
+    raise ModelError('The analysis model could not answer from the delivered numerical table.')

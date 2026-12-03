@@ -38,8 +38,8 @@ def mass_observable(name):
     pair = rf'(?:pair|{particle}\s*{particle})'
     return isinstance(name, str) and bool(re.fullmatch(
         rf'm(?:ass|({particle})\1(?:bar)?|_{pair}|\s*\({pair}\)|_?\{{{pair}\}})?'
-        r'|(?:dressed[\s_-]+)?(?:(?:pair|dilepton|dijet)[\s_-]+)?(?:invariant[\s_-]+)?mass'
-        r'|不变质量', name.strip(), re.I))
+        r'|(?:dressed[\s_-]+)?(?:(?:pair|dilepton|dijet)[\s_-]+)?(?:invariant[\s_-]+)?mass',
+        name.strip(), re.I))
 
 
 def mass_settings(analysis):
