@@ -105,7 +105,8 @@ nominal 是 XWGTUP；weights 按 wgt ID 或 initrwgt 对应的压缩权重排列
 | task_type | 可选任务阶段标签，默认 generation |
 | user_request | 完整自然语言请求；Agent 据此整理结构化物理／分析请求 |
 | workspace | 项目 workspace/ 下绝对任务目录；交互入口自动填写为 workspace/tasks/taskN |
-| runtime.gates_enabled | 布尔，默认true；false用于消融：跳过五个自动检查器及门控修复／审阅，保留通用工具、作业管理和trajectory |
+| runtime.gates_enabled | 布尔，默认 true；false 用于第三层消融：跳过五个自动检查器及门控修复／审阅，保留通用工具、作业管理和 trajectory |
+| runtime.native_card_preparation | 布尔，默认 true；false 用于第二层消融：关闭确定性原生制卡（`prepare_confirmed` 与 `export_process`），改由通用工具 Card Agent 准备卡片 |
 | runtime.max_repairs | 自动修复次数上限，正整数或 null（不设次数上限）；默认 2 |
 | runtime.cores | 分配核数，正整数；默认 2 |
 | runtime.job_timeout_seconds | 后台作业超时，正整数；默认 3600 |

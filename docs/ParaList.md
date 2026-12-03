@@ -105,7 +105,8 @@ Planning's ask_user accepts `{question, choices?}`: one question and optional ch
 | task_type | Optional task-stage label, default generation |
 | user_request | Complete natural-language request; the Agent derives the structured physics/analysis request from it |
 | workspace | Absolute task directory under project workspace/; the interaction layer fills workspace/tasks/taskN |
-| runtime.gates_enabled | Boolean, default true; false selects ablation: skip five automatic checkers and gate repair/review, retaining general tools, jobs and trajectories |
+| runtime.gates_enabled | Boolean, default true; false disables Layer 3 ablation: skips five automatic checkers and gate repair/review while retaining general tools, jobs and trajectories |
+| runtime.native_card_preparation | Boolean, default true; false disables Layer 2 deterministic native card preparation (`prepare_confirmed` and `export_process`), routing card preparation through the general-tool Card Agent |
 | runtime.max_repairs | Automatic repair-count cap; positive integer or null for no count cap; default 2 |
 | runtime.cores | Allocated core count, positive integer; default 2 |
 | runtime.job_timeout_seconds | Background job timeout, positive integer; default 3600 |

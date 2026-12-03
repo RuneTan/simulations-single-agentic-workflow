@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-11-28",
+  "updated_at": "2026-12-03",
   "benchmarks": {
     "v3": {
       "version": "mg5-pythia8-24-v3",
@@ -16,6 +16,11 @@
       ],
       "local_manifest_sha256": "0bea98a885fe34ac0a33c30b453fbb32cf5bd7b1a63fc08ff0af7f69a0918cd2",
       "trial_summary_sha256": {
+        "v3_ortho_full": "a8a3361391c461f59f4c5f9c30b403b746c86c75397112fef34f3290b8e9f918",
+        "v3_ortho_no_l3": "f527c14c18116e239c4e8b53fcdd638c68db1e3de2ae5066c1b9d48da7110ab4",
+        "v3_ortho_no_l1": "6c6803554d0f850275333b136dc73d45a5ed848f94a939a3601fe83ce98cdfc6",
+        "v3_ortho_no_l2": "08c37071b63291efe42cfa68250c386b3cbdfc42540d75b35c17f31be22613e0",
+        "v3_ortho_none": "c939d01cb15967e941736ac19812dc99fd26361c824000d45ab344fc97de9dc4",
         "v3_ablation_low_on": "35bfcb3caef0ab094bc617b0e8834405fd14371d66b45e2c1ff036fb1137e3ff",
         "v3_ablation_low_off": "c43422aff09b176b48ef7949523e6ebece071b8e62746330e435bd5ce552123f",
         "v3_r3_low": "f6e2a22213695f0e376f3d0f9bb7cd44adc0c843091ff92cac4e86ddce37b43b"
@@ -29,10 +34,11 @@
     "hepmc_only_particle_default": "579a43a",
     "benchmark_v3_fixes": "ef8719a",
     "modular_package_refactor": "b422711",
-    "single_native_card_review": "044288c"
+    "single_native_card_review": "044288c",
+    "pure_english_and_orthogonal_ablation": "ad2dbbd"
   },
   "verification": {
-    "workflow_pytest_passed": 1119,
+    "workflow_pytest_passed": 1125,
     "benchmark_v3_pytest_passed": 77
   }
 }

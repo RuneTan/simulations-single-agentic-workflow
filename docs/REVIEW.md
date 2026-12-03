@@ -22,7 +22,7 @@ Passing checks advance the task. Repairable issues return to planning or prepara
 
 1. Use `./run.sh chat` for ordinary tasks. Batch runs call `create_task`, `run_task` and `run_resume`. New tasks receive separate workspaces and record generation and analysis settings separately.
 2. Exit 3 waits for an existing job. Resuming queries the same `job_id`. Exit 5 waits for `user_decisions`. State, checkpoints and logs stay in the task workspace.
-3. For new comparisons, freeze the code, requests, model and paired budgets. `runtime.gates_enabled` defaults to `true`. Setting it to `false` removes automated checks and their feedback, review and repair path. The project Agent runs and repairs tasks. The external evaluator reads the artifacts.
+3. For new comparisons, freeze the code, requests, model and paired budgets. Three orthogonal runtime safeguards can be ablated independently: Layer 1 (structured `parameter_form`, omitted in free-form planning), Layer 2 (`runtime.native_card_preparation`, default `true`; setting `false` disables deterministic `prepare_confirmed` and `export_process`), and Layer 3 (`runtime.gates_enabled`, default `true`; setting `false` skips automated checks and their feedback, review and repair path). The project Agent runs and repairs tasks. The external evaluator reads the artifacts.
 4. Start with `outputs.json`, `summary.json` and `trajectory_summary.json`. Inspect native cards, banners, LHE, histograms and `trajectory.jsonl` as needed. Report execution, request fidelity, numerical agreement and explanation separately. API input tokens include cache hits. Record reference-computation costs separately from original task costs.
 5. Retrieve shared experience first and persist candidates explicitly after checker 5. Parallel campaigns allocate independent workspaces by process, parameter point or seed. Final analysis waits for its sample.
 
@@ -31,11 +31,17 @@ Passing checks advance the task. Repairable issues return to planning or prepara
 ./.venv/bin/python -I -B scripts/check_deployment.py
 ```
 
-## Benchmark v3 and gate ablation
+## Benchmark v3 and orthogonal defense-layer ablation
 
-The Benchmark v3 (`mg5-pythia8-24-v3`) paired ablation used `deepseek-flash` at `thinking=low` with identical code and matched seeds for each case. Gates on passed 23/24, with 119 automatic check records and 0 silent physics failures. Gates off passed 22/24, with 0 automatic check records, a silently incorrect `ew-4ljj` delivery and a parameter-form pause on `wwz-born`. The gated `ew-os-wwjj` run timed out and reached the poll cap. The two arms collectively cover 24/24 distinct physics passes.
+On frozen pure-English commit `ad2dbbd`, we ran a **5-arm orthogonal ablation** on Benchmark v3 (`mg5-pythia8-24-v3`, 24 cases × 5 arms = 120 trials) using `deepseek-flash`, `thinking=low`, and matched per-case seeds across Layer 1 (structured `parameter_form`), Layer 2 (deterministic native card preparation), and Layer 3 (Gates 1–4):
 
-On the 21 shared-pass cases, gates on used 103 calls and 1,172,427 tokens, compared with 116 calls and 1,344,044 tokens with gates off. Token use fell 12.8% in this subset. The `ew-os-wwjj` timeout and retry raised the gated total across all cases. The pre-refactor comparison `v3_r3_low` (`ef8719a`) passed 23/24 on the same benchmark. [Benchmark v3 report](../experiments/particle_benchmark/README.md)
+- **`full` (L1+L2+L3)**: **21/24** physics pass (18/20 core, 3/4 extended), 2 silent semantic mis-mappings (`ew-ss-emu-vvjj`, `sm-wz-trilepton`), 1 safe pause (`wz-ow-interference`), **129 calls / 1.45M tokens** (lowest cost and fastest 779 s wall time).
+- **`no_l3` (L1+L2)**: **23/24** physics pass (20/20 core, 3/4 extended), 0 silent failures, 1 zero-event crash (`sm-zjj-qcd`), **138 calls / 1.70M tokens** (1.23× `full` on their 20 shared-pass cases).
+- **`no_l1` (L2+L3)**: **18/24** physics pass (16/20 core, 2/4 extended), 1 silent shower duplication (`single-top-tchan-5f`), **4/5 SMEFTsim cases failed** during free-form planning, **613 calls / 7.84M tokens** (4.91× `full` on 16 shared-pass cases).
+- **`no_l2` (L1+L3)**: **11/24** physics pass (8/20 core, 3/4 extended), **10 silent physics failures** (9 `Native SLHA inventory differs` from hand-edited `param_card.dat`), 2 card step-cap failures, **1,021 calls / 21.45M tokens** (14.62× `full` on 11 shared-pass cases).
+- **`none` (-L1-L2-L3)**: **14/24** physics pass (12/20 core, 2/4 extended), **8 silent physics failures** (7 SLHA drift, 1 `qnumbers` corruption), 2 runtime failures, **1,156 calls / 21.27M tokens** (15.29× `full` on 13 shared-pass cases).
+
+The five arms collectively cover **24/24** distinct topologies, showing that L2 carries the largest reliability and cost burden (~15× token savings), L1 is essential for SMEFTsim planning (~5× savings), and L3 further cuts shared-pass cost (−18.6% vs `no_l3`) while leaving semantic request-to-card errors to the default pre-run native card review (`/run`). Historical paired L3 runs (`044288c/b1308c3`: 23/24 on vs 22/24 off) and pre-refactor `v3_r3_low` (`ef8719a`: 23/24) are retained in the archive. [Benchmark v3 report](../experiments/particle_benchmark/README.md)
 
 ## External benchmark and backend verification
 

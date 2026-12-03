@@ -22,7 +22,7 @@ chmod 600 .env.local
 
 通过 `NSBI_MODEL_PROVIDER` 选择模型后端。本地模型使用 `local` 连接 vLLM 或 Ollama 等 OpenAI 兼容服务。Codex、Claude 和 Gemini 订阅分别使用 `codex-cli`、`claude-cli` 和 `gemini-cli`，复用已登录的 CLI。API 支持 `deepseek`（默认）、`openai` 和 `anthropic`。具体设置见 `.env.example`，可写入环境变量或 `.env.local`。
 
-直接输入中文或英文请求，Planner 会提取设置，遇到歧义时可以提问。参数齐全无误时，默认只需在真实卡片复核时确认一次。存在缺项、冲突、校验错误或原生制卡回退时，会打开参数表。`/tasks` 查看任务，`/resume task1` 继续任务，`/quit` 退出。完整请求示例见 [examples/request.txt](examples/request.txt)。
+以英文输入物理请求（所有可交付模块、交互提示、参数表标签、校验报错与审卡清单均采用纯英文运行，便于跨团队维护）。Planner 会提取设置，遇到歧义时可以提问。参数齐全无误时，默认只需在真实卡片复核时确认一次。存在缺项、冲突、校验错误或原生制卡回退时，会打开参数表。`/tasks` 查看任务，`/resume task1` 继续任务，`/quit` 退出。完整请求示例见 [examples/request.txt](examples/request.txt)。
 
 用 `/params [补充说明]` 可先打开参数表。带参数表的 JSON 任务可设置 `runtime.require_parameter_review=true`。`/list` 查看常用参数及来源，`/all` 查看完整表单，`/ufo cHW` 在当前模型中查询系数和默认值。用 `/set process p p > z h` 或 `/set nevents 2000` 修改字段，数组和对象用 JSON，例如 `/set coefficients {"cHW":1}`。`/text <补充说明>` 交给 Planner 提取文字中的设置。遇到冲突可用 `/keep <字段>` 保留手填值，或用 `/use <字段>` 采用文字。表单提示需要确认时，用 `/confirm` 查看完整配置并输入 `yes` 开始制卡。`/back` 保存草稿，之后可用 `/resume taskN` 继续。
 
@@ -68,7 +68,7 @@ chmod 600 .env.local
 
 Python 依赖由 `uv.lock` 锁定。Agent 使用 Python 3.12.12，MadGraph 2.9.27 使用单独的 Python 3.10.12。安装涵盖 SMEFTsim 3.0.2 的十个官方变体，以及维持现有过程默认值的固定参考模型。限定范围的导入兼容层在内存中转换旧 UFO 支持代码，保留模型源文件哈希。
 
-[实验索引](experiments/README.zh-CN.md)收录 Benchmark v3（`mg5-pythia8-24-v3`）门控消融、历史试点与可迁移性检查。[进度](docs/PROGRESS.zh-CN.md)记录最新改动。
+[实验索引](experiments/README.zh-CN.md)收录 Benchmark v3（`mg5-pythia8-24-v3`）五组正交防护层消融（L1/L2/L3）、历史试点与可迁移性检查。[进度](docs/PROGRESS.zh-CN.md)记录最新改动。
 
 本项目未指定许可证。第三方声明只适用于列明的上游材料与依赖，见[来源说明](docs/THIRD_PARTY_NOTICES.zh-CN.md)。
 

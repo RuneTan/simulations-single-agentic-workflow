@@ -2,6 +2,8 @@
 
 [English](PROGRESS.md) · [README](../README.zh-CN.md) · [评述](REVIEW.zh-CN.md)
 
+2026-12-03 — 将全部可交付源码与脚本（`src/`、`scripts/`）统一为纯英文运行并补充英文维护注释，新增 `runtime.native_card_preparation` 开关以支持 L1/L2/L3 三层正交消融（`ad2dbbd`，1,125 项单元测试通过），并完成 Benchmark v3 五组正交消融（120 次盲测，`deepseek-flash`、`thinking=low`、配对种子）：`full` 21/24（1.45M token，129 次调用）、`no_l3` 23/24（1.70M，138 次）、`no_l1` 18/24（7.84M，613 次；4/5 道 SMEFTsim 题失败）、`no_l2` 11/24（21.45M，1,021 次，10 例静默失败）、`none` 14/24（21.27M，1,156 次，8 例静默失败），五组并集覆盖全部 24/24 拓扑。[Benchmark v3 报告](../experiments/particle_benchmark/README.zh-CN.md)
+
 2026-11-28 — 修复组合模型后缀与零截面回退（`ef8719a`），完成模块化重构（`b422711`），并精简为默认单次原生卡片复核，保留参数表回退保护（`044288c`）。Benchmark v3（`mg5-pythia8-24-v3`）低思考强度配对消融中，开启门控通过 23/24、0 例静默物理失败，关闭门控通过 22/24、1 例静默物理失败，通过题目并集覆盖 24/24。已导出配对数据和重构前对照。[Benchmark v3 报告](../experiments/particle_benchmark/README.zh-CN.md)
 
 2026-11-27 — 统一 LLM 后端（本地 OpenAI 兼容服务、商业 API 与订阅 CLI），移除探测器适配层与图像门控（`2a48ec8`），将粒子级默认交付改为经核验的 LHE、HepMC2 和确定性数值汇总（`579a43a`）。补充 Nikhef 可迁移部署、离线审卡计算包与发布导出脚本（`6f581a8`）。

@@ -4,7 +4,7 @@
 
 | 实验 | 问题 | 公开材料 |
 |---|---|---|
-| [Benchmark v3 与门控消融](particle_benchmark/README.zh-CN.md) | 五道自动检查如何影响粒子级物理通过率与 API 用量？ | 配对轮次与重构前对照、逐题数据、来源指纹和两张总览图 |
+| [Benchmark v3 与正交消融](particle_benchmark/README.zh-CN.md) | 结构化参数表（L1）、确定性原生制卡（L2）和自动检查器（L3）如何分别影响粒子级物理通过率与 API 用量？ | 5 组正交消融（120 次试验）、历史配对轮次、逐题数据、来源指纹和两张总览图 |
 | [HEPToolBench](heptoolbench/README.zh-CN.md) | 生成工作流能否交付三个外部 benchmark 用例要求的卡片？ | 原始用例与评分器、API 执行和评分程序、六轮结果 |
 | [UFO 兼容性](ufo_compatibility/README.zh-CN.md) | 十个官方变体能否在 Python 3 下生成小样本？ | 各模型事件数与源文件完整性检查 |
 | [可迁移性](portability/README.zh-CN.md) | 全新下载能否独立安装和运行？ | 发布验证摘要 |

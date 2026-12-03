@@ -22,7 +22,7 @@ chmod 600 .env.local
 
 Set `NSBI_MODEL_PROVIDER` to select a backend. Use `local` for a local model served by vLLM, Ollama or another OpenAI-compatible endpoint. Use `codex-cli`, `claude-cli` or `gemini-cli` with the corresponding signed-in subscription CLI. API providers are `deepseek` (default), `openai` and `anthropic`. The environment and `.env.local` supply the settings shown in `.env.example`.
 
-Enter a request in English or Chinese. The Planner extracts the settings and can ask for clarification. A complete, valid request normally needs one confirmation at native card review. Missing values, conflicts, validation errors or a native card fallback open the parameter form. `/tasks` lists saved tasks, `/resume task1` resumes one, and `/quit` exits. For a fully specified starting request, see [examples/request.txt](examples/request.txt).
+Enter a physics request in English (all deliverable CLI prompts, parameter-form labels, validation messages, and card review checklists run in pure English). The Planner extracts the settings and can ask for clarification. A complete, valid request normally needs one confirmation at native card review. Missing values, conflicts, validation errors or a native card fallback open the parameter form. `/tasks` lists saved tasks, `/resume task1` resumes one, and `/quit` exits. For a fully specified starting request, see [examples/request.txt](examples/request.txt).
 
 Use `/params [request]` to open the form first, or set `runtime.require_parameter_review=true` in a task with a parameter form. Use `/list` or `/all` to view settings and their sources, and `/ufo cHW` to look up a selected UFO input. Edit with commands such as `/set process p p > z h`, `/set nevents 2000`, or `/set coefficients {"cHW":1}`. Use `/text <supplement>` to extract settings from prose. Resolve conflicts with `/keep <field>` or `/use <field>`. When the form requests confirmation, use `/confirm` and enter `yes` to start card preparation. Use `/back` to leave a draft and `/resume taskN` to reopen it.
 
@@ -68,7 +68,7 @@ Installation creates `.venv/`, `.tools/`, `models/` and `backends/`. Execution c
 
 Python dependencies are locked in `uv.lock`. Agent Python is 3.12.12; MadGraph 2.9.27 uses a separate Python 3.10.12. Ten official SMEFTsim 3.0.2 variants are installed, plus the pinned reference collection that preserves existing process-only defaults. A scoped import hook converts legacy UFO support syntax in memory while preserving model source hashes.
 
-The [experiment index](experiments/README.md) covers the Benchmark v3 (`mg5-pythia8-24-v3`) gate ablation, historical pilots and portability checks. [Progress](docs/PROGRESS.md) records the latest release changes.
+The [experiment index](experiments/README.md) covers the Benchmark v3 (`mg5-pythia8-24-v3`) 5-arm orthogonal defense-layer ablation (L1/L2/L3), historical pilots and portability checks. [Progress](docs/PROGRESS.md) records the latest release changes.
 
 No project license is specified. Third-party notices apply to the named upstream material and dependencies; see [attribution](docs/THIRD_PARTY_NOTICES.md).
 

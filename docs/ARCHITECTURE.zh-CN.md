@@ -13,7 +13,7 @@
 | [stages_run.py](../src/nsbi_agent/workflow/stages_run.py) | `await_job → check_sample`。MadGraph 2.9.27 写出 LHE，随后检查样本，并用 banner 复核实际运行配置。粒子级请求还会进入 `shower`，由 Pythia 8.317 生成 HepMC2。 |
 | [stages_deliver.py](../src/nsbi_agent/workflow/stages_deliver.py) | `analyze_deliver → done`。默认粒子级交付会核对 HepMC2 哈希，报告事件计数与 LHE 积分结果。要求起草经验条目的任务可在结束前进入 `experience`。 |
 
-`workflow/graph.py` 注册节点并决定下一步。发现不一致时可以返回负责该项修复的阶段。需要判断的检查结果进入 `dispositions`，需要用户输入时停在 `awaiting_user`。每个节点都会保存任务状态。MadGraph 后台运行期间退出前台后，使用 `./run.sh resume <task.json>` 继续轮询原作业。查证据看工作区的 `checks/`，查下一步看 `state.json`。[状态机](../src/nsbi_agent/workflow/graph.py) · [TaskStore](../src/nsbi_agent/workflow/state.py)
+`workflow/graph.py` 注册节点并决定下一步。三层架构防护支持独立正交开关以便开展消融实验：第一层（结构化 `parameter_form`）、第二层（`runtime.native_card_preparation`，确定性 `prepare_confirmed` 与 `export_process`）以及第三层（`runtime.gates_enabled`，Gate 1–4）。`src/` 与 `scripts/` 下的全部可交付模块均以纯英文运行。发现不一致时可以返回负责该项修复的阶段。需要判断的检查结果进入 `dispositions`，需要用户输入时停在 `awaiting_user`。每个节点都会保存任务状态。MadGraph 后台运行期间退出前台后，使用 `./run.sh resume <task.json>` 继续轮询原作业。查证据看工作区的 `checks/`，查下一步看 `state.json`。[状态机](../src/nsbi_agent/workflow/graph.py) · [TaskStore](../src/nsbi_agent/workflow/state.py)
 
 ## 按问题找源码
 

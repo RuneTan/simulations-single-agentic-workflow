@@ -22,7 +22,7 @@ flowchart LR
 
 1. 日常用 `./run.sh chat`。批跑用 `create_task`、`run_task` 和 `run_resume`。新任务自动分配独立工作区，生成设置和分析设置分别记录。
 2. 退出码 3 表示等待已有作业，恢复时查询同一 `job_id`。退出码 5 表示等待回答，补齐 `user_decisions` 后继续。任务状态、检查点和日志均留在对应任务目录。
-3. 比较实验时固定代码、原始请求和配对预算。`runtime.gates_enabled` 默认 `true`，`false` 用于移除自动检查及其反馈、审阅和修复的消融。任务由项目内 Agent 运行和修复，外部评分器读取产物。
+3. 比较实验时固定代码、原始请求和配对预算。三层架构防护支持独立正交消融：第一层（结构化 `parameter_form`，自由规划时省略）、第二层（`runtime.native_card_preparation` 默认 `true`，设为 `false` 关闭确定性 `prepare_confirmed` 与 `export_process`）和第三层（`runtime.gates_enabled` 默认 `true`，设为 `false` 跳过自动检查及其反馈、审阅和修复）。任务由项目内 Agent 运行和修复，外部评分器读取产物。
 4. 先读 `outputs.json`、`summary.json` 和 `trajectory_summary.json`。按需复读原生卡片、banner、LHE、直方图及 `trajectory.jsonl`。分别报告运行状态、请求符合度、数值和解释。API 的输入 token 已包含缓存命中。复算费用与原任务费用分别统计。
 5. 共享经验先检索，写入前由⑤检查并显式保存。并行运行时按过程、参数点或随机种子划分工作区，最终分析等相应样本就绪。
 
@@ -31,11 +31,17 @@ flowchart LR
 ./.venv/bin/python -I -B scripts/check_deployment.py
 ```
 
-## Benchmark v3 与门控消融
+## Benchmark v3 与正交防护层消融
 
-Benchmark v3（`mg5-pythia8-24-v3`）在 `deepseek-flash`、`thinking=low`、相同代码和逐题匹配种子下运行配对消融。开启门控通过 23/24，记录 119 条自动检查、0 例静默物理失败。关闭门控通过 22/24，记录 0 条自动检查，`ew-4ljj` 静默交付错误样本，`wwz-born` 因缺少表单参数暂停。开启门控的 `ew-os-wwjj` 超时并达到轮询上限。两组通过题目覆盖 24/24。
+在冻结的纯英文代码提交 `ad2dbbd` 上，我们在 Benchmark v3（`mg5-pythia8-24-v3`，24 题 × 5 组 = 120 次试验）上完成了覆盖第一层（结构化 `parameter_form`）、第二层（确定性原生制卡）与第三层（Gate 1–4 检查器）的 **5 组正交消融**（`deepseek-flash`、`thinking=low`、逐题配对种子）：
 
-在双方共同通过的 21 题中，开启门控使用 103 次调用和 1,172,427 token，关闭门控使用 116 次调用和 1,344,044 token。开启门控在此子集节省 12.8% token，全量用量受 `ew-os-wwjj` 超时重试影响。重构前同基准对照 `v3_r3_low`（`ef8719a`）通过 23/24。[Benchmark v3 报告](../experiments/particle_benchmark/README.zh-CN.md)
+- **`full`（L1+L2+L3）**：**21/24** 物理通过（18/20 Core、3/4 Extended），2 例语义映射静默失败（`ew-ss-emu-vvjj`、`sm-wz-trilepton`），1 例安全暂停（`wz-ow-interference`），**129 次调用 / 1.45M token**（五组最低消耗与最快 779 s 墙钟耗时）。
+- **`no_l3`（L1+L2）**：**23/24** 物理通过（20/20 Core、3/4 Extended），0 例静默失败，1 例零事例崩溃（`sm-zjj-qcd`），**138 次调用 / 1.70M token**（20 道共同通过题上为 `full` 的 1.23×）。
+- **`no_l1`（L2+L3）**：**18/24** 物理通过（16/20 Core、2/4 Extended），1 例 shower 重复命令静默失败（`single-top-tchan-5f`），**5 道 SMEFTsim 题中 4 道在自由规划阶段失败**，**613 次调用 / 7.84M token**（16 道共同通过题上为 `full` 的 4.91×）。
+- **`no_l2`（L1+L3）**：**11/24** 物理通过（8/20 Core、3/4 Extended），**10 例静默物理失败**（9 例因手改 `param_card.dat` 触发 `Native SLHA inventory differs`），2 例耗尽 48 步上限，**1,021 次调用 / 21.45M token**（11 道共同通过题上为 `full` 的 14.62×）。
+- **`none`（全关）**：**14/24** 物理通过（12/20 Core、2/4 Extended），**8 例静默物理失败**（7 例 SLHA 漂移、1 例篡改 `qnumbers`），2 例运行失败，**1,156 次调用 / 21.27M token**（13 道共同通过题上为 `full` 的 15.29×）。
+
+五组并集覆盖全部 **24/24** 物理拓扑。结果表明：L2 是可靠性与成本的最大承重柱（节省约 15× token），L1 对 SMEFTsim 规划不可或缺（节省约 5× token），L3 在共同通过题上进一步降低 18.6% 消耗并兜底运行异常，而语义级偏差仍需默认保留的运行前原生审卡（`/run`）。早期仅 L3 配对消融（`044288c/b1308c3`：开 23/24 vs 关 22/24）与重构前基线 `v3_r3_low`（`ef8719a`：23/24）均完整保留在数据档案中。[Benchmark v3 报告](../experiments/particle_benchmark/README.zh-CN.md)
 
 ## 外部 benchmark 和后端验证
 
