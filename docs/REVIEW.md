@@ -31,17 +31,17 @@ Passing checks advance the task. Repairable issues return to planning or prepara
 ./.venv/bin/python -I -B scripts/check_deployment.py
 ```
 
-## Benchmark v3 and orthogonal defense-layer ablation
+## Benchmark v3 and 3-replicate orthogonal defense-layer ablation
 
-On frozen pure-English commit `ad2dbbd`, we ran a **5-arm orthogonal ablation** on Benchmark v3 (`mg5-pythia8-24-v3`, 24 cases × 5 arms = 120 trials) using `deepseek-flash`, `thinking=low`, and matched per-case seeds across Layer 1 (structured `parameter_form`), Layer 2 (deterministic native card preparation), and Layer 3 (Gates 1–4):
+On frozen pure-English source commit `ad2dbbd`, we ran a **5-arm × 3-replicate orthogonal ablation** on Benchmark v3 (`mg5-pythia8-24-v3`, 24 cases × 5 arms × 3 replicates = **360 blind trials**) using `deepseek-flash`, `thinking=low`, and identical matched per-case seeds across Layer 1 (structured `parameter_form`), Layer 2 (deterministic native card preparation), and Layer 3 (Gates 1–4), reporting sample `mean ± 1 SD` (`ddof=1`):
 
-- **`full` (L1+L2+L3)**: **21/24** physics pass (18/20 core, 3/4 extended), 2 silent semantic mis-mappings (`ew-ss-emu-vvjj`, `sm-wz-trilepton`), 1 safe pause (`wz-ow-interference`), **129 calls / 1.45M tokens** (lowest cost and fastest 779 s wall time).
-- **`no_l3` (L1+L2)**: **23/24** physics pass (20/20 core, 3/4 extended), 0 silent failures, 1 zero-event crash (`sm-zjj-qcd`), **138 calls / 1.70M tokens** (1.23× `full` on their 20 shared-pass cases).
-- **`no_l1` (L2+L3)**: **18/24** physics pass (16/20 core, 2/4 extended), 1 silent shower duplication (`single-top-tchan-5f`), **4/5 SMEFTsim cases failed** during free-form planning, **613 calls / 7.84M tokens** (4.91× `full` on 16 shared-pass cases).
-- **`no_l2` (L1+L3)**: **11/24** physics pass (8/20 core, 3/4 extended), **10 silent physics failures** (9 `Native SLHA inventory differs` from hand-edited `param_card.dat`), 2 card step-cap failures, **1,021 calls / 21.45M tokens** (14.62× `full` on 11 shared-pass cases).
-- **`none` (-L1-L2-L3)**: **14/24** physics pass (12/20 core, 2/4 extended), **8 silent physics failures** (7 SLHA drift, 1 `qnumbers` corruption), 2 runtime failures, **1,156 calls / 21.27M tokens** (15.29× `full` on 13 shared-pass cases).
+- **`full` (L1+L2+L3)**: **21.67 ± 1.15/24** (90.3 ± 4.8%; reps 21, 21, 23), **0.00 ± 0.00** runtime failures, 1.33 ± 1.53 conservative pauses, 1.00 ± 1.00 silent failures, **141.0 ± 18.2 calls / 1.77 ± 0.41M tokens**, 17/24 3-of-3 consistency (24/24 union).
+- **`no_l3` (L1+L2)**: **23.33 ± 0.58/24** (97.2 ± 2.4%; reps 23, 23, 24), **0.00 ± 0.00** silent failures, **117.0 ± 22.6 calls / 1.35 ± 0.34M tokens** (shared-pass ratio `0.84 ± 0.38×` vs `full`), 22/24 3-of-3 consistency (24/24 union).
+- **`no_l1` (L2+L3)**: **19.67 ± 1.53/24** (81.9 ± 6.4%; reps 18, 21, 20), 0.67 ± 0.58 silent failures, 3.33 ± 0.58 explicit runtime failures (mostly step-cap exhaustions on SMEFTsim tasks), `13.3 ± 3.1` L3 stage repairs/run, **681.7 ± 59.8 calls / 9.83 ± 1.76M tokens** (**4.86 ± 0.32×** `full`), 13/24 3-of-3 consistency.
+- **`no_l2` (L1+L3)**: **11.67 ± 3.06/24** (48.6 ± 12.7%; reps 11, 15, 9), **8.67 ± 3.21 silent failures** (24/37 non-passes from SLHA inventory drift on hand-edited `param_card.dat`), **1,087.0 ± 58.2 calls / 22.28 ± 0.75M tokens** (**12.77 ± 3.75×** `full`), only **2/24** 3-of-3 consistency.
+- **`none` (-L1-L2-L3)**: **11.67 ± 2.52/24** (48.6 ± 10.5%; reps 14, 9, 12), **10.33 ± 2.52 silent failures** (28/37 non-passes from SLHA drift), **1,221.7 ± 57.0 calls / 22.25 ± 0.87M tokens** (**17.35 ± 1.84×** `full`), only **3/24** 3-of-3 consistency.
 
-The five arms collectively cover **24/24** distinct topologies, showing that L2 carries the largest reliability and cost burden (~15× token savings), L1 is essential for SMEFTsim planning (~5× savings), and L3 further cuts shared-pass cost (−18.6% vs `no_l3`) while leaving semantic request-to-card errors to the default pre-run native card review (`/run`). Historical paired L3 runs (`044288c/b1308c3`: 23/24 on vs 22/24 off) and pre-refactor `v3_r3_low` (`ef8719a`: 23/24) are retained in the archive. [Benchmark v3 report](../experiments/particle_benchmark/README.md)
+Across 360 trials, L2 is overwhelmingly the primary fidelity and efficiency pillar (~13–17× token savings, +42 percentage points pass rate), L1 delivers a rock-solid ~5× token reduction and prevents SMEFTsim step exhaustion, and L3 provides active rescue when L1 is absent (`13.3 ± 3.1` repairs/run) plus zero runtime crashes and full auditability (`115.0 ± 6.6` checks/run) in `full`, while the remaining semantic mis-mappings at `thinking=low` motivate retaining the default pre-run native card review (`/run`). Historical single-replicate L3 runs (`044288c/b1308c3`) and pre-refactor `v3_r3_low` (`ef8719a`) remain archived. [Benchmark v3 report](../experiments/particle_benchmark/README.md)
 
 ## External benchmark and backend verification
 

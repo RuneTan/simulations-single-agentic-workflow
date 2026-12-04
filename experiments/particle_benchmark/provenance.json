@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-03",
+  "updated_at": "2026-12-04",
   "benchmarks": {
     "v3": {
       "version": "mg5-pythia8-24-v3",
@@ -21,6 +21,17 @@
         "v3_ortho_no_l1": "6c6803554d0f850275333b136dc73d45a5ed848f94a939a3601fe83ce98cdfc6",
         "v3_ortho_no_l2": "08c37071b63291efe42cfa68250c386b3cbdfc42540d75b35c17f31be22613e0",
         "v3_ortho_none": "c939d01cb15967e941736ac19812dc99fd26361c824000d45ab344fc97de9dc4",
+        "v3_ortho_rep2_full": "99111901c047ae424ffde884940619f46dc9d12b5a6eb716babdee798e832d08",
+        "v3_ortho_rep2_no_l3": "d8e00fba235ddb8481d969bc2b9fbe1106c158afc6302fb364b2c5fdc93d9beb",
+        "v3_ortho_rep2_no_l1": "0e2ce369aac5512ebcdffd8e4fb378ad287b58bb615d7a2f3b5bc39141e36908",
+        "v3_ortho_rep2_no_l2": "7f2e27f1a56afdab1aa8c768b5e52cd0a81b86aa7b73e181a5cea31b768ef3cc",
+        "v3_ortho_rep2_none": "43621111acff4e164f698e12fd98b4b5c9a665791151fe72e19ec4dc34a9596e",
+        "v3_ortho_rep3_full": "4e0bfe0cbe4765d9741b4e2dee3b6df17fc0af301b6311574ee51a433f994a50",
+        "v3_ortho_rep3_no_l3": "88295595fb352de57e5ec3a3b298bbb7c0a4c03e7ea557bffc433f915c3805af",
+        "v3_ortho_rep3_no_l1": "adf3362c5874903230f48fcf0cbfd3b32834c3d244c2e19cb8d045f7764a474d",
+        "v3_ortho_rep3_no_l2": "e3a84457a53780a56f331f3a5c248144941e0a87dd15e721990f73c61cd4174f",
+        "v3_ortho_rep3_none": "880635d84fe3e8bd7f645cc954f68dcf167beefc8ea0fcddeef0e8c205d8270c",
+        "v3_ortho_3rep_report": "9e81e56955b679ec0a7b19b018447ba29aa06d06c1d5d803fb40614af9bdccdc",
         "v3_ablation_low_on": "35bfcb3caef0ab094bc617b0e8834405fd14371d66b45e2c1ff036fb1137e3ff",
         "v3_ablation_low_off": "c43422aff09b176b48ef7949523e6ebece071b8e62746330e435bd5ce552123f",
         "v3_r3_low": "f6e2a22213695f0e376f3d0f9bb7cd44adc0c843091ff92cac4e86ddce37b43b"
