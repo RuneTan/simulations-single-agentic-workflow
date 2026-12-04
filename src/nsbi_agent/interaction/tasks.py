@@ -16,7 +16,7 @@ def _task_root(root: Path | None) -> Path:
 
 
 def create_task(user_request: str, root: Path | None = None, *, runtime: dict | None = None,
-                parameter_form: bool = False) -> Path:
+                parameter_form: bool = False, initial_values: dict | None = None) -> Path:
     """Reserve the next number with mkdir, then write taskN/taskN.json."""
     if not user_request.strip() and not parameter_form:
         raise ValueError('Please enter a simulation request.')
@@ -38,7 +38,7 @@ def create_task(user_request: str, root: Path | None = None, *, runtime: dict | 
     if runtime is not None:
         payload['runtime'] = dict(runtime)
     if parameter_form:
-        payload['parameter_form'] = {'values': {}, 'kept': {}}
+        payload['parameter_form'] = {'values': dict(initial_values or {}), 'kept': {}}
     _write_json(path, payload)
     return path
 

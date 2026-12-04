@@ -14,7 +14,7 @@ The terminal turns free-text requests into tasks and collects user input during 
 
 ## Entry points
 
-From the repository root, run `./run.sh chat`. Use `/help` for terminal commands and `/params` to request parameter review.
+From the repository root, run `./run.sh chat`. Interactive TTY sessions start with a UFO model selector (`sm` or official SMEFTsim 3.0.2 flavour × EW scheme × restriction); use `/model` to switch anytime, `/help` for terminal commands, and `/params` to request parameter review.
 
 The task runner handles persisted execution state.
 

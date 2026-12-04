@@ -1282,3 +1282,65 @@ def test_empty_explicit_setting_cannot_fall_back_to_the_card_template(parameter_
     assert review['errors']
     assert review['values'][field] is None
     assert not cards
+
+
+def test_terminal_model_wizard_preselects_official_smeftsim(tmp_path):
+    captured = []
+    messages = []
+
+    def run(path):
+        captured.append(payload(path))
+        return {'exit_code': 0, 'status': 'completed', 'task_id': 'task1', 'workspace': str(Path(path).parent)}
+
+    # 2=Official SMEFTsim, 3=top flavour, 2=alphaScheme, 1=massless restriction
+    entries = ['2', '3', '2', '1', 'Generate top pair with cHG=1', '/quit']
+    assert terminal.run_chat(
+        tasks_root=tmp_path, input_fn=reader(entries), output_fn=messages.append,
+        run_fn=run, resume_fn=lambda _: pytest.fail('Unexpected resume'), select_model=True,
+    ) == 0
+    assert len(captured) == 1
+    values = captured[0]['parameter_form']['values']
+    assert values == {
+        'simulation.model.collection': 'official',
+        'simulation.model.model_id': 'SMEFTsim_top_alphaScheme_UFO',
+        'simulation.model.version': '3.0.2',
+        'simulation.model.basis': 'Warsaw',
+        'simulation.model.flavour_scheme': 'top',
+        'simulation.model.ew_input_scheme': 'alphaScheme',
+        'simulation.model.restriction': 'massless',
+    }
+    assert any('SMEFTsim_top_alphaScheme_UFO' in m for m in messages)
+
+
+def test_terminal_model_wizard_builtin_sm_and_mid_session_switch(tmp_path):
+    captured = []
+
+    def run(path):
+        captured.append(payload(path))
+        return {'exit_code': 0, 'status': 'completed', 'task_id': Path(path).parent.name,
+                'workspace': str(Path(path).parent)}
+
+    # Startup: 1=Built-in SM, 1=no_b_mass -> task1 -> /model -> 3=Auto-detect -> task2 -> /quit
+    entries = ['1', '1', 'Generate Drell-Yan dielectrons', '/model', '3', 'Generate another run', '/quit']
+    assert terminal.run_chat(
+        tasks_root=tmp_path, input_fn=reader(entries), output_fn=lambda _: None,
+        run_fn=run, resume_fn=lambda _: pytest.fail('Unexpected resume'), select_model=True,
+    ) == 0
+    assert len(captured) == 2
+    assert captured[0]['parameter_form']['values'] == {
+        'simulation.model.collection': 'builtin',
+        'simulation.model.model_id': 'sm',
+        'simulation.model.version': '2.9.27',
+        'simulation.model.restriction': 'no_b_mass',
+    }
+    assert captured[1]['parameter_form']['values'] == {}
+
+
+def test_terminal_model_wizard_quit_exits_cleanly(tmp_path):
+    messages = []
+    assert terminal.run_chat(
+        tasks_root=tmp_path, input_fn=reader(['/quit']), output_fn=messages.append,
+        run_fn=lambda _: pytest.fail('No task should start'), select_model=True,
+    ) == 0
+    assert list(tmp_path.iterdir()) == []
+    assert any('Exited interactive task console.' in m for m in messages)
