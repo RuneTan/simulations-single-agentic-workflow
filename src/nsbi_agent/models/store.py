@@ -16,6 +16,11 @@ class ModelStoreError(ValueError):
         self.code = code
 
 
+def _is_bytecode_cache(relative: Path) -> bool:
+    """Identify Python bytecode cache artifacts that do not belong to UFO source files."""
+    return '__pycache__' in relative.parts or relative.suffix in {'.pyc', '.pyo'}
+
+
 def owned_path(base: Path, relative: str) -> Path:
     """Resolve a store-relative path after rejecting traversal, symlinks, and escapes from the base."""
     if not isinstance(relative, str) or not relative or Path(relative).is_absolute() or '..' in Path(relative).parts:
@@ -82,8 +87,13 @@ def inspect_local_model(model_id: str, version: str, catalog_sources: dict | Non
         for path in ufo.rglob('*'):
             if path.is_symlink():
                 raise ModelStoreError('UNSAFE_MODEL_PATH', str(path))
-        # Extra files would escape the manifest even when all registered digests match.
-        actual = {str(p.relative_to(ufo)) for p in ufo.rglob('*') if p.is_file()}
+        # Extra source/data files would escape the manifest even when all registered digests match;
+        # ignore transient Python bytecode caches (__pycache__/*.pyc) while keeping strict SHA-256 checks on all sources.
+        actual = {
+            str(p.relative_to(ufo))
+            for p in ufo.rglob('*')
+            if p.is_file() and not _is_bytecode_cache(p.relative_to(ufo))
+        }
         if actual != set(files):
             raise ModelStoreError('MODEL_FILE_SET_MISMATCH', str(sorted(actual ^ set(files))))
         if (ufo / 'version.info').read_text().strip() != 'tag: v' + version:

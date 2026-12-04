@@ -297,17 +297,36 @@ def _normalize_model_restriction(fields):
     return normalized
 
 
+def _all_final_state_frame(raw_process):
+    """Resolve symbolic 'all_final_state' me_frame even when the process includes define lines or multiple channels."""
+    legs = external_legs(raw_process)
+    if legs is not None:
+        start = len(legs[0]) + 1
+        return list(range(start, start + len(legs[1])))
+    channels = process_channels(raw_process)
+    if not channels:
+        return None
+    shapes = set()
+    for channel in channels:
+        ch_legs = external_legs(channel)
+        if ch_legs is None:
+            return None
+        shapes.add((len(ch_legs[0]), len(ch_legs[1])))
+    if len(shapes) != 1:
+        return None
+    n_in, n_out = shapes.pop()
+    return list(range(n_in + 1, n_in + 1 + n_out))
+
+
 def build_review(entered, extracted, kept, seed, *, check_physics=True, include_reference_inputs=False,
                  user_statements=(), inherited_orders=()):
     """Merge explicit values before resolving defaults and missing choices."""
     entered = _normalize_model_restriction(_with_dimensionless_cut_units(entered))
     extracted = _normalize_model_restriction(_with_dimensionless_cut_units(extracted))
     if 'all_final_state' in (entered.get('production.me_frame'), extracted.get('production.me_frame')):
-        legs = external_legs(entered.get('simulation.process', extracted.get('simulation.process')))
+        frame = _all_final_state_frame(entered.get('simulation.process', extracted.get('simulation.process')))
         # Resolve symbolic frames before comparing a manual list with text extraction.
-        if legs is not None:
-            start = len(legs[0]) + 1
-            frame = list(range(start, start + len(legs[1])))
+        if frame is not None:
             entered, extracted = entered.copy(), extracted.copy()
             for fields in (entered, extracted):
                 if fields.get('production.me_frame') == 'all_final_state':

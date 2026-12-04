@@ -55,7 +55,16 @@ def restriction_rows(catalog, restriction):
     local = inspect_local_model(model['model_id'], model['version'], registry_name='official_registry.json')
     filename = f'restrict_{restriction}.dat'
     if filename not in local['files']:
-        raise CatalogError('UNSUPPORTED_RESTRICTION', restriction)
+        installed = sorted(
+            f.removeprefix('restrict_').removesuffix('.dat')
+            for f in local['files'] if f.startswith('restrict_') and f.endswith('.dat')
+        )
+        installed.append('full')
+        raise CatalogError(
+            'UNSUPPORTED_RESTRICTION',
+            f"Unknown restriction {restriction!r} for {model['model_id']}; "
+            f"choose one of: {', '.join(installed)}",
+        )
     return parse_lha((Path(local['ufo_path']) / filename).read_text())
 
 

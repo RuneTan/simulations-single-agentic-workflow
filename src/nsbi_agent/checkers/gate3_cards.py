@@ -40,6 +40,95 @@ def matches_sm_top_pair_scope(spec):
             and not spec['reweighting'])
 
 
+def _parse_qnumbers(text: str) -> dict[int, dict[int, int | float]]:
+    """Parse SLHA BLOCK QNUMBERS <pdg> sections into {pdg: {index: value}}."""
+    result: dict[int, dict[int, int | float]] = {}
+    current: int | None = None
+    for raw_line in text.splitlines():
+        body = raw_line.split('#', 1)[0].strip()
+        if not body:
+            continue
+        fields = body.split()
+        head = fields[0].upper()
+        if head == 'BLOCK':
+            if len(fields) >= 3 and fields[1].upper() == 'QNUMBERS':
+                try:
+                    current = int(fields[2])
+                    result.setdefault(current, {})
+                except ValueError:
+                    current = None
+            else:
+                current = None
+        elif head == 'DECAY':
+            current = None
+        elif current is not None and len(fields) >= 2:
+            try:
+                key = int(fields[0])
+                raw_val = fields[1].lower().replace('d', 'e')
+                num = float(raw_val)
+                result[current][key] = int(num) if num.is_integer() else num
+            except ValueError:
+                continue
+    return result
+
+
+def check_native_slha_inventory(report, param_card_path: str, actual_text: str, actual_lha: dict,
+                                *, banner_path: str | None = None) -> None:
+    """Verify that param_card.dat preserves the exact SLHA coordinate and QNUMBERS inventory of param_card_default.dat."""
+    candidates = [Path(param_card_path).with_name('param_card_default.dat')]
+    if banner_path:
+        events_dir = Path(banner_path).parent.parent
+        if events_dir.name == 'Events':
+            candidates.append(events_dir.parent / 'Cards' / 'param_card_default.dat')
+    default_path = next(
+        (cand for cand in candidates
+         if cand.is_file() and not cand.is_symlink() and cand.resolve() != Path(param_card_path).resolve()),
+        None,
+    )
+    if default_path is None:
+        return
+    try:
+        default_text, _ = read_file(str(default_path))
+        default_lha = parse_lha(default_text)
+    except (OSError, ValueError, UnsupportedSyntax):
+        return
+    added = sorted(actual_lha.keys() - default_lha.keys())
+    missing = sorted(default_lha.keys() - actual_lha.keys())
+    inventory_ok = not (added or missing)
+    inventory_detail = (
+        'matches param_card_default.dat'
+        if inventory_ok
+        else {
+            'added': [f'{block} {list(code)}' for block, code in added[:12]],
+            'missing': [f'{block} {list(code)}' for block, code in missing[:12]],
+        }
+    )
+    report.check(
+        'param_card.native_slha_inventory',
+        inventory_ok,
+        'exact SLHA block/coordinate inventory of Cards/param_card_default.dat '
+        '(copy param_card_default.dat and edit only existing numeric values in place; '
+        'do not add, remove, or rewrite SLHA blocks or restricted zero entries)',
+        inventory_detail,
+        'SLHA_INVENTORY_MISMATCH',
+    )
+    actual_qn = _parse_qnumbers(actual_text)
+    default_qn = _parse_qnumbers(default_text)
+    qn_ok = actual_qn == default_qn
+    qn_detail = (
+        'unchanged'
+        if qn_ok
+        else {'changed_pdgs': sorted(k for k in (actual_qn.keys() | default_qn.keys()) if actual_qn.get(k) != default_qn.get(k))}
+    )
+    report.check(
+        'param_card.qnumbers',
+        qn_ok,
+        'unchanged native QNUMBERS blocks from Cards/param_card_default.dat',
+        qn_detail,
+        'QNUMBERS_MISMATCH',
+    )
+
+
 def check_extra_parameter_rows(report, actual_lha, actual, parameters, restriction_rows, verified_ufo,
                                *, sm_top_pair=False, builtin_sm=False):
     known = {(row['block'], tuple(row['code'])) for row in parameters.values()}
@@ -126,6 +215,10 @@ def validate_cards(request: CardValidationRequest):
         restriction, source_verified = check_model_source(report, imports, local, evidence, requested_restriction)
         restriction_rows = parse_lha(restriction) if restriction else {}
         actual_lha = parse_lha(texts['param_card'])
+        check_native_slha_inventory(
+            report, request.artifacts.param_card, texts['param_card'], actual_lha,
+            banner_path=request.artifacts.banner if request.phase == 'run_record' else None,
+        )
         actual = {name: actual_lha[(row['block'], tuple(row['code']))] for name, row in catalog['parameters'].items()
                   if (row['block'], tuple(row['code'])) in actual_lha}
         expected = {**prepared.data['sm_inputs'], **prepared.data['baseline']['coefficients'],

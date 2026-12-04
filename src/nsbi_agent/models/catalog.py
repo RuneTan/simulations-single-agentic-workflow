@@ -82,7 +82,15 @@ def builtin_restriction_rows(catalog, restriction):
     # The verified manifest must cover the card before its values enter the reference inputs.
     filename = 'restrict_' + ('default' if restriction is None else restriction) + '.dat'
     if filename not in local['files']:
-        raise CatalogError('UNSUPPORTED_RESTRICTION', restriction)
+        installed = sorted(
+            f.removeprefix('restrict_').removesuffix('.dat')
+            for f in local['files'] if f.startswith('restrict_') and f.endswith('.dat')
+        )
+        raise CatalogError(
+            'UNSUPPORTED_RESTRICTION',
+            f"Unknown restriction {restriction!r} for {catalog['model']['model_id']}; "
+            f"choose one of: {', '.join(installed)}",
+        )
     return parse_lha(owned_path(Path(local['ufo_path']), filename).read_text())
 
 
