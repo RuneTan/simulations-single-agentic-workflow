@@ -1,364 +1,364 @@
 round,replicate,profile,l1,l2,l3,case_id,tier,candidate_events,hard_seed,shower_seed,status,exit_code,plot_mode,hard_pass,shower_pass,fiducial_pass,physics_pass,selected_events,xsec_pb,elapsed_s,calls,prompt_tokens,prompt_cache_hit_tokens,completion_tokens,total_tokens,check_records,param_repairs,stage_repairs,failure_reason
-v3_ortho_full,1,full,True,True,True,single-top-tchan-5f,core,5000,477584,281209,completed,0,hepmc_only,True,True,True,True,3149,19.6473,133.88,7,64408,50816,11766,76174,5,1,0,
-v3_ortho_full,1,full,True,True,True,ew-os-wwjj,core,5000,477601,281222,completed,0,hepmc_only,True,True,True,True,4218,0.019018517999999998,512.15,10,115032,86912,17974,133006,5,1,0,
-v3_ortho_full,1,full,True,True,True,ew-wzjj,core,5000,477618,281235,completed,0,hepmc_only,True,True,True,True,3992,0.004437658,387.23,4,31392,24064,12425,43817,5,1,0,
-v3_ortho_full,1,full,True,True,True,ew-4ljj,core,5000,477635,281248,completed,0,hepmc_only,True,True,True,True,4167,8.097111e-05,396.56,4,28986,21504,10288,39274,5,1,0,
-v3_ortho_full,1,full,True,True,True,vbf-h-tautau,core,16000,477652,281261,completed,0,hepmc_only,True,True,True,True,1957,0.086465,275.77,7,67042,53504,11549,78591,5,1,0,
-v3_ortho_full,1,full,True,True,True,ew-ss-emu-vvjj,core,5000,477669,281274,completed,0,hepmc_only,False,False,False,False,,,251.5,4,38281,30592,6877,45158,5,0,0,"Run card ptl: expected 7, got 0.0"
-v3_ortho_full,1,full,True,True,True,boosted-zbb,core,10000,477686,281287,completed,0,hepmc_only,True,True,True,True,2286,2.905516,177.0,4,38436,31232,7102,45538,5,0,0,
-v3_ortho_full,1,full,True,True,True,w-charm-charge,core,16000,477703,281300,completed,0,hepmc_only,True,True,True,True,1866,623.341,298.7,11,120530,86912,18046,138576,5,1,0,
-v3_ortho_full,1,full,True,True,True,tthh-4gamma,core,5000,477720,281313,completed,0,hepmc_only,True,True,True,True,3663,0.0007068094,130.97,7,60641,49280,8450,69091,5,1,0,
-v3_ortho_full,1,full,True,True,True,sm-ttbar,core,8000,477737,281326,completed,0,hepmc_only,True,True,True,True,2141,37.3798,149.84,3,24991,20864,5392,30383,5,0,0,
-v3_ortho_full,1,full,True,True,True,sm-wz-trilepton,core,5000,477754,281339,completed,0,hepmc_only,False,False,False,False,,,178.37,7,70194,60672,19030,89224,5,1,0,"Incorrect production/decay channels, orders or exclusions"
-v3_ortho_full,1,full,True,True,True,wz-mixed-helicity,core,5000,477771,281352,completed,0,hepmc_only,True,True,True,True,1896,0.0003421759,180.59,6,57472,49024,15364,72836,5,1,0,
-v3_ortho_full,1,full,True,True,True,sm-ww-decays,core,5000,477788,281365,completed,0,hepmc_only,True,True,True,True,2805,0.5497847,100.79,2,16094,13184,5870,21964,5,0,0,
-v3_ortho_full,1,full,True,True,True,eft-zh-combined,core,5000,477805,281378,completed,0,hepmc_only,True,True,True,True,3134,0.02169549,104.56,4,28992,22016,9925,38917,5,1,0,
-v3_ortho_full,1,full,True,True,True,charged-wh-eft,core,5000,477822,281391,completed,0,hepmc_only,True,True,True,True,2695,0.1182173,115.76,9,84658,69504,11626,96284,5,1,0,
-v3_ortho_full,1,full,True,True,True,qg-dijet,core,10000,477839,281404,completed,0,hepmc_only,True,True,True,True,2203,6959134.0,212.59,6,57461,43392,16224,73685,5,1,0,
-v3_ortho_full,1,full,True,True,True,wwz-born,core,5000,477856,281417,completed,0,hepmc_only,True,True,True,True,4069,0.0005409725,201.08,5,37462,28672,10469,47931,5,1,0,
-v3_ortho_full,1,full,True,True,True,direct-photon-jet,core,10000,477873,281430,completed,0,hepmc_only,True,True,True,True,2194,7687.9,189.92,6,56733,46848,13942,70675,5,1,0,
-v3_ortho_full,1,full,True,True,True,sm-dilepton-cut,core,5000,477890,281443,completed,0,hepmc_only,True,True,True,True,5000,1630.32,86.47,3,23704,22016,4761,28465,5,0,0,
-v3_ortho_full,1,full,True,True,True,invisible-z-recoil,core,5000,477907,281456,completed,0,hepmc_only,True,True,True,True,1833,304.704,129.92,5,40783,31744,12248,53031,5,1,0,
-v3_ortho_full,1,full,True,True,True,top-chromodipole,extended,5000,477924,281469,completed,0,hepmc_only,True,True,True,True,4777,6.05399,105.96,2,15671,12928,6311,21982,5,0,0,
-v3_ortho_full,1,full,True,True,True,wz-ow-interference,extended,10000,477941,281482,awaiting_user,5,,False,False,False,False,,,72.79,6,49255,40064,13332,62587,1,1,0,Paused at parameter review: model selection: default
-v3_ortho_full,1,full,True,True,True,vbf-h-cpodd,extended,10000,477958,281495,completed,0,hepmc_only,True,True,True,True,4651,0.12808266000000001,157.12,2,12073,9600,7504,19577,5,0,0,
-v3_ortho_full,1,full,True,True,True,sm-zjj-qcd,extended,5000,477975,281508,completed,0,hepmc_only,True,True,True,True,4501,77.91411,147.96,5,38624,30592,12101,50725,5,1,0,
-v3_ortho_no_l3,1,no_l3,True,True,False,single-top-tchan-5f,core,5000,477584,281209,completed,0,hepmc_only,True,True,True,True,3149,19.6473,139.38,6,55137,45952,12758,67895,0,1,0,
-v3_ortho_no_l3,1,no_l3,True,True,False,ew-os-wwjj,core,5000,477601,281222,completed,0,hepmc_only,True,True,True,True,4255,0.019018358,485.55,6,49817,42624,12428,62245,0,1,0,
-v3_ortho_no_l3,1,no_l3,True,True,False,ew-wzjj,core,5000,477618,281235,completed,0,hepmc_only,True,True,True,True,3992,0.004437658,347.01,2,15675,14976,5684,21359,0,0,0,
-v3_ortho_no_l3,1,no_l3,True,True,False,ew-4ljj,core,5000,477635,281248,completed,0,hepmc_only,True,True,True,True,4167,8.097111e-05,427.19,10,107003,91392,16429,123432,0,1,0,
-v3_ortho_no_l3,1,no_l3,True,True,False,vbf-h-tautau,core,16000,477652,281261,completed,0,hepmc_only,True,True,True,True,1957,0.086465,255.69,4,40913,35712,8132,49045,0,0,0,
-v3_ortho_no_l3,1,no_l3,True,True,False,ew-ss-emu-vvjj,core,5000,477669,281274,completed,0,hepmc_only,True,True,True,True,3796,0.001977549,402.07,2,11793,11392,7684,19477,0,0,0,
-v3_ortho_no_l3,1,no_l3,True,True,False,boosted-zbb,core,10000,477686,281287,completed,0,hepmc_only,True,True,True,True,2286,2.905516,176.4,2,11715,11264,6949,18664,0,0,0,
-v3_ortho_no_l3,1,no_l3,True,True,False,w-charm-charge,core,16000,477703,281300,completed,0,hepmc_only,True,True,True,True,1866,623.341,250.49,5,45678,38272,10498,56176,0,1,0,
-v3_ortho_no_l3,1,no_l3,True,True,False,tthh-4gamma,core,5000,477720,281313,completed,0,hepmc_only,True,True,True,True,3663,0.0007068094,112.16,3,25120,23296,5616,30736,0,0,0,
-v3_ortho_no_l3,1,no_l3,True,True,False,sm-ttbar,core,8000,477737,281326,completed,0,hepmc_only,True,True,True,True,2141,37.3798,154.28,3,28159,23808,6574,34733,0,0,0,
-v3_ortho_no_l3,1,no_l3,True,True,False,sm-wz-trilepton,core,5000,477754,281339,completed,0,hepmc_only,True,True,True,True,3380,0.000165435,172.66,7,75611,64384,18912,94523,0,1,0,
-v3_ortho_no_l3,1,no_l3,True,True,False,wz-mixed-helicity,core,5000,477771,281352,completed,0,hepmc_only,True,True,True,True,1896,0.0003421759,146.55,2,11867,11520,6952,18819,0,0,0,
-v3_ortho_no_l3,1,no_l3,True,True,False,sm-ww-decays,core,5000,477788,281365,completed,0,hepmc_only,True,True,True,True,2805,0.5497847,100.72,4,35455,29824,5811,41266,0,0,0,
-v3_ortho_no_l3,1,no_l3,True,True,False,eft-zh-combined,core,5000,477805,281378,completed,0,hepmc_only,True,True,True,True,3134,0.02169549,126.63,6,59067,48512,13196,72263,0,1,0,
-v3_ortho_no_l3,1,no_l3,True,True,False,charged-wh-eft,core,5000,477822,281391,completed,0,hepmc_only,True,True,True,True,2695,0.1182173,107.05,4,28921,26109,10616,39537,0,1,0,
-v3_ortho_no_l3,1,no_l3,True,True,False,qg-dijet,core,10000,477839,281404,completed,0,hepmc_only,True,True,True,True,2203,6959134.0,162.15,2,11673,11264,6987,18660,0,0,0,
-v3_ortho_no_l3,1,no_l3,True,True,False,wwz-born,core,5000,477856,281417,completed,0,hepmc_only,True,True,True,True,4069,0.0005409725,203.39,5,47745,42240,12354,60099,0,1,0,
-v3_ortho_no_l3,1,no_l3,True,True,False,direct-photon-jet,core,10000,477873,281430,completed,0,hepmc_only,True,True,True,True,2194,7687.9,162.4,5,43018,37760,9739,52757,0,1,0,
-v3_ortho_no_l3,1,no_l3,True,True,False,sm-dilepton-cut,core,5000,477890,281443,completed,0,hepmc_only,True,True,True,True,5000,1630.32,109.5,5,39068,32896,10440,49508,0,1,0,
-v3_ortho_no_l3,1,no_l3,True,True,False,invisible-z-recoil,core,5000,477907,281456,completed,0,hepmc_only,True,True,True,True,1833,304.704,240.6,35,507593,445696,33486,541079,0,1,0,
-v3_ortho_no_l3,1,no_l3,True,True,False,top-chromodipole,extended,5000,477924,281469,completed,0,hepmc_only,True,True,True,True,4777,6.05399,146.66,8,80041,64768,15307,95348,0,1,0,
-v3_ortho_no_l3,1,no_l3,True,True,False,wz-ow-interference,extended,10000,477941,281482,completed,0,hepmc_only,True,True,True,True,10000,-0.00014815871,204.69,4,39952,36480,9287,49239,0,0,0,
-v3_ortho_no_l3,1,no_l3,True,True,False,vbf-h-cpodd,extended,10000,477958,281495,completed,0,hepmc_only,True,True,True,True,4651,0.12808266000000001,150.28,2,12073,11648,7910,19983,0,0,0,
-v3_ortho_no_l3,1,no_l3,True,True,False,sm-zjj-qcd,extended,5000,477975,281508,failed,1,,False,False,False,False,,,294.02,6,49679,43776,12016,61695,0,1,0,"ValueError: Expected 5000 actual LHE records, found 0"
-v3_ortho_no_l1,1,no_l1,False,True,True,single-top-tchan-5f,core,5000,477584,281209,completed,0,hepmc_only,True,False,False,False,,19.6473,101.11,5,31431,27264,8398,39829,5,0,0,Wrong executed Pythia card
-v3_ortho_no_l1,1,no_l1,False,True,True,ew-os-wwjj,core,5000,477601,281222,completed,0,hepmc_only,True,True,True,True,4218,0.019018517999999998,475.35,31,338146,291328,15114,353260,6,0,1,
-v3_ortho_no_l1,1,no_l1,False,True,True,ew-wzjj,core,5000,477618,281235,completed,0,hepmc_only,True,True,True,True,3992,0.004437658,368.67,18,228324,169344,13255,241579,5,0,0,
-v3_ortho_no_l1,1,no_l1,False,True,True,ew-4ljj,core,5000,477635,281248,completed,0,hepmc_only,True,True,True,True,4167,8.097111e-05,387.43,18,189454,159872,13222,202676,6,0,1,
-v3_ortho_no_l1,1,no_l1,False,True,True,vbf-h-tautau,core,16000,477652,281261,completed,0,hepmc_only,True,True,True,True,1957,0.086465,253.53,17,178298,146688,9014,187312,5,0,0,
-v3_ortho_no_l1,1,no_l1,False,True,True,ew-ss-emu-vvjj,core,5000,477669,281274,completed,0,hepmc_only,True,True,True,True,3860,0.001977549,401.04,24,253591,207104,12032,265623,6,0,1,
-v3_ortho_no_l1,1,no_l1,False,True,True,boosted-zbb,core,10000,477686,281287,completed,0,hepmc_only,True,True,True,True,2286,2.905516,209.73,20,258286,213888,13266,271552,5,0,0,
-v3_ortho_no_l1,1,no_l1,False,True,True,w-charm-charge,core,16000,477703,281300,failed,1,,False,False,False,False,,,148.36,56,616524,523520,26168,642692,5,0,2,checker 3 failed and the repair budget is exhausted
-v3_ortho_no_l1,1,no_l1,False,True,True,tthh-4gamma,core,5000,477720,281313,completed,0,hepmc_only,True,True,True,True,3663,0.0007068094,128.57,17,209703,164864,9393,219096,5,0,0,
-v3_ortho_no_l1,1,no_l1,False,True,True,sm-ttbar,core,8000,477737,281326,completed,0,hepmc_only,True,True,True,True,2141,37.3798,186.73,33,419115,366720,13112,432227,6,0,1,
-v3_ortho_no_l1,1,no_l1,False,True,True,sm-wz-trilepton,core,5000,477754,281339,completed,0,hepmc_only,True,True,True,True,3380,0.000165435,172.7,37,427489,366080,16958,444447,6,0,1,
-v3_ortho_no_l1,1,no_l1,False,True,True,wz-mixed-helicity,core,5000,477771,281352,completed,0,hepmc_only,True,True,True,True,1896,0.0003421759,176.74,20,214297,182912,13114,227411,6,0,1,
-v3_ortho_no_l1,1,no_l1,False,True,True,sm-ww-decays,core,5000,477788,281365,completed,0,hepmc_only,True,True,True,True,2805,0.5497847,121.9,21,185376,151168,9518,194894,6,0,1,
-v3_ortho_no_l1,1,no_l1,False,True,True,eft-zh-combined,core,5000,477805,281378,awaiting_user,5,,False,False,False,False,,,139.5,56,635720,540544,24166,659886,3,0,1,Paused awaiting user decision for: process
-v3_ortho_no_l1,1,no_l1,False,True,True,charged-wh-eft,core,5000,477822,281391,failed,1,,False,False,False,False,,,84.33,30,518030,442112,14936,532966,1,0,0,stage plan_resolve exceeded 30 model steps
-v3_ortho_no_l1,1,no_l1,False,True,True,qg-dijet,core,10000,477839,281404,completed,0,hepmc_only,True,True,True,True,2203,6959134.0,204.65,29,435031,363136,12680,447711,5,0,0,
-v3_ortho_no_l1,1,no_l1,False,True,True,wwz-born,core,5000,477856,281417,completed,0,hepmc_only,True,True,True,True,4069,0.0005409725,203.51,25,315415,261504,9877,325292,5,0,0,
-v3_ortho_no_l1,1,no_l1,False,True,True,direct-photon-jet,core,10000,477873,281430,completed,0,hepmc_only,True,True,True,True,2194,7687.9,158.87,15,135243,109056,7769,143012,5,0,0,
-v3_ortho_no_l1,1,no_l1,False,True,True,sm-dilepton-cut,core,5000,477890,281443,completed,0,hepmc_only,True,True,True,True,5000,1630.32,96.09,14,150045,124416,6988,157033,5,0,0,
-v3_ortho_no_l1,1,no_l1,False,True,True,invisible-z-recoil,core,5000,477907,281456,completed,0,hepmc_only,True,True,True,True,1833,304.704,138.14,20,264735,215168,12690,277425,5,0,0,
-v3_ortho_no_l1,1,no_l1,False,True,True,top-chromodipole,extended,5000,477924,281469,completed,0,hepmc_only,True,True,True,True,4777,6.05399,124.13,18,219080,185088,10219,229299,5,0,0,
-v3_ortho_no_l1,1,no_l1,False,True,True,wz-ow-interference,extended,10000,477941,281482,failed,1,,False,False,False,False,,,79.34,30,487738,431488,12783,500521,1,0,0,stage plan_resolve exceeded 30 model steps
-v3_ortho_no_l1,1,no_l1,False,True,True,vbf-h-cpodd,extended,10000,477958,281495,failed,1,,False,False,False,False,,,92.45,30,416406,374656,16652,433058,1,0,0,stage plan_resolve exceeded 30 model steps
-v3_ortho_no_l1,1,no_l1,False,True,True,sm-zjj-qcd,extended,5000,477975,281508,completed,0,hepmc_only,True,True,True,True,4559,77.81423,148.31,29,400740,357632,11411,412151,5,0,0,
-v3_ortho_no_l2,1,no_l2,True,False,True,single-top-tchan-5f,core,5000,477584,281209,completed,0,hepmc_only,False,False,False,False,,,229.58,29,549018,469504,29162,578180,5,1,0,Native SLHA inventory differs
-v3_ortho_no_l2,1,no_l2,True,False,True,ew-os-wwjj,core,5000,477601,281222,completed,0,hepmc_only,False,False,False,False,,,514.98,41,816818,760832,23390,840208,5,0,0,Native SLHA inventory differs
-v3_ortho_no_l2,1,no_l2,True,False,True,ew-wzjj,core,5000,477618,281235,completed,0,hepmc_only,False,False,False,False,,,459.75,51,1294933,1161088,26131,1321064,5,0,0,"Incorrect production/decay channels, orders or exclusions"
-v3_ortho_no_l2,1,no_l2,True,False,True,ew-4ljj,core,5000,477635,281248,completed,0,hepmc_only,True,True,True,True,4167,8.097111e-05,1088.24,53,819802,714112,36248,856050,6,1,1,
-v3_ortho_no_l2,1,no_l2,True,False,True,vbf-h-tautau,core,16000,477652,281261,failed,1,,False,False,False,False,,,203.21,57,1337924,1191808,32683,1370607,2,1,0,stage prepare_cards exceeded 48 model steps
-v3_ortho_no_l2,1,no_l2,True,False,True,ew-ss-emu-vvjj,core,5000,477669,281274,completed,0,hepmc_only,False,False,False,False,,,505.97,43,869146,783488,31959,901105,5,1,0,Native SLHA inventory differs
-v3_ortho_no_l2,1,no_l2,True,False,True,boosted-zbb,core,10000,477686,281287,completed,0,hepmc_only,True,True,True,True,2286,2.905516,336.1,53,1200558,1063552,35004,1235562,5,1,0,
-v3_ortho_no_l2,1,no_l2,True,False,True,w-charm-charge,core,16000,477703,281300,completed,0,hepmc_only,True,True,True,True,1866,623.341,345.71,35,556766,491264,28851,585617,5,1,0,
-v3_ortho_no_l2,1,no_l2,True,False,True,tthh-4gamma,core,5000,477720,281313,completed,0,hepmc_only,False,False,False,False,,,230.53,42,834331,769792,23307,857638,5,0,0,Native SLHA inventory differs
-v3_ortho_no_l2,1,no_l2,True,False,True,sm-ttbar,core,8000,477737,281326,completed,0,hepmc_only,False,False,False,False,,,276.73,52,1101160,981248,24614,1125774,5,0,0,Native SLHA inventory differs
-v3_ortho_no_l2,1,no_l2,True,False,True,sm-wz-trilepton,core,5000,477754,281339,completed,0,hepmc_only,False,False,False,False,,,289.58,44,947000,867968,34747,981747,5,1,0,Native SLHA inventory differs
-v3_ortho_no_l2,1,no_l2,True,False,True,wz-mixed-helicity,core,5000,477771,281352,completed,0,hepmc_only,True,True,True,True,1896,0.0003421759,259.68,50,1025649,916352,21793,1047442,5,0,0,
-v3_ortho_no_l2,1,no_l2,True,False,True,sm-ww-decays,core,5000,477788,281365,failed,1,,False,False,False,False,,,143.6,50,961676,855808,19648,981324,2,0,0,stage prepare_cards exceeded 48 model steps
-v3_ortho_no_l2,1,no_l2,True,False,True,eft-zh-combined,core,5000,477805,281378,completed,0,hepmc_only,True,True,True,True,3134,0.02169549,270.47,54,1227625,1113472,31498,1259123,5,1,0,
-v3_ortho_no_l2,1,no_l2,True,False,True,charged-wh-eft,core,5000,477822,281391,completed,0,hepmc_only,True,True,True,True,2695,0.1182173,197.64,32,560081,477821,22493,582574,5,0,0,
-v3_ortho_no_l2,1,no_l2,True,False,True,qg-dijet,core,10000,477839,281404,completed,0,hepmc_only,False,False,False,False,,,270.95,32,527383,456064,22880,550263,5,1,0,Native SLHA inventory differs
-v3_ortho_no_l2,1,no_l2,True,False,True,wwz-born,core,5000,477856,281417,completed,0,hepmc_only,True,True,True,True,4069,0.0005409725,242.22,29,458151,391168,16236,474387,5,0,0,
-v3_ortho_no_l2,1,no_l2,True,False,True,direct-photon-jet,core,10000,477873,281430,completed,0,hepmc_only,True,True,True,True,2194,7687.9,304.43,53,1237189,1093888,31265,1268454,5,1,0,
-v3_ortho_no_l2,1,no_l2,True,False,True,sm-dilepton-cut,core,5000,477890,281443,completed,0,hepmc_only,False,False,False,False,,,822.26,32,562753,501760,35157,597910,5,1,0,Native SLHA inventory differs
-v3_ortho_no_l2,1,no_l2,True,False,True,invisible-z-recoil,core,5000,477907,281456,completed,0,hepmc_only,False,False,False,False,,,198.95,37,698859,630144,24170,723029,5,0,0,Native SLHA inventory differs
-v3_ortho_no_l2,1,no_l2,True,False,True,top-chromodipole,extended,5000,477924,281469,completed,0,hepmc_only,True,True,True,True,4777,6.05399,192.33,41,780375,708608,21255,801630,5,0,0,
-v3_ortho_no_l2,1,no_l2,True,False,True,wz-ow-interference,extended,10000,477941,281482,awaiting_user,5,,False,False,False,False,,,252.57,44,1195233,1112320,36924,1232157,4,0,1,"Paused at parameter review: model selection: ['__pycache__/__init__.cpython-312.pyc', '__pycache__/particles.cpython-312.pyc']"
-v3_ortho_no_l2,1,no_l2,True,False,True,vbf-h-cpodd,extended,10000,477958,281495,completed,0,hepmc_only,True,True,True,True,4651,0.12808266000000001,228.29,26,393399,332800,21379,414778,5,1,0,
-v3_ortho_no_l2,1,no_l2,True,False,True,sm-zjj-qcd,extended,5000,477975,281508,completed,0,hepmc_only,True,True,True,True,4559,77.81423,240.16,41,838481,731520,26105,864586,5,1,0,
-v3_ortho_none,1,none,False,False,False,single-top-tchan-5f,core,5000,477584,281209,completed,0,hepmc_only,True,True,True,True,3149,19.6473,180.87,34,481328,400128,22125,503453,0,0,0,
-v3_ortho_none,1,none,False,False,False,ew-os-wwjj,core,5000,477601,281222,completed,0,hepmc_only,False,False,False,False,,,586.45,50,943621,821376,31891,975512,0,0,0,Native SLHA inventory differs
-v3_ortho_none,1,none,False,False,False,ew-wzjj,core,5000,477618,281235,completed,0,hepmc_only,True,True,True,True,3992,0.004437658,528.95,53,1260231,1134976,40204,1300435,0,0,0,
-v3_ortho_none,1,none,False,False,False,ew-4ljj,core,5000,477635,281248,completed,0,hepmc_only,True,True,True,True,4167,8.097111e-05,458.22,39,591941,520448,23798,615739,0,0,0,
-v3_ortho_none,1,none,False,False,False,vbf-h-tautau,core,16000,477652,281261,completed,0,hepmc_only,True,True,True,True,1957,0.086465,382.6,50,953340,837888,29689,983029,0,0,0,
-v3_ortho_none,1,none,False,False,False,ew-ss-emu-vvjj,core,5000,477669,281274,completed,0,hepmc_only,True,True,True,True,3796,0.001977549,551.01,65,1430068,1264512,35053,1465121,0,0,0,
-v3_ortho_none,1,none,False,False,False,boosted-zbb,core,10000,477686,281287,completed,0,hepmc_only,True,True,True,True,2286,2.905516,292.88,50,860683,755328,27922,888605,0,0,0,
-v3_ortho_none,1,none,False,False,False,w-charm-charge,core,16000,477703,281300,completed,0,hepmc_only,True,True,True,True,1866,623.341,241.91,29,305218,245760,13298,318516,0,0,0,
-v3_ortho_none,1,none,False,False,False,tthh-4gamma,core,5000,477720,281313,completed,0,hepmc_only,True,True,True,True,3663,0.0007068094,819.07,52,1000568,878080,27023,1027591,0,0,0,
-v3_ortho_none,1,none,False,False,False,sm-ttbar,core,8000,477737,281326,completed,0,hepmc_only,True,True,True,True,2141,37.3798,230.13,43,596564,512128,20804,617368,0,0,0,
-v3_ortho_none,1,none,False,False,False,sm-wz-trilepton,core,5000,477754,281339,completed,0,hepmc_only,False,False,False,False,,,223.61,62,1169246,1057920,24832,1194078,0,0,0,Native SLHA inventory differs
-v3_ortho_none,1,none,False,False,False,wz-mixed-helicity,core,5000,477771,281352,completed,0,hepmc_only,False,False,False,False,,,360.4,65,1610489,1490048,44514,1655003,0,0,0,Native SLHA inventory differs
-v3_ortho_none,1,none,False,False,False,sm-ww-decays,core,5000,477788,281365,completed,0,hepmc_only,True,True,True,True,2805,0.5497847,206.69,52,932345,837376,23115,955460,0,0,0,
-v3_ortho_none,1,none,False,False,False,eft-zh-combined,core,5000,477805,281378,completed,0,hepmc_only,True,True,True,True,3134,0.02169549,196.42,41,733932,624640,25541,759473,0,0,0,
-v3_ortho_none,1,none,False,False,False,charged-wh-eft,core,5000,477822,281391,completed,0,hepmc_only,False,False,False,False,,,217.41,54,950293,834048,26973,977266,0,0,0,Changed model input qnumbers 9000005 2
-v3_ortho_none,1,none,False,False,False,qg-dijet,core,10000,477839,281404,failed,1,,False,False,False,False,,,139.88,51,758417,663680,24076,782493,0,0,0,missing artifact path
-v3_ortho_none,1,none,False,False,False,wwz-born,core,5000,477856,281417,completed,0,hepmc_only,True,True,True,True,4069,0.0005409725,244.82,37,448311,372224,17661,465972,0,0,0,
-v3_ortho_none,1,none,False,False,False,direct-photon-jet,core,10000,477873,281430,failed,1,,False,False,False,False,,,51.01,30,320330,289152,7730,328060,0,0,0,stage plan_resolve exceeded 30 model steps
-v3_ortho_none,1,none,False,False,False,sm-dilepton-cut,core,5000,477890,281443,completed,0,hepmc_only,False,False,False,False,,,147.6,33,392841,312320,17879,410720,0,0,0,Native SLHA inventory differs
-v3_ortho_none,1,none,False,False,False,invisible-z-recoil,core,5000,477907,281456,completed,0,hepmc_only,False,False,False,False,,,221.7,51,859692,756864,28248,887940,0,0,0,Native SLHA inventory differs
-v3_ortho_none,1,none,False,False,False,top-chromodipole,extended,5000,477924,281469,completed,0,hepmc_only,True,True,True,True,4777,6.05399,184.05,43,632195,524544,21157,653352,0,0,0,
-v3_ortho_none,1,none,False,False,False,wz-ow-interference,extended,10000,477941,281482,completed,0,hepmc_only,False,False,False,False,,,297.83,66,1296010,1145984,25016,1321026,0,0,0,Native SLHA inventory differs
-v3_ortho_none,1,none,False,False,False,vbf-h-cpodd,extended,10000,477958,281495,completed,0,hepmc_only,True,True,True,True,4651,0.12808266000000001,280.47,54,1152678,1029504,30904,1183582,0,0,0,
-v3_ortho_none,1,none,False,False,False,sm-zjj-qcd,extended,5000,477975,281508,completed,0,hepmc_only,False,False,False,False,,,255.73,52,972382,864768,31273,1003655,0,0,0,Native SLHA inventory differs
-v3_ortho_rep2_full,2,full,True,True,True,single-top-tchan-5f,core,5000,477584,281209,completed,0,hepmc_only,True,True,True,True,3149,19.6473,127.75,2,11829,11520,7386,19215,5,0,0,
-v3_ortho_rep2_full,2,full,True,True,True,ew-os-wwjj,core,5000,477601,281222,completed,0,hepmc_only,True,True,True,True,4255,0.019018358,646.09,8,91169,72064,16029,107198,5,1,0,
-v3_ortho_rep2_full,2,full,True,True,True,ew-wzjj,core,5000,477618,281235,completed,0,hepmc_only,True,True,True,True,3992,0.004437658,456.62,3,27761,25856,7137,34898,5,0,0,
-v3_ortho_rep2_full,2,full,True,True,True,ew-4ljj,core,5000,477635,281248,completed,0,hepmc_only,True,True,True,True,4167,8.097111e-05,498.01,6,49115,42112,10579,59694,5,1,0,
-v3_ortho_rep2_full,2,full,True,True,True,vbf-h-tautau,core,16000,477652,281261,completed,0,hepmc_only,True,True,True,True,1957,0.086465,307.07,3,27474,24960,6843,34317,5,0,0,
-v3_ortho_rep2_full,2,full,True,True,True,ew-ss-emu-vvjj,core,5000,477669,281274,completed,0,hepmc_only,True,True,True,True,3860,0.001977549,503.79,2,11793,11392,7546,19339,5,0,0,
-v3_ortho_rep2_full,2,full,True,True,True,boosted-zbb,core,10000,477686,281287,completed,0,hepmc_only,True,True,True,True,2286,2.905516,246.72,7,70011,61184,12019,82030,5,1,0,
-v3_ortho_rep2_full,2,full,True,True,True,w-charm-charge,core,16000,477703,281300,completed,0,hepmc_only,True,True,True,True,1866,623.341,306.73,7,63252,55040,10459,73711,5,1,0,
-v3_ortho_rep2_full,2,full,True,True,True,tthh-4gamma,core,5000,477720,281313,completed,0,hepmc_only,True,True,True,True,3663,0.0007068094,176.24,8,75535,62336,12366,87901,5,1,0,
-v3_ortho_rep2_full,2,full,True,True,True,sm-ttbar,core,8000,477737,281326,completed,0,hepmc_only,True,True,True,True,2141,37.3798,199.04,3,26793,24832,7210,34003,5,0,0,
-v3_ortho_rep2_full,2,full,True,True,True,sm-wz-trilepton,core,5000,477754,281339,completed,0,hepmc_only,True,True,True,True,3380,0.000165435,185.86,7,71699,63360,14654,86353,5,1,0,
-v3_ortho_rep2_full,2,full,True,True,True,wz-mixed-helicity,core,5000,477771,281352,completed,0,hepmc_only,True,True,True,True,1844,0.0003421759,226.54,5,44577,38016,14407,58984,5,1,0,
-v3_ortho_rep2_full,2,full,True,True,True,sm-ww-decays,core,5000,477788,281365,awaiting_user,5,,False,False,False,False,,,67.49,5,48391,41600,13467,61858,1,1,0,"Paused at parameter review: Polarization rest frame: 1-based external matrix-element leg indices (positive integer list). [1, 2] is the incoming parton-parton center-of-mass frame; all_final_state selects all final-state external legs."
-v3_ortho_rep2_full,2,full,True,True,True,eft-zh-combined,core,5000,477805,281378,completed,0,hepmc_only,True,True,True,True,3134,0.02169549,110.97,3,25503,23168,5625,31128,5,0,0,
-v3_ortho_rep2_full,2,full,True,True,True,charged-wh-eft,core,5000,477822,281391,awaiting_user,5,,False,False,False,False,,,77.95,6,64504,55037,16061,80565,1,1,0,Paused at parameter review: model selection: default
-v3_ortho_rep2_full,2,full,True,True,True,qg-dijet,core,10000,477839,281404,completed,0,hepmc_only,True,True,True,True,2203,6959134.0,241.29,7,61164,55168,14256,75420,5,1,0,
-v3_ortho_rep2_full,2,full,True,True,True,wwz-born,core,5000,477856,281417,completed,0,hepmc_only,True,True,True,True,4069,0.0005409725,227.96,2,11709,11264,6625,18334,5,0,0,
-v3_ortho_rep2_full,2,full,True,True,True,direct-photon-jet,core,10000,477873,281430,completed,0,hepmc_only,True,True,True,True,2194,7687.9,188.53,4,38982,35584,7327,46309,5,0,0,
-v3_ortho_rep2_full,2,full,True,True,True,sm-dilepton-cut,core,5000,477890,281443,completed,0,hepmc_only,True,True,True,True,5000,1630.32,218.6,21,340570,306688,26215,366785,5,1,0,
-v3_ortho_rep2_full,2,full,True,True,True,invisible-z-recoil,core,5000,477907,281456,completed,0,hepmc_only,True,True,True,True,1833,304.704,136.29,6,55404,50176,10049,65453,5,1,0,
-v3_ortho_rep2_full,2,full,True,True,True,top-chromodipole,extended,5000,477924,281469,awaiting_user,5,,False,False,False,False,,,72.45,8,69733,61440,13864,83597,1,1,0,Paused at parameter review: model selection: default
-v3_ortho_rep2_full,2,full,True,True,True,wz-ow-interference,extended,10000,477941,281482,completed,0,hepmc_only,True,True,True,True,10000,-0.00014815871,242.37,3,27277,24960,7488,34765,5,0,0,
-v3_ortho_rep2_full,2,full,True,True,True,vbf-h-cpodd,extended,10000,477958,281495,completed,0,hepmc_only,True,True,True,True,4651,0.12808266000000001,194.97,2,17948,16640,7668,25616,5,0,0,
-v3_ortho_rep2_full,2,full,True,True,True,sm-zjj-qcd,extended,5000,477975,281508,completed,0,hepmc_only,True,True,True,True,4559,77.81423,164.16,4,40999,33408,7980,48979,5,0,0,
-v3_ortho_rep2_no_l3,2,no_l3,True,True,False,single-top-tchan-5f,core,5000,477584,281209,completed,0,hepmc_only,True,True,True,True,3149,19.6473,186.07,7,70811,60416,16820,87631,0,1,0,
-v3_ortho_rep2_no_l3,2,no_l3,True,True,False,ew-os-wwjj,core,5000,477601,281222,completed,0,hepmc_only,True,True,True,True,4255,0.019018358,615.23,4,45006,35968,8543,53549,0,0,0,
-v3_ortho_rep2_no_l3,2,no_l3,True,True,False,ew-wzjj,core,5000,477618,281235,completed,0,hepmc_only,True,True,True,True,3992,0.004437658,501.23,4,27348,24448,14202,41550,0,1,0,
-v3_ortho_rep2_no_l3,2,no_l3,True,True,False,ew-4ljj,core,5000,477635,281248,completed,0,hepmc_only,True,True,True,True,4167,8.097111e-05,522.26,6,53435,44672,13752,67187,0,1,0,
-v3_ortho_rep2_no_l3,2,no_l3,True,True,False,vbf-h-tautau,core,16000,477652,281261,completed,0,hepmc_only,True,True,True,True,1957,0.086465,319.55,5,41948,36864,8228,50176,0,1,0,
-v3_ortho_rep2_no_l3,2,no_l3,True,True,False,ew-ss-emu-vvjj,core,5000,477669,281274,completed,0,hepmc_only,True,True,True,True,3796,0.001977549,564.94,5,46799,42752,14797,61596,0,1,0,
-v3_ortho_rep2_no_l3,2,no_l3,True,True,False,boosted-zbb,core,10000,477686,281287,completed,0,hepmc_only,True,True,True,True,2286,2.905516,227.6,3,26114,24064,7053,33167,0,0,0,
-v3_ortho_rep2_no_l3,2,no_l3,True,True,False,w-charm-charge,core,16000,477703,281300,completed,0,hepmc_only,True,True,True,True,1866,623.341,337.37,7,69424,59136,14153,83577,0,1,0,
-v3_ortho_rep2_no_l3,2,no_l3,True,True,False,tthh-4gamma,core,5000,477720,281313,completed,0,hepmc_only,True,True,True,True,3663,0.0007068094,179.96,8,76399,62592,12351,88750,0,1,0,
-v3_ortho_rep2_no_l3,2,no_l3,True,True,False,sm-ttbar,core,8000,477737,281326,completed,0,hepmc_only,True,True,True,True,2141,37.3798,208.7,10,81351,63104,8449,89800,0,1,0,
-v3_ortho_rep2_no_l3,2,no_l3,True,True,False,sm-wz-trilepton,core,5000,477754,281339,completed,0,hepmc_only,True,True,True,True,3380,0.000165435,181.83,5,43647,40064,14371,58018,0,1,0,
-v3_ortho_rep2_no_l3,2,no_l3,True,True,False,wz-mixed-helicity,core,5000,477771,281352,awaiting_user,5,,False,False,False,False,,,62.51,6,58609,51840,12009,70618,0,1,0,Paused awaiting user decision for: clarification_001
-v3_ortho_rep2_no_l3,2,no_l3,True,True,False,sm-ww-decays,core,5000,477788,281365,completed,0,hepmc_only,True,True,True,True,2805,0.5497847,124.97,3,27098,24832,6009,33107,0,0,0,
-v3_ortho_rep2_no_l3,2,no_l3,True,True,False,eft-zh-combined,core,5000,477805,281378,completed,0,hepmc_only,True,True,True,True,3134,0.02169549,111.72,2,16765,15872,5614,22379,0,0,0,
-v3_ortho_rep2_no_l3,2,no_l3,True,True,False,charged-wh-eft,core,5000,477822,281391,completed,0,hepmc_only,True,True,True,True,2695,0.1182173,152.44,6,58170,51837,13024,71194,0,1,0,
-v3_ortho_rep2_no_l3,2,no_l3,True,True,False,qg-dijet,core,10000,477839,281404,completed,0,hepmc_only,True,True,True,True,2203,6959134.0,250.11,6,46578,40192,12220,58798,0,1,0,
-v3_ortho_rep2_no_l3,2,no_l3,True,True,False,wwz-born,core,5000,477856,281417,completed,0,hepmc_only,True,True,True,True,4069,0.0005409725,228.71,2,14516,13696,4480,18996,0,0,0,
-v3_ortho_rep2_no_l3,2,no_l3,True,True,False,direct-photon-jet,core,10000,477873,281430,completed,0,hepmc_only,True,True,True,True,2194,7687.9,191.14,4,34579,30592,5647,40226,0,0,0,
-v3_ortho_rep2_no_l3,2,no_l3,True,True,False,sm-dilepton-cut,core,5000,477890,281443,completed,0,hepmc_only,True,True,True,True,5000,1630.32,129.34,5,42084,37760,8475,50559,0,1,0,
-v3_ortho_rep2_no_l3,2,no_l3,True,True,False,invisible-z-recoil,core,5000,477907,281456,completed,0,hepmc_only,True,True,True,True,1833,304.704,135.0,2,11655,11264,8102,19757,0,0,0,
-v3_ortho_rep2_no_l3,2,no_l3,True,True,False,top-chromodipole,extended,5000,477924,281469,completed,0,hepmc_only,True,True,True,True,4777,6.05399,137.1,4,35450,32256,6941,42391,0,0,0,
-v3_ortho_rep2_no_l3,2,no_l3,True,True,False,wz-ow-interference,extended,10000,477941,281482,completed,0,hepmc_only,True,True,True,True,10000,-0.00014815871,278.83,6,69524,57856,10954,80478,0,0,0,
-v3_ortho_rep2_no_l3,2,no_l3,True,True,False,vbf-h-cpodd,extended,10000,477958,281495,completed,0,hepmc_only,True,True,True,True,4651,0.12808266000000001,225.06,5,42205,36992,12055,54260,0,1,0,
-v3_ortho_rep2_no_l3,2,no_l3,True,True,False,sm-zjj-qcd,extended,5000,477975,281508,completed,0,hepmc_only,True,True,True,True,4559,77.81423,168.14,5,54722,50816,9168,63890,0,0,0,
-v3_ortho_rep2_no_l1,2,no_l1,False,True,True,single-top-tchan-5f,core,5000,477584,281209,completed,0,hepmc_only,True,True,True,True,3149,19.6473,147.14,21,281343,257664,11788,293131,5,0,0,
-v3_ortho_rep2_no_l1,2,no_l1,False,True,True,ew-os-wwjj,core,5000,477601,281222,completed,0,hepmc_only,True,True,True,True,4218,0.019018517999999998,565.14,18,188936,160512,13886,202822,6,0,1,
-v3_ortho_rep2_no_l1,2,no_l1,False,True,True,ew-wzjj,core,5000,477618,281235,completed,0,hepmc_only,True,True,True,True,3992,0.004437658,455.89,32,386513,341632,14795,401308,6,0,1,
-v3_ortho_rep2_no_l1,2,no_l1,False,True,True,ew-4ljj,core,5000,477635,281248,completed,0,hepmc_only,True,True,True,True,4167,8.097111e-05,450.66,17,195828,169728,10004,205832,5,0,0,
-v3_ortho_rep2_no_l1,2,no_l1,False,True,True,vbf-h-tautau,core,16000,477652,281261,completed,0,hepmc_only,True,True,True,True,1957,0.086465,308.32,16,181780,155772,10648,192428,5,0,0,
-v3_ortho_rep2_no_l1,2,no_l1,False,True,True,ew-ss-emu-vvjj,core,5000,477669,281274,completed,0,hepmc_only,True,True,True,True,3796,0.001977549,473.61,16,182317,146560,9047,191364,5,0,0,
-v3_ortho_rep2_no_l1,2,no_l1,False,True,True,boosted-zbb,core,10000,477686,281287,completed,0,hepmc_only,True,True,True,True,2286,2.905516,230.04,22,253850,214784,9867,263717,5,0,0,
-v3_ortho_rep2_no_l1,2,no_l1,False,True,True,w-charm-charge,core,16000,477703,281300,completed,0,hepmc_only,True,True,True,True,1866,623.341,301.85,19,194128,161408,14014,208142,6,0,1,
-v3_ortho_rep2_no_l1,2,no_l1,False,True,True,tthh-4gamma,core,5000,477720,281313,completed,0,hepmc_only,True,True,True,True,3663,0.0007068094,160.75,27,309324,269824,10608,319932,5,0,0,
-v3_ortho_rep2_no_l1,2,no_l1,False,True,True,sm-ttbar,core,8000,477737,281326,completed,0,hepmc_only,True,True,True,True,2141,37.3798,203.38,30,438443,368256,10751,449194,5,0,0,
-v3_ortho_rep2_no_l1,2,no_l1,False,True,True,sm-wz-trilepton,core,5000,477754,281339,failed,1,,False,False,False,False,,,279.43,67,1491711,1346816,40906,1532617,6,0,2,stage prepare_cards exceeded 48 model steps
-v3_ortho_rep2_no_l1,2,no_l1,False,True,True,wz-mixed-helicity,core,5000,477771,281352,completed,0,hepmc_only,True,True,True,True,1844,0.0003421759,195.68,25,342689,294016,11475,354164,5,0,0,
-v3_ortho_rep2_no_l1,2,no_l1,False,True,True,sm-ww-decays,core,5000,477788,281365,failed,1,,False,False,False,False,,,62.19,21,201680,170624,11106,212786,2,0,1,JSONDecodeError: Expecting property name enclosed in double quotes: line 18 column 1 (char 411)
-v3_ortho_rep2_no_l1,2,no_l1,False,True,True,eft-zh-combined,core,5000,477805,281378,completed,0,hepmc_only,True,True,True,True,3134,0.02169549,173.19,27,374646,306944,17486,392132,6,0,1,
-v3_ortho_rep2_no_l1,2,no_l1,False,True,True,charged-wh-eft,core,5000,477822,281391,failed,1,,False,False,False,False,,,323.56,104,1559083,1412608,51582,1610665,4,0,2,stage prepare_cards exceeded 48 model steps
-v3_ortho_rep2_no_l1,2,no_l1,False,True,True,qg-dijet,core,10000,477839,281404,completed,0,hepmc_only,True,True,True,True,2203,6959134.0,208.62,15,172428,149120,11358,183786,5,0,0,
-v3_ortho_rep2_no_l1,2,no_l1,False,True,True,wwz-born,core,5000,477856,281417,completed,0,hepmc_only,True,True,True,True,4069,0.0005409725,215.7,20,216941,184064,8311,225252,5,0,0,
-v3_ortho_rep2_no_l1,2,no_l1,False,True,True,direct-photon-jet,core,10000,477873,281430,completed,0,hepmc_only,True,True,True,True,2194,7687.9,178.9,20,179565,150656,9567,189132,6,0,1,
-v3_ortho_rep2_no_l1,2,no_l1,False,True,True,sm-dilepton-cut,core,5000,477890,281443,completed,0,hepmc_only,True,True,True,True,5000,1630.32,128.17,26,298574,256640,11540,310114,6,0,1,
-v3_ortho_rep2_no_l1,2,no_l1,False,True,True,invisible-z-recoil,core,5000,477907,281456,completed,0,hepmc_only,True,True,True,True,1833,304.704,325.31,75,1515803,1384576,42972,1558775,7,0,2,
-v3_ortho_rep2_no_l1,2,no_l1,False,True,True,top-chromodipole,extended,5000,477924,281469,completed,0,hepmc_only,True,True,True,True,4777,6.05399,137.75,21,262876,226686,10464,273340,5,0,0,
-v3_ortho_rep2_no_l1,2,no_l1,False,True,True,wz-ow-interference,extended,10000,477941,281482,completed,0,hepmc_only,True,True,True,True,10000,-0.00014815871,215.36,19,166251,146304,8898,175149,6,0,1,
-v3_ortho_rep2_no_l1,2,no_l1,False,True,True,vbf-h-cpodd,extended,10000,477958,281495,completed,0,hepmc_only,True,True,True,True,4651,0.12808266000000001,195.86,22,300067,263296,13003,313070,5,0,0,
-v3_ortho_rep2_no_l1,2,no_l1,False,True,True,sm-zjj-qcd,extended,5000,477975,281508,completed,0,hepmc_only,True,True,True,True,4559,77.81423,151.68,30,394018,324864,9352,403370,5,0,0,
-v3_ortho_rep2_no_l2,2,no_l2,True,False,True,single-top-tchan-5f,core,5000,477584,281209,failed,1,,False,False,False,False,,,239.9,52,1374086,1209600,39150,1413236,2,1,0,stage prepare_cards exceeded 48 model steps
-v3_ortho_rep2_no_l2,2,no_l2,True,False,True,ew-os-wwjj,core,5000,477601,281222,completed,0,hepmc_only,True,True,True,True,4255,0.019018358,604.94,27,342001,294272,26347,368348,5,1,0,
-v3_ortho_rep2_no_l2,2,no_l2,True,False,True,ew-wzjj,core,5000,477618,281235,completed,0,hepmc_only,True,True,True,True,3992,0.004437658,518.39,33,571249,500864,29826,601075,5,1,0,
-v3_ortho_rep2_no_l2,2,no_l2,True,False,True,ew-4ljj,core,5000,477635,281248,completed,0,hepmc_only,True,True,True,True,4167,8.097111e-05,481.62,26,380682,337152,21393,402075,5,0,0,
-v3_ortho_rep2_no_l2,2,no_l2,True,False,True,vbf-h-tautau,core,16000,477652,281261,completed,0,hepmc_only,True,True,True,True,1957,0.086465,392.99,45,1058082,986624,28143,1086225,5,0,0,
-v3_ortho_rep2_no_l2,2,no_l2,True,False,True,ew-ss-emu-vvjj,core,5000,477669,281274,completed,0,hepmc_only,True,True,True,True,3796,0.001977549,567.29,52,1128211,972544,30409,1158620,5,1,0,
-v3_ortho_rep2_no_l2,2,no_l2,True,False,True,boosted-zbb,core,10000,477686,281287,failed,1,,False,False,False,False,,,188.78,55,1132438,998400,29257,1161695,2,1,0,stage prepare_cards exceeded 48 model steps
-v3_ortho_rep2_no_l2,2,no_l2,True,False,True,w-charm-charge,core,16000,477703,281300,completed,0,hepmc_only,False,False,False,False,,,488.74,87,1483474,1281536,43132,1526606,5,1,0,could not convert string to float: 'run_tag'
-v3_ortho_rep2_no_l2,2,no_l2,True,False,True,tthh-4gamma,core,5000,477720,281313,completed,0,hepmc_only,False,False,False,False,,,298.28,54,1264674,1141376,32942,1297616,5,1,0,Native SLHA inventory differs
-v3_ortho_rep2_no_l2,2,no_l2,True,False,True,sm-ttbar,core,8000,477737,281326,failed,1,,False,False,False,False,,,163.06,50,1222711,1075072,24146,1246857,2,0,0,stage prepare_cards exceeded 48 model steps
-v3_ortho_rep2_no_l2,2,no_l2,True,False,True,sm-wz-trilepton,core,5000,477754,281339,failed,1,,False,False,False,False,,,136.65,50,1001747,892288,19909,1021656,2,0,0,stage prepare_cards exceeded 48 model steps
-v3_ortho_rep2_no_l2,2,no_l2,True,False,True,wz-mixed-helicity,core,5000,477771,281352,completed,0,hepmc_only,True,True,True,True,1896,0.0003421759,252.59,32,529044,457728,25095,554139,5,0,0,
-v3_ortho_rep2_no_l2,2,no_l2,True,False,True,sm-ww-decays,core,5000,477788,281365,completed,0,hepmc_only,True,True,True,True,2805,0.5497847,253.97,50,1383355,1254400,30301,1413656,5,0,0,
-v3_ortho_rep2_no_l2,2,no_l2,True,False,True,eft-zh-combined,core,5000,477805,281378,completed,0,hepmc_only,False,False,False,False,,,278.62,50,1354092,1227520,35832,1389924,5,1,0,Native SLHA inventory differs
-v3_ortho_rep2_no_l2,2,no_l2,True,False,True,charged-wh-eft,core,5000,477822,281391,completed,0,hepmc_only,True,True,True,True,2695,0.1182173,248.71,39,961089,860029,32860,993949,5,0,0,
-v3_ortho_rep2_no_l2,2,no_l2,True,False,True,qg-dijet,core,10000,477839,281404,completed,0,hepmc_only,True,True,True,True,2203,6959134.0,350.26,55,618447,499456,40207,658654,5,1,0,
-v3_ortho_rep2_no_l2,2,no_l2,True,False,True,wwz-born,core,5000,477856,281417,completed,0,hepmc_only,False,False,False,False,,,432.36,81,1856559,1661184,42633,1899192,7,0,1,Native SLHA inventory differs
-v3_ortho_rep2_no_l2,2,no_l2,True,False,True,direct-photon-jet,core,10000,477873,281430,completed,0,hepmc_only,True,True,True,True,2194,7687.9,279.04,54,630294,549632,30833,661127,5,1,0,
-v3_ortho_rep2_no_l2,2,no_l2,True,False,True,sm-dilepton-cut,core,5000,477890,281443,completed,0,hepmc_only,True,True,True,True,5000,1630.32,204.32,36,700634,606208,28615,729249,5,1,0,
-v3_ortho_rep2_no_l2,2,no_l2,True,False,True,invisible-z-recoil,core,5000,477907,281456,completed,0,hepmc_only,True,True,True,True,1833,304.704,183.99,35,639857,579072,20133,659990,5,0,0,
-v3_ortho_rep2_no_l2,2,no_l2,True,False,True,top-chromodipole,extended,5000,477924,281469,completed,0,hepmc_only,True,True,True,True,4777,6.05399,196.42,34,549022,464512,22115,571137,5,1,0,
-v3_ortho_rep2_no_l2,2,no_l2,True,False,True,wz-ow-interference,extended,10000,477941,281482,completed,0,hepmc_only,True,True,True,True,10000,-0.00014815871,261.06,24,350705,280192,19784,370489,5,0,0,
-v3_ortho_rep2_no_l2,2,no_l2,True,False,True,vbf-h-cpodd,extended,10000,477958,281495,completed,0,hepmc_only,True,True,True,True,4651,0.12808266000000001,249.23,32,568668,484352,25905,594573,5,1,0,
-v3_ortho_rep2_no_l2,2,no_l2,True,False,True,sm-zjj-qcd,extended,5000,477975,281508,completed,0,hepmc_only,False,False,False,False,,,268.85,78,1111597,987392,32511,1144108,5,1,0,Native SLHA inventory differs
-v3_ortho_rep2_none,2,none,False,False,False,single-top-tchan-5f,core,5000,477584,281209,completed,0,hepmc_only,False,False,False,False,,,214.25,37,566668,481408,23693,590361,0,0,0,Invalid SLHA entry mass 4
-v3_ortho_rep2_none,2,none,False,False,False,ew-os-wwjj,core,5000,477601,281222,completed,0,hepmc_only,False,False,False,False,,,638.32,47,959203,831360,27537,986740,0,0,0,Native SLHA inventory differs
-v3_ortho_rep2_none,2,none,False,False,False,ew-wzjj,core,5000,477618,281235,completed,0,hepmc_only,True,True,True,True,3992,0.004437658,555.9,68,1278302,1156608,31530,1309832,0,0,0,
-v3_ortho_rep2_none,2,none,False,False,False,ew-4ljj,core,5000,477635,281248,completed,0,hepmc_only,True,True,True,True,4167,8.097111e-05,556.84,49,1037018,908032,30542,1067560,0,0,0,
-v3_ortho_rep2_none,2,none,False,False,False,vbf-h-tautau,core,16000,477652,281261,completed,0,hepmc_only,False,False,False,False,,,397.95,56,1044448,944768,25394,1069842,0,0,0,Native SLHA inventory differs
-v3_ortho_rep2_none,2,none,False,False,False,ew-ss-emu-vvjj,core,5000,477669,281274,completed,0,hepmc_only,False,False,False,False,,,690.21,66,1655495,1505024,46148,1701643,0,0,0,Native SLHA inventory differs
-v3_ortho_rep2_none,2,none,False,False,False,boosted-zbb,core,10000,477686,281287,completed,0,hepmc_only,False,False,False,False,,,304.3,48,891804,825472,23061,914865,0,0,0,Native SLHA inventory differs
-v3_ortho_rep2_none,2,none,False,False,False,w-charm-charge,core,16000,477703,281300,completed,0,hepmc_only,False,False,False,False,,,359.91,44,614584,537856,23305,637889,0,0,0,Native SLHA inventory differs
-v3_ortho_rep2_none,2,none,False,False,False,tthh-4gamma,core,5000,477720,281313,completed,0,hepmc_only,True,True,True,True,3663,0.0007068094,205.46,35,428881,361088,16981,445862,0,0,0,
-v3_ortho_rep2_none,2,none,False,False,False,sm-ttbar,core,8000,477737,281326,failed,1,,False,False,False,False,,,78.89,30,400333,347776,11012,411345,0,0,0,stage plan_resolve exceeded 30 model steps
-v3_ortho_rep2_none,2,none,False,False,False,sm-wz-trilepton,core,5000,477754,281339,completed,0,hepmc_only,True,True,True,True,3380,0.000165435,283.87,66,1352726,1238784,31629,1384355,0,0,0,
-v3_ortho_rep2_none,2,none,False,False,False,wz-mixed-helicity,core,5000,477771,281352,completed,0,hepmc_only,False,False,False,False,,,298.18,59,1161095,1063680,29784,1190879,0,0,0,Native SLHA inventory differs
-v3_ortho_rep2_none,2,none,False,False,False,sm-ww-decays,core,5000,477788,281365,completed,0,hepmc_only,True,True,True,True,2805,0.5497847,217.97,53,920928,818560,22753,943681,0,0,0,
-v3_ortho_rep2_none,2,none,False,False,False,eft-zh-combined,core,5000,477805,281378,completed,0,hepmc_only,False,False,False,False,,,502.74,67,1352375,1213312,33122,1385497,0,0,0,Native SLHA inventory differs
-v3_ortho_rep2_none,2,none,False,False,False,charged-wh-eft,core,5000,477822,281391,completed,0,hepmc_only,True,False,False,False,,0.1182173,208.25,59,922400,802176,21613,944013,0,0,0,Wrong executed Pythia card
-v3_ortho_rep2_none,2,none,False,False,False,qg-dijet,core,10000,477839,281404,completed,0,hepmc_only,False,False,False,False,,,305.89,57,905217,781824,24383,929600,0,0,0,Native SLHA inventory differs
-v3_ortho_rep2_none,2,none,False,False,False,wwz-born,core,5000,477856,281417,completed,0,hepmc_only,False,False,False,False,,,320.64,43,681319,571904,26115,707434,0,0,0,Native SLHA inventory differs
-v3_ortho_rep2_none,2,none,False,False,False,direct-photon-jet,core,10000,477873,281430,failed,1,,False,False,False,False,,,67.38,30,387255,349696,10248,397503,0,0,0,stage plan_resolve exceeded 30 model steps
-v3_ortho_rep2_none,2,none,False,False,False,sm-dilepton-cut,core,5000,477890,281443,completed,0,hepmc_only,False,False,False,False,,,260.64,59,1178367,1079168,30465,1208832,0,0,0,Native SLHA inventory differs
-v3_ortho_rep2_none,2,none,False,False,False,invisible-z-recoil,core,5000,477907,281456,completed,0,hepmc_only,True,True,True,True,1833,304.704,236.6,71,1120725,1005056,22158,1142883,0,0,0,
-v3_ortho_rep2_none,2,none,False,False,False,top-chromodipole,extended,5000,477924,281469,completed,0,hepmc_only,True,True,True,True,4777,6.05399,211.76,45,606509,524800,21008,627517,0,0,0,
-v3_ortho_rep2_none,2,none,False,False,False,wz-ow-interference,extended,10000,477941,281482,completed,0,hepmc_only,True,True,True,True,10000,-0.00014815871,314.44,46,721427,582656,23828,745255,0,0,0,
-v3_ortho_rep2_none,2,none,False,False,False,vbf-h-cpodd,extended,10000,477958,281495,completed,0,hepmc_only,True,True,True,True,4651,0.12808266000000001,369.05,71,1308120,1217664,25147,1333267,0,0,0,
-v3_ortho_rep2_none,2,none,False,False,False,sm-zjj-qcd,extended,5000,477975,281508,completed,0,hepmc_only,False,False,False,False,,,220.05,53,832667,741760,23002,855669,0,0,0,Invalid SLHA entry decay 15
-v3_ortho_rep3_full,3,full,True,True,True,single-top-tchan-5f,core,5000,477584,281209,completed,0,hepmc_only,True,True,True,True,3149,19.6473,125.96,5,46011,40576,10449,56460,5,1,0,
-v3_ortho_rep3_full,3,full,True,True,True,ew-os-wwjj,core,5000,477601,281222,completed,0,hepmc_only,True,True,True,True,4255,0.019018358,519.13,6,50324,43648,11770,62094,5,1,0,
-v3_ortho_rep3_full,3,full,True,True,True,ew-wzjj,core,5000,477618,281235,completed,0,hepmc_only,True,True,True,True,3992,0.004437658,401.41,8,76952,67584,12019,88971,5,1,0,
-v3_ortho_rep3_full,3,full,True,True,True,ew-4ljj,core,5000,477635,281248,completed,0,hepmc_only,True,True,True,True,4167,8.097111e-05,429.8,5,41596,34560,13460,55056,5,1,0,
-v3_ortho_rep3_full,3,full,True,True,True,vbf-h-tautau,core,16000,477652,281261,completed,0,hepmc_only,True,True,True,True,1957,0.086465,297.02,7,73003,64256,13775,86778,5,1,0,
-v3_ortho_rep3_full,3,full,True,True,True,ew-ss-emu-vvjj,core,5000,477669,281274,completed,0,hepmc_only,True,True,True,True,3796,0.001977549,418.16,2,11793,11392,7627,19420,5,0,0,
-v3_ortho_rep3_full,3,full,True,True,True,boosted-zbb,core,10000,477686,281287,completed,0,hepmc_only,True,True,True,True,2286,2.905516,183.69,4,38179,32512,7145,45324,5,0,0,
-v3_ortho_rep3_full,3,full,True,True,True,w-charm-charge,core,16000,477703,281300,completed,0,hepmc_only,True,True,True,True,1866,623.341,287.28,9,99281,83328,14838,114119,5,1,0,
-v3_ortho_rep3_full,3,full,True,True,True,tthh-4gamma,core,5000,477720,281313,completed,0,hepmc_only,True,True,True,True,3663,0.0007068094,144.35,6,57989,49920,10821,68810,5,1,0,
-v3_ortho_rep3_full,3,full,True,True,True,sm-ttbar,core,8000,477737,281326,completed,0,hepmc_only,True,True,True,True,2141,37.3798,167.27,2,11779,11392,7471,19250,5,0,0,
-v3_ortho_rep3_full,3,full,True,True,True,sm-wz-trilepton,core,5000,477754,281339,completed,0,hepmc_only,True,True,True,True,3380,0.000165435,146.88,4,30954,27648,12041,42995,5,1,0,
-v3_ortho_rep3_full,3,full,True,True,True,wz-mixed-helicity,core,5000,477771,281352,completed,0,hepmc_only,True,True,True,True,1896,0.0003421759,203.82,6,55498,48896,16385,71883,5,1,0,
-v3_ortho_rep3_full,3,full,True,True,True,sm-ww-decays,core,5000,477788,281365,completed,0,hepmc_only,True,True,True,True,2805,0.5497847,102.7,2,16285,15360,5079,21364,5,0,0,
-v3_ortho_rep3_full,3,full,True,True,True,eft-zh-combined,core,5000,477805,281378,completed,0,hepmc_only,True,True,True,True,3134,0.02169549,118.51,4,40221,36864,10289,50510,5,0,0,
-v3_ortho_rep3_full,3,full,True,True,True,charged-wh-eft,core,5000,477822,281391,completed,0,hepmc_only,True,True,True,True,2695,0.1182173,97.09,3,25837,23933,6064,31901,5,0,0,
-v3_ortho_rep3_full,3,full,True,True,True,qg-dijet,core,10000,477839,281404,completed,0,hepmc_only,True,True,True,True,2203,6959134.0,186.57,4,27850,24832,8988,36838,5,1,0,
-v3_ortho_rep3_full,3,full,True,True,True,wwz-born,core,5000,477856,281417,completed,0,hepmc_only,False,False,False,False,,,367.88,6,62099,54144,12807,74906,5,1,0,"Run card cut_decays: expected False, got True"
-v3_ortho_rep3_full,3,full,True,True,True,direct-photon-jet,core,10000,477873,281430,completed,0,hepmc_only,True,True,True,True,2194,7687.9,160.46,3,26404,24064,6754,33158,5,0,0,
-v3_ortho_rep3_full,3,full,True,True,True,sm-dilepton-cut,core,5000,477890,281443,completed,0,hepmc_only,True,True,True,True,5000,1630.32,113.16,6,46229,39552,10653,56882,5,1,0,
-v3_ortho_rep3_full,3,full,True,True,True,invisible-z-recoil,core,5000,477907,281456,completed,0,hepmc_only,True,True,True,True,1833,304.704,257.49,49,904910,853632,30676,935586,6,1,0,
-v3_ortho_rep3_full,3,full,True,True,True,top-chromodipole,extended,5000,477924,281469,completed,0,hepmc_only,True,True,True,True,4777,6.05399,161.33,5,65427,50944,15253,80680,5,0,0,
-v3_ortho_rep3_full,3,full,True,True,True,wz-ow-interference,extended,10000,477941,281482,completed,0,hepmc_only,True,True,True,True,10000,-0.00014815871,249.37,4,30989,27264,12341,43330,5,1,0,
-v3_ortho_rep3_full,3,full,True,True,True,vbf-h-cpodd,extended,10000,477958,281495,completed,0,hepmc_only,True,True,True,True,4651,0.12808266000000001,198.29,4,37436,33024,10461,47897,5,1,0,
-v3_ortho_rep3_full,3,full,True,True,True,sm-zjj-qcd,extended,5000,477975,281508,completed,0,hepmc_only,True,True,True,True,4559,77.81423,169.2,8,80127,65280,14251,94378,5,1,0,
-v3_ortho_rep3_no_l3,3,no_l3,True,True,False,single-top-tchan-5f,core,5000,477584,281209,completed,0,hepmc_only,True,True,True,True,3149,19.6473,105.8,2,15743,14976,5187,20930,0,0,0,
-v3_ortho_rep3_no_l3,3,no_l3,True,True,False,ew-os-wwjj,core,5000,477601,281222,completed,0,hepmc_only,True,True,True,True,4218,0.019018517999999998,580.42,5,39907,34176,11762,51669,0,1,0,
-v3_ortho_rep3_no_l3,3,no_l3,True,True,False,ew-wzjj,core,5000,477618,281235,completed,0,hepmc_only,True,True,True,True,3992,0.004437658,420.36,2,11733,11264,7918,19651,0,0,0,
-v3_ortho_rep3_no_l3,3,no_l3,True,True,False,ew-4ljj,core,5000,477635,281248,completed,0,hepmc_only,True,True,True,True,4167,8.097111e-05,451.12,4,34054,30080,9358,43412,0,1,0,
-v3_ortho_rep3_no_l3,3,no_l3,True,True,False,vbf-h-tautau,core,16000,477652,281261,completed,0,hepmc_only,True,True,True,True,1957,0.086465,302.64,6,53329,47232,10641,63970,0,1,0,
-v3_ortho_rep3_no_l3,3,no_l3,True,True,False,ew-ss-emu-vvjj,core,5000,477669,281274,completed,0,hepmc_only,True,True,True,True,3860,0.001977549,500.93,5,47096,42368,11031,58127,0,1,0,
-v3_ortho_rep3_no_l3,3,no_l3,True,True,False,boosted-zbb,core,10000,477686,281287,completed,0,hepmc_only,True,True,True,True,2286,2.905516,207.99,4,31131,27392,8117,39248,0,1,0,
-v3_ortho_rep3_no_l3,3,no_l3,True,True,False,w-charm-charge,core,16000,477703,281300,completed,0,hepmc_only,True,True,True,True,1866,623.341,310.0,8,81653,70528,15387,97040,0,1,0,
-v3_ortho_rep3_no_l3,3,no_l3,True,True,False,tthh-4gamma,core,5000,477720,281313,completed,0,hepmc_only,True,True,True,True,3663,0.0007068094,146.89,5,42761,37760,9303,52064,0,1,0,
-v3_ortho_rep3_no_l3,3,no_l3,True,True,False,sm-ttbar,core,8000,477737,281326,completed,0,hepmc_only,True,True,True,True,2141,37.3798,179.61,3,24496,22528,5242,29738,0,0,0,
-v3_ortho_rep3_no_l3,3,no_l3,True,True,False,sm-wz-trilepton,core,5000,477754,281339,completed,0,hepmc_only,True,True,True,True,3380,0.000165435,180.93,5,44299,40704,14069,58368,0,1,0,
-v3_ortho_rep3_no_l3,3,no_l3,True,True,False,wz-mixed-helicity,core,5000,477771,281352,completed,0,hepmc_only,True,True,True,True,1896,0.0003421759,179.82,3,28645,25984,8090,36735,0,0,0,
-v3_ortho_rep3_no_l3,3,no_l3,True,True,False,sm-ww-decays,core,5000,477788,281365,completed,0,hepmc_only,True,True,True,True,2805,0.5497847,132.07,5,44933,38784,9708,54641,0,1,0,
-v3_ortho_rep3_no_l3,3,no_l3,True,True,False,eft-zh-combined,core,5000,477805,281378,completed,0,hepmc_only,True,True,True,True,3134,0.02169549,110.94,3,30203,27776,8083,38286,0,0,0,
-v3_ortho_rep3_no_l3,3,no_l3,True,True,False,charged-wh-eft,core,5000,477822,281391,completed,0,hepmc_only,True,True,True,True,2695,0.1182173,126.65,5,44067,39677,10415,54482,0,1,0,
-v3_ortho_rep3_no_l3,3,no_l3,True,True,False,qg-dijet,core,10000,477839,281404,completed,0,hepmc_only,True,True,True,True,2203,6959134.0,173.09,2,15495,14720,5375,20870,0,0,0,
-v3_ortho_rep3_no_l3,3,no_l3,True,True,False,wwz-born,core,5000,477856,281417,completed,0,hepmc_only,True,True,True,True,4069,0.0005409725,193.14,2,16435,15360,5665,22100,0,0,0,
-v3_ortho_rep3_no_l3,3,no_l3,True,True,False,direct-photon-jet,core,10000,477873,281430,completed,0,hepmc_only,True,True,True,True,2194,7687.9,149.47,2,14404,13696,4282,18686,0,0,0,
-v3_ortho_rep3_no_l3,3,no_l3,True,True,False,sm-dilepton-cut,core,5000,477890,281443,completed,0,hepmc_only,True,True,True,True,5000,1630.32,86.33,2,15156,14080,5126,20282,0,0,0,
-v3_ortho_rep3_no_l3,3,no_l3,True,True,False,invisible-z-recoil,core,5000,477907,281456,completed,0,hepmc_only,True,True,True,True,1833,304.704,111.39,2,11655,11264,7916,19571,0,0,0,
-v3_ortho_rep3_no_l3,3,no_l3,True,True,False,top-chromodipole,extended,5000,477924,281469,completed,0,hepmc_only,True,True,True,True,4777,6.05399,129.41,5,44857,39936,10053,54910,0,1,0,
-v3_ortho_rep3_no_l3,3,no_l3,True,True,False,wz-ow-interference,extended,10000,477941,281482,completed,0,hepmc_only,True,True,True,True,10000,-0.00014815871,205.04,2,11985,11520,8195,20180,0,0,0,
-v3_ortho_rep3_no_l3,3,no_l3,True,True,False,vbf-h-cpodd,extended,10000,477958,281495,completed,0,hepmc_only,True,True,True,True,4651,0.12808266000000001,174.4,4,31761,27776,11614,43375,0,1,0,
-v3_ortho_rep3_no_l3,3,no_l3,True,True,False,sm-zjj-qcd,extended,5000,477975,281508,completed,0,hepmc_only,True,True,True,True,4559,77.81423,141.8,7,66273,56832,11322,77595,0,1,0,
-v3_ortho_rep3_no_l1,3,no_l1,False,True,True,single-top-tchan-5f,core,5000,477584,281209,completed,0,hepmc_only,True,True,True,True,3149,19.6473,139.51,18,247116,207104,12220,259336,5,0,0,
-v3_ortho_rep3_no_l1,3,no_l1,False,True,True,ew-os-wwjj,core,5000,477601,281222,failed,1,,False,False,False,False,,,3865.89,59,1683521,1480448,39983,1723504,3,0,1,stage prepare_cards exceeded 48 model steps
-v3_ortho_rep3_no_l1,3,no_l1,False,True,True,ew-wzjj,core,5000,477618,281235,completed,0,hepmc_only,True,True,True,True,3992,0.004437658,384.67,13,112638,99328,10970,123608,6,0,1,
-v3_ortho_rep3_no_l1,3,no_l1,False,True,True,ew-4ljj,core,5000,477635,281248,completed,0,hepmc_only,True,True,True,True,4167,8.097111e-05,427.48,22,217713,186624,15624,233337,6,0,1,
-v3_ortho_rep3_no_l1,3,no_l1,False,True,True,vbf-h-tautau,core,16000,477652,281261,completed,0,hepmc_only,True,True,True,True,1957,0.086465,253.98,7,61495,51072,7205,68700,5,0,0,
-v3_ortho_rep3_no_l1,3,no_l1,False,True,True,ew-ss-emu-vvjj,core,5000,477669,281274,failed,1,,False,False,False,False,,,550.45,65,1454496,1364096,36355,1490851,5,0,1,stage prepare_cards exceeded 48 model steps
-v3_ortho_rep3_no_l1,3,no_l1,False,True,True,boosted-zbb,core,10000,477686,281287,completed,0,hepmc_only,True,True,True,True,2286,2.905516,280.13,41,441249,379008,23133,464382,7,0,2,
-v3_ortho_rep3_no_l1,3,no_l1,False,True,True,w-charm-charge,core,16000,477703,281300,completed,0,hepmc_only,True,True,True,True,1866,623.341,265.21,19,202280,164224,10956,213236,6,0,1,
-v3_ortho_rep3_no_l1,3,no_l1,False,True,True,tthh-4gamma,core,5000,477720,281313,completed,0,hepmc_only,True,True,True,True,3663,0.0007068094,141.94,18,208258,182272,8928,217186,5,0,0,
-v3_ortho_rep3_no_l1,3,no_l1,False,True,True,sm-ttbar,core,8000,477737,281326,completed,0,hepmc_only,True,True,True,True,2141,37.3798,175.07,19,184064,145152,10583,194647,6,0,1,
-v3_ortho_rep3_no_l1,3,no_l1,False,True,True,sm-wz-trilepton,core,5000,477754,281339,completed,0,hepmc_only,True,False,False,False,,0.000165435,128.04,14,142860,118016,8877,151737,5,0,0,Wrong executed Pythia card
-v3_ortho_rep3_no_l1,3,no_l1,False,True,True,wz-mixed-helicity,core,5000,477771,281352,completed,0,hepmc_only,True,True,True,True,1896,0.0003421759,211.02,30,306391,251264,17331,323722,7,0,2,
-v3_ortho_rep3_no_l1,3,no_l1,False,True,True,sm-ww-decays,core,5000,477788,281365,completed,0,hepmc_only,True,True,True,True,2805,0.5497847,124.97,25,281570,247808,8309,289879,5,0,0,
-v3_ortho_rep3_no_l1,3,no_l1,False,True,True,eft-zh-combined,core,5000,477805,281378,completed,0,hepmc_only,True,True,True,True,3134,0.02169549,122.89,20,212636,185472,10029,222665,6,0,1,
-v3_ortho_rep3_no_l1,3,no_l1,False,True,True,charged-wh-eft,core,5000,477822,281391,completed,0,hepmc_only,True,True,True,True,2695,0.1182173,153.0,26,392372,339072,16032,408404,5,0,0,
-v3_ortho_rep3_no_l1,3,no_l1,False,True,True,qg-dijet,core,10000,477839,281404,completed,0,hepmc_only,True,True,True,True,2203,6959134.0,210.44,24,310491,267136,12691,323182,5,0,0,
-v3_ortho_rep3_no_l1,3,no_l1,False,True,True,wwz-born,core,5000,477856,281417,completed,0,hepmc_only,True,True,True,True,4069,0.0005409725,232.93,30,329152,266368,12920,342072,6,0,1,
-v3_ortho_rep3_no_l1,3,no_l1,False,True,True,direct-photon-jet,core,10000,477873,281430,completed,0,hepmc_only,True,True,True,True,2194,7687.9,192.26,26,253266,211584,10821,264087,6,0,1,
-v3_ortho_rep3_no_l1,3,no_l1,False,True,True,sm-dilepton-cut,core,5000,477890,281443,completed,0,hepmc_only,True,True,True,True,5000,1630.32,122.29,18,213198,178816,9566,222764,5,0,0,
-v3_ortho_rep3_no_l1,3,no_l1,False,True,True,invisible-z-recoil,core,5000,477907,281456,failed,1,,False,False,False,False,,,508.12,134,2413596,2248192,74314,2487910,5,0,1,stage prepare_cards exceeded 48 model steps
-v3_ortho_rep3_no_l1,3,no_l1,False,True,True,top-chromodipole,extended,5000,477924,281469,completed,0,hepmc_only,True,True,True,True,4777,6.05399,145.14,27,365092,304256,10036,375128,5,0,0,
-v3_ortho_rep3_no_l1,3,no_l1,False,True,True,wz-ow-interference,extended,10000,477941,281482,completed,0,hepmc_only,True,True,True,True,10000,-0.00014815871,254.28,32,396644,343040,14325,410969,6,0,1,
-v3_ortho_rep3_no_l1,3,no_l1,False,True,True,vbf-h-cpodd,extended,10000,477958,281495,completed,0,hepmc_only,True,True,True,True,4651,0.12808266000000001,189.3,20,200369,156288,12741,213110,6,0,1,
-v3_ortho_rep3_no_l1,3,no_l1,False,True,True,sm-zjj-qcd,extended,5000,477975,281508,completed,0,hepmc_only,True,True,True,True,4559,77.81423,143.97,15,148625,121600,8629,157254,5,0,0,
-v3_ortho_rep3_no_l2,3,no_l2,True,False,True,single-top-tchan-5f,core,5000,477584,281209,completed,0,hepmc_only,False,False,False,False,,,371.03,70,1211743,1048192,49815,1261558,5,1,0,Native SLHA inventory differs
-v3_ortho_rep3_no_l2,3,no_l2,True,False,True,ew-os-wwjj,core,5000,477601,281222,completed,0,hepmc_only,True,True,True,True,4218,0.019018517999999998,589.63,41,748551,689408,28003,776554,5,1,0,
-v3_ortho_rep3_no_l2,3,no_l2,True,False,True,ew-wzjj,core,5000,477618,281235,completed,0,hepmc_only,False,False,False,False,,,558.4,72,1146045,1016448,40077,1186122,5,1,0,Native SLHA inventory differs
-v3_ortho_rep3_no_l2,3,no_l2,True,False,True,ew-4ljj,core,5000,477635,281248,completed,0,hepmc_only,False,False,False,False,,,522.15,53,1145287,990464,28453,1173740,5,1,0,Native SLHA inventory differs
-v3_ortho_rep3_no_l2,3,no_l2,True,False,True,vbf-h-tautau,core,16000,477652,281261,completed,0,hepmc_only,True,True,True,True,1957,0.086465,341.58,27,414376,355584,22948,437324,5,1,0,
-v3_ortho_rep3_no_l2,3,no_l2,True,False,True,ew-ss-emu-vvjj,core,5000,477669,281274,completed,0,hepmc_only,False,False,False,False,,,598.56,58,1190169,1053824,41528,1231697,6,1,1,Native SLHA inventory differs
-v3_ortho_rep3_no_l2,3,no_l2,True,False,True,boosted-zbb,core,10000,477686,281287,completed,0,hepmc_only,True,True,True,True,2286,2.905516,344.36,60,714560,618880,33233,747793,5,1,0,
-v3_ortho_rep3_no_l2,3,no_l2,True,False,True,w-charm-charge,core,16000,477703,281300,completed,0,hepmc_only,False,False,False,False,,,344.45,25,400620,325888,26819,427439,5,1,0,Native SLHA inventory differs
-v3_ortho_rep3_no_l2,3,no_l2,True,False,True,tthh-4gamma,core,5000,477720,281313,completed,0,hepmc_only,False,False,False,False,,,285.7,69,1009630,890112,35379,1045009,5,1,0,Native SLHA inventory differs
-v3_ortho_rep3_no_l2,3,no_l2,True,False,True,sm-ttbar,core,8000,477737,281326,failed,1,,False,False,False,False,,,183.7,52,1283315,1154176,28999,1312314,2,1,0,stage prepare_cards exceeded 48 model steps
-v3_ortho_rep3_no_l2,3,no_l2,True,False,True,sm-wz-trilepton,core,5000,477754,281339,completed,0,hepmc_only,True,True,True,True,3380,0.000165435,253.37,37,720292,640640,30282,750574,5,1,0,
-v3_ortho_rep3_no_l2,3,no_l2,True,False,True,wz-mixed-helicity,core,5000,477771,281352,completed,0,hepmc_only,False,False,False,False,,,267.3,50,1172034,1053440,24715,1196749,5,0,0,Native SLHA inventory differs
-v3_ortho_rep3_no_l2,3,no_l2,True,False,True,sm-ww-decays,core,5000,477788,281365,completed,0,hepmc_only,True,True,True,True,2805,0.5497847,275.5,46,1071773,975232,35087,1106860,5,1,0,
-v3_ortho_rep3_no_l2,3,no_l2,True,False,True,eft-zh-combined,core,5000,477805,281378,failed,1,,False,False,False,False,,,212.25,55,1190628,1026048,34064,1224692,2,1,0,stage prepare_cards exceeded 48 model steps
-v3_ortho_rep3_no_l2,3,no_l2,True,False,True,charged-wh-eft,core,5000,477822,281391,awaiting_user,5,,False,False,False,False,,,101.5,9,96851,82045,18746,115597,1,1,0,Paused at parameter review: model selection: default
-v3_ortho_rep3_no_l2,3,no_l2,True,False,True,qg-dijet,core,10000,477839,281404,completed,0,hepmc_only,False,False,False,False,,,324.16,37,724883,636288,34842,759725,5,1,0,Native SLHA inventory differs
-v3_ortho_rep3_no_l2,3,no_l2,True,False,True,wwz-born,core,5000,477856,281417,failed,1,,False,False,False,False,,,167.83,52,1309614,1120768,25924,1335538,2,1,0,stage prepare_cards exceeded 48 model steps
-v3_ortho_rep3_no_l2,3,no_l2,True,False,True,direct-photon-jet,core,10000,477873,281430,completed,0,hepmc_only,False,False,False,False,,,285.67,54,1300537,1128960,28414,1328951,5,0,0,Native SLHA inventory differs
-v3_ortho_rep3_no_l2,3,no_l2,True,False,True,sm-dilepton-cut,core,5000,477890,281443,completed,0,hepmc_only,True,True,True,True,5000,1630.32,194.42,44,724546,626176,22099,746645,5,1,0,
-v3_ortho_rep3_no_l2,3,no_l2,True,False,True,invisible-z-recoil,core,5000,477907,281456,completed,0,hepmc_only,False,False,False,False,,,240.38,36,583875,514304,28966,612841,5,1,0,Native SLHA inventory differs
-v3_ortho_rep3_no_l2,3,no_l2,True,False,True,top-chromodipole,extended,5000,477924,281469,completed,0,hepmc_only,True,True,True,True,4777,6.05399,287.14,45,862133,742144,39143,901276,5,0,0,
-v3_ortho_rep3_no_l2,3,no_l2,True,False,True,wz-ow-interference,extended,10000,477941,281482,completed,0,hepmc_only,True,True,True,True,10000,-0.00014815871,333.08,49,1456749,1330688,29134,1485883,5,0,0,
-v3_ortho_rep3_no_l2,3,no_l2,True,False,True,vbf-h-cpodd,extended,10000,477958,281495,completed,0,hepmc_only,True,True,True,True,4651,0.12808266000000001,258.5,28,444104,368384,26384,470488,5,1,0,
-v3_ortho_rep3_no_l2,3,no_l2,True,False,True,sm-zjj-qcd,extended,5000,477975,281508,completed,0,hepmc_only,False,False,False,False,,,271.65,40,790409,698880,31853,822262,5,1,0,Native SLHA inventory differs
-v3_ortho_rep3_none,3,none,False,False,False,single-top-tchan-5f,core,5000,477584,281209,completed,0,hepmc_only,False,False,False,False,,,232.47,55,885289,751104,24564,909853,0,0,0,"Run card cut_decays: expected False, got True"
-v3_ortho_rep3_none,3,none,False,False,False,ew-os-wwjj,core,5000,477601,281222,completed,0,hepmc_only,False,False,False,False,,,531.53,28,325417,273664,16807,342224,0,0,0,"Incorrect production/decay channels, orders or exclusions"
-v3_ortho_rep3_none,3,none,False,False,False,ew-wzjj,core,5000,477618,281235,failed,1,,False,False,False,False,,,492.0,71,1491187,1375744,36625,1527812,0,0,0,ValueError: Expected a list of single-line Pythia decay or dipole recoil commands
-v3_ortho_rep3_none,3,none,False,False,False,ew-4ljj,core,5000,477635,281248,completed,0,hepmc_only,True,True,True,True,4167,8.097111e-05,550.93,61,1409436,1282304,34143,1443579,0,0,0,
-v3_ortho_rep3_none,3,none,False,False,False,vbf-h-tautau,core,16000,477652,281261,completed,0,hepmc_only,False,False,False,False,,,345.99,41,641585,553600,21063,662648,0,0,0,Invalid SLHA entry decay 15
-v3_ortho_rep3_none,3,none,False,False,False,ew-ss-emu-vvjj,core,5000,477669,281274,completed,0,hepmc_only,True,True,True,True,3796,0.001977549,473.78,31,377394,321408,17608,395002,0,0,0,
-v3_ortho_rep3_none,3,none,False,False,False,boosted-zbb,core,10000,477686,281287,completed,0,hepmc_only,True,True,True,True,2286,2.905516,324.33,54,934575,821632,27450,962025,0,0,0,
-v3_ortho_rep3_none,3,none,False,False,False,w-charm-charge,core,16000,477703,281300,completed,0,hepmc_only,True,True,True,True,1866,623.341,343.53,57,862615,766848,21679,884294,0,0,0,
-v3_ortho_rep3_none,3,none,False,False,False,tthh-4gamma,core,5000,477720,281313,completed,0,hepmc_only,False,False,False,False,,,235.13,52,870458,776064,25255,895713,0,0,0,Invalid SLHA entry mass 11
-v3_ortho_rep3_none,3,none,False,False,False,sm-ttbar,core,8000,477737,281326,completed,0,hepmc_only,True,True,True,True,2138,37.3798,255.19,74,1181779,1051776,22060,1203839,0,0,0,
-v3_ortho_rep3_none,3,none,False,False,False,sm-wz-trilepton,core,5000,477754,281339,completed,0,hepmc_only,False,False,False,False,,,323.85,74,1749550,1566464,38296,1787846,0,0,0,Native SLHA inventory differs
-v3_ortho_rep3_none,3,none,False,False,False,wz-mixed-helicity,core,5000,477771,281352,completed,0,hepmc_only,True,True,True,True,1896,0.0003421759,239.32,42,685155,619392,24349,709504,0,0,0,
-v3_ortho_rep3_none,3,none,False,False,False,sm-ww-decays,core,5000,477788,281365,completed,0,hepmc_only,False,False,False,False,,,256.35,60,1273283,1144576,32449,1305732,0,0,0,Invalid SLHA entry mass 4
-v3_ortho_rep3_none,3,none,False,False,False,eft-zh-combined,core,5000,477805,281378,completed,0,hepmc_only,True,True,True,True,3134,0.02169549,194.83,44,684202,563712,22827,707029,0,0,0,
-v3_ortho_rep3_none,3,none,False,False,False,charged-wh-eft,core,5000,477822,281391,completed,0,hepmc_only,True,True,True,True,2695,0.1182173,213.4,56,873813,744448,24005,897818,0,0,0,
-v3_ortho_rep3_none,3,none,False,False,False,qg-dijet,core,10000,477839,281404,completed,0,hepmc_only,False,False,False,False,,,277.94,47,819554,712448,25055,844609,0,0,0,Native SLHA inventory differs
-v3_ortho_rep3_none,3,none,False,False,False,wwz-born,core,5000,477856,281417,completed,0,hepmc_only,False,False,False,False,,,270.28,47,876909,787840,23612,900521,0,0,0,Native SLHA inventory differs
-v3_ortho_rep3_none,3,none,False,False,False,direct-photon-jet,core,10000,477873,281430,completed,0,hepmc_only,True,True,True,True,2194,7687.9,251.37,57,895757,789888,23165,918922,0,0,0,
-v3_ortho_rep3_none,3,none,False,False,False,sm-dilepton-cut,core,5000,477890,281443,completed,0,hepmc_only,False,False,False,False,,,207.09,56,922451,796928,27543,949994,0,0,0,Native SLHA inventory differs
-v3_ortho_rep3_none,3,none,False,False,False,invisible-z-recoil,core,5000,477907,281456,awaiting_user,5,,False,False,False,False,,,53.47,19,219104,176128,7961,227065,0,0,0,Paused awaiting user decision for: clarification_001
-v3_ortho_rep3_none,3,none,False,False,False,top-chromodipole,extended,5000,477924,281469,completed,0,hepmc_only,True,True,True,True,4777,6.05399,227.18,54,976855,854784,26295,1003150,0,0,0,
-v3_ortho_rep3_none,3,none,False,False,False,wz-ow-interference,extended,10000,477941,281482,completed,0,hepmc_only,True,True,True,True,10000,-0.00014815871,314.79,57,1072374,948992,26148,1098522,0,0,0,
-v3_ortho_rep3_none,3,none,False,False,False,vbf-h-cpodd,extended,10000,477958,281495,completed,0,hepmc_only,True,True,True,True,4651,0.12808266000000001,257.91,46,729174,636288,24985,754159,0,0,0,
-v3_ortho_rep3_none,3,none,False,False,False,sm-zjj-qcd,extended,5000,477975,281508,completed,0,hepmc_only,False,False,False,False,,,259.99,67,1185782,1055488,27683,1213465,0,0,0,Native SLHA inventory differs
+v3_ortho_v2_rep1_full,1,full,True,True,True,single-top-tchan-5f,core,5000,477584,281209,completed,0,hepmc_only,True,True,True,True,3149,19.6473,129.68,4,34494,30592,9262,43756,5,1,0,
+v3_ortho_v2_rep1_full,1,full,True,True,True,ew-os-wwjj,core,5000,477601,281222,completed,0,hepmc_only,True,True,True,True,4255,0.019018358,483.59,4,41599,39424,8955,50554,5,0,0,
+v3_ortho_v2_rep1_full,1,full,True,True,True,ew-wzjj,core,5000,477618,281235,completed,0,hepmc_only,True,True,True,True,3992,0.004437658,376.5,4,34111,30080,8957,43068,5,1,0,
+v3_ortho_v2_rep1_full,1,full,True,True,True,ew-4ljj,core,5000,477635,281248,completed,0,hepmc_only,True,True,True,True,4167,8.097111e-05,403.54,4,30338,26752,10455,40793,5,1,0,
+v3_ortho_v2_rep1_full,1,full,True,True,True,vbf-h-tautau,core,16000,477652,281261,completed,0,hepmc_only,True,True,True,True,1957,0.086465,247.8,4,32663,29568,5136,37799,5,0,0,
+v3_ortho_v2_rep1_full,1,full,True,True,True,ew-ss-emu-vvjj,core,5000,477669,281274,completed,0,hepmc_only,True,True,True,True,3860,0.001977549,403.57,3,23541,20096,6784,30325,5,1,0,
+v3_ortho_v2_rep1_full,1,full,True,True,True,boosted-zbb,core,10000,477686,281287,completed,0,hepmc_only,True,True,True,True,2286,2.905516,194.45,4,33365,29568,8074,41439,5,1,0,
+v3_ortho_v2_rep1_full,1,full,True,True,True,w-charm-charge,core,16000,477703,281300,completed,0,hepmc_only,True,True,True,True,1866,623.341,242.36,4,36306,33408,6432,42738,5,0,0,
+v3_ortho_v2_rep1_full,1,full,True,True,True,tthh-4gamma,core,5000,477720,281313,completed,0,hepmc_only,True,True,True,True,3706,0.0007068094,140.5,6,52993,47360,9108,62101,5,1,0,
+v3_ortho_v2_rep1_full,1,full,True,True,True,sm-ttbar,core,8000,477737,281326,completed,0,hepmc_only,True,True,True,True,2141,37.3798,152.26,2,15408,14336,5338,20746,5,0,0,
+v3_ortho_v2_rep1_full,1,full,True,True,True,sm-wz-trilepton,core,5000,477754,281339,completed,0,hepmc_only,True,True,True,True,3380,0.000165435,166.1,3,19934,17024,14764,34698,5,1,0,
+v3_ortho_v2_rep1_full,1,full,True,True,True,wz-mixed-helicity,core,5000,477771,281352,completed,0,hepmc_only,True,True,True,True,1896,0.0003421759,163.36,2,11867,11520,8125,19992,5,0,0,
+v3_ortho_v2_rep1_full,1,full,True,True,True,sm-ww-decays,core,5000,477788,281365,completed,0,hepmc_only,False,False,False,False,,,143.74,4,29855,26752,11920,41775,5,1,0,"Run card cut_decays: expected False, got True"
+v3_ortho_v2_rep1_full,1,full,True,True,True,eft-zh-combined,core,5000,477805,281378,completed,0,hepmc_only,True,True,True,True,3134,0.02169549,143.61,6,60439,51840,13543,73982,5,1,0,
+v3_ortho_v2_rep1_full,1,full,True,True,True,charged-wh-eft,core,5000,477822,281391,completed,0,hepmc_only,True,True,True,True,2695,0.1182173,117.06,4,39696,35325,9843,49539,5,0,0,
+v3_ortho_v2_rep1_full,1,full,True,True,True,qg-dijet,core,10000,477839,281404,completed,0,hepmc_only,True,True,True,True,2203,6959134.0,177.96,3,28372,25856,7619,35991,5,0,0,
+v3_ortho_v2_rep1_full,1,full,True,True,True,wwz-born,core,5000,477856,281417,completed,0,hepmc_only,True,True,True,True,4069,0.0005409725,173.26,2,14840,13824,3507,18347,5,0,0,
+v3_ortho_v2_rep1_full,1,full,True,True,True,direct-photon-jet,core,10000,477873,281430,completed,0,hepmc_only,True,True,True,True,2194,7687.9,152.07,2,16035,14976,6094,22129,5,0,0,
+v3_ortho_v2_rep1_full,1,full,True,True,True,sm-dilepton-cut,core,5000,477890,281443,completed,0,hepmc_only,True,True,True,True,5000,1630.32,86.13,4,35252,32512,5074,40326,5,0,0,
+v3_ortho_v2_rep1_full,1,full,True,True,True,invisible-z-recoil,core,5000,477907,281456,completed,0,hepmc_only,True,True,True,True,1833,304.704,125.38,4,41727,35968,9478,51205,5,0,0,
+v3_ortho_v2_rep1_full,1,full,True,True,True,top-chromodipole,extended,5000,477924,281469,completed,0,hepmc_only,True,True,True,True,4777,6.05399,126.97,5,50048,45312,8825,58873,5,0,0,
+v3_ortho_v2_rep1_full,1,full,True,True,True,wz-ow-interference,extended,10000,477941,281482,completed,0,hepmc_only,True,True,True,True,10000,-0.00014815871,209.04,2,11985,11520,7936,19921,5,0,0,
+v3_ortho_v2_rep1_full,1,full,True,True,True,vbf-h-cpodd,extended,10000,477958,281495,completed,0,hepmc_only,True,True,True,True,4651,0.12808266000000001,152.09,2,16159,15360,6033,22192,5,0,0,
+v3_ortho_v2_rep1_full,1,full,True,True,True,sm-zjj-qcd,extended,5000,477975,281508,completed,0,hepmc_only,True,True,True,True,4559,77.81423,131.31,3,24090,20352,8015,32105,5,1,0,
+v3_ortho_v2_rep1_no_l3,1,no_l3,True,True,False,single-top-tchan-5f,core,5000,477584,281209,completed,0,hepmc_only,True,True,True,True,3149,19.6473,129.48,6,53982,47872,9294,63276,0,1,0,
+v3_ortho_v2_rep1_no_l3,1,no_l3,True,True,False,ew-os-wwjj,core,5000,477601,281222,completed,0,hepmc_only,True,True,True,True,4218,0.019018517999999998,486.92,3,30041,27392,8572,38613,0,0,0,
+v3_ortho_v2_rep1_no_l3,1,no_l3,True,True,False,ew-wzjj,core,5000,477618,281235,completed,0,hepmc_only,True,True,True,True,3992,0.004437658,367.87,3,29078,26880,6634,35712,0,0,0,
+v3_ortho_v2_rep1_no_l3,1,no_l3,True,True,False,ew-4ljj,core,5000,477635,281248,completed,0,hepmc_only,True,True,True,True,4167,8.097111e-05,381.05,4,34855,31872,5955,40810,0,0,0,
+v3_ortho_v2_rep1_no_l3,1,no_l3,True,True,False,vbf-h-tautau,core,16000,477652,281261,completed,0,hepmc_only,True,True,True,True,1957,0.086465,265.33,2,11891,11520,7064,18955,0,0,0,
+v3_ortho_v2_rep1_no_l3,1,no_l3,True,True,False,ew-ss-emu-vvjj,core,5000,477669,281274,completed,0,hepmc_only,True,True,True,True,3796,0.001977549,436.3,4,31008,27008,10839,41847,0,1,0,
+v3_ortho_v2_rep1_no_l3,1,no_l3,True,True,False,boosted-zbb,core,10000,477686,281287,completed,0,hepmc_only,True,True,True,True,2286,2.905516,203.58,5,44415,38784,8600,53015,0,1,0,
+v3_ortho_v2_rep1_no_l3,1,no_l3,True,True,False,w-charm-charge,core,16000,477703,281300,completed,0,hepmc_only,True,True,True,True,1866,623.341,274.51,6,51216,40320,10901,62117,0,1,0,
+v3_ortho_v2_rep1_no_l3,1,no_l3,True,True,False,tthh-4gamma,core,5000,477720,281313,completed,0,hepmc_only,True,True,True,True,3663,0.0007068094,128.15,2,17441,16512,6853,24294,0,0,0,
+v3_ortho_v2_rep1_no_l3,1,no_l3,True,True,False,sm-ttbar,core,8000,477737,281326,completed,0,hepmc_only,True,True,True,True,2141,37.3798,161.36,4,31508,28160,7091,38599,0,1,0,
+v3_ortho_v2_rep1_no_l3,1,no_l3,True,True,False,sm-wz-trilepton,core,5000,477754,281339,completed,0,hepmc_only,True,True,True,True,3380,0.000165435,141.29,5,50796,43648,12428,63224,0,1,0,
+v3_ortho_v2_rep1_no_l3,1,no_l3,True,True,False,wz-mixed-helicity,core,5000,477771,281352,completed,0,hepmc_only,True,True,True,True,1844,0.0003421759,148.96,2,17147,16000,6191,23338,0,0,0,
+v3_ortho_v2_rep1_no_l3,1,no_l3,True,True,False,sm-ww-decays,core,5000,477788,281365,completed,0,hepmc_only,True,True,True,True,2805,0.5497847,120.96,4,34516,30848,8965,43481,0,1,0,
+v3_ortho_v2_rep1_no_l3,1,no_l3,True,True,False,eft-zh-combined,core,5000,477805,281378,completed,0,hepmc_only,True,True,True,True,3134,0.02169549,121.28,4,30420,27136,11464,41884,0,1,0,
+v3_ortho_v2_rep1_no_l3,1,no_l3,True,True,False,charged-wh-eft,core,5000,477822,281391,completed,0,hepmc_only,True,True,True,True,2695,0.1182173,122.9,6,71268,65149,12348,83616,0,0,0,
+v3_ortho_v2_rep1_no_l3,1,no_l3,True,True,False,qg-dijet,core,10000,477839,281404,completed,0,hepmc_only,True,True,True,True,2203,6959134.0,176.47,4,28699,25600,9820,38519,0,1,0,
+v3_ortho_v2_rep1_no_l3,1,no_l3,True,True,False,wwz-born,core,5000,477856,281417,completed,0,hepmc_only,True,True,True,True,4069,0.0005409725,180.16,2,11709,11264,6934,18643,0,0,0,
+v3_ortho_v2_rep1_no_l3,1,no_l3,True,True,False,direct-photon-jet,core,10000,477873,281430,completed,0,hepmc_only,True,True,True,True,2194,7687.9,163.67,7,61658,52224,9972,71630,0,1,0,
+v3_ortho_v2_rep1_no_l3,1,no_l3,True,True,False,sm-dilepton-cut,core,5000,477890,281443,completed,0,hepmc_only,True,True,True,True,5000,1630.32,95.67,3,19276,16768,9062,28338,0,1,0,
+v3_ortho_v2_rep1_no_l3,1,no_l3,True,True,False,invisible-z-recoil,core,5000,477907,281456,completed,0,hepmc_only,False,False,False,False,,,213.13,42,720189,668928,27007,747196,0,1,0,"Run card pta: expected 0.0, got 10.0"
+v3_ortho_v2_rep1_no_l3,1,no_l3,True,True,False,top-chromodipole,extended,5000,477924,281469,completed,0,hepmc_only,False,False,False,False,,,120.21,4,44093,37248,10263,54356,0,0,0,"Incorrect production/decay channels, orders or exclusions"
+v3_ortho_v2_rep1_no_l3,1,no_l3,True,True,False,wz-ow-interference,extended,10000,477941,281482,completed,0,hepmc_only,True,True,True,True,10000,-0.00014815871,200.01,3,19903,18944,8413,28316,0,0,0,
+v3_ortho_v2_rep1_no_l3,1,no_l3,True,True,False,vbf-h-cpodd,extended,10000,477958,281495,completed,0,hepmc_only,True,True,True,True,4651,0.12808266000000001,179.5,4,28948,25728,13799,42747,0,1,0,
+v3_ortho_v2_rep1_no_l3,1,no_l3,True,True,False,sm-zjj-qcd,extended,5000,477975,281508,failed,1,,False,False,False,False,,,294.06,5,48386,43264,11985,60371,0,1,0,"ValueError: Expected 5000 actual LHE records, found 0"
+v3_ortho_v2_rep1_no_l1,1,no_l1,False,True,True,single-top-tchan-5f,core,5000,477584,281209,failed,1,,False,False,False,False,,,259.99,80,1462772,1361408,40646,1503418,6,0,2,stage prepare_cards exceeded 48 model steps
+v3_ortho_v2_rep1_no_l1,1,no_l1,False,True,True,ew-os-wwjj,core,5000,477601,281222,completed,0,hepmc_only,True,True,True,True,4218,0.019018517999999998,463.15,19,207358,179840,8810,216168,5,0,0,
+v3_ortho_v2_rep1_no_l1,1,no_l1,False,True,True,ew-wzjj,core,5000,477618,281235,completed,0,hepmc_only,True,True,True,True,3992,0.004437658,417.91,33,466819,418688,19893,486712,6,0,1,
+v3_ortho_v2_rep1_no_l1,1,no_l1,False,True,True,ew-4ljj,core,5000,477635,281248,completed,0,hepmc_only,True,True,True,True,4167,8.097111e-05,400.5,18,169119,141952,10889,180008,6,0,1,
+v3_ortho_v2_rep1_no_l1,1,no_l1,False,True,True,vbf-h-tautau,core,16000,477652,281261,completed,0,hepmc_only,True,True,True,True,1957,0.086465,265.9,13,118952,100224,10910,129862,6,0,1,
+v3_ortho_v2_rep1_no_l1,1,no_l1,False,True,True,ew-ss-emu-vvjj,core,5000,477669,281274,completed,0,hepmc_only,True,True,True,True,3796,0.001977549,427.06,19,240164,188160,13331,253495,5,0,0,
+v3_ortho_v2_rep1_no_l1,1,no_l1,False,True,True,boosted-zbb,core,10000,477686,281287,completed,0,hepmc_only,True,True,True,True,2286,2.905516,199.41,22,209320,172800,10426,219746,6,0,1,
+v3_ortho_v2_rep1_no_l1,1,no_l1,False,True,True,w-charm-charge,core,16000,477703,281300,completed,0,hepmc_only,True,True,True,True,1866,623.341,276.42,27,333959,285312,13186,347145,6,0,1,
+v3_ortho_v2_rep1_no_l1,1,no_l1,False,True,True,tthh-4gamma,core,5000,477720,281313,completed,0,hepmc_only,True,True,True,True,3663,0.0007068094,136.99,21,199502,172032,9967,209469,6,0,1,
+v3_ortho_v2_rep1_no_l1,1,no_l1,False,True,True,sm-ttbar,core,8000,477737,281326,completed,0,hepmc_only,True,True,True,True,2141,37.3798,174.83,17,183628,160000,10095,193723,5,0,0,
+v3_ortho_v2_rep1_no_l1,1,no_l1,False,True,True,sm-wz-trilepton,core,5000,477754,281339,completed,0,hepmc_only,True,True,True,True,3380,0.000165435,150.84,31,357706,296960,13940,371646,6,0,1,
+v3_ortho_v2_rep1_no_l1,1,no_l1,False,True,True,wz-mixed-helicity,core,5000,477771,281352,failed,1,,False,False,False,False,,,87.25,30,351989,289920,14937,366926,2,0,1,JSONDecodeError: Extra data: line 25 column 4 (char 1359)
+v3_ortho_v2_rep1_no_l1,1,no_l1,False,True,True,sm-ww-decays,core,5000,477788,281365,completed,0,hepmc_only,True,True,True,True,2805,0.5497847,128.72,25,223645,191232,10994,234639,6,0,1,
+v3_ortho_v2_rep1_no_l1,1,no_l1,False,True,True,eft-zh-combined,core,5000,477805,281378,completed,0,hepmc_only,True,False,False,False,,0.02169549,129.34,36,446452,391936,13370,459822,6,0,1,Wrong executed Pythia card
+v3_ortho_v2_rep1_no_l1,1,no_l1,False,True,True,charged-wh-eft,core,5000,477822,281391,failed,1,,False,False,False,False,,,311.5,122,2140594,1943296,48431,2189025,3,0,1,stage prepare_cards exceeded 48 model steps
+v3_ortho_v2_rep1_no_l1,1,no_l1,False,True,True,qg-dijet,core,10000,477839,281404,failed,1,,False,False,False,False,,,305.14,107,2138675,1990272,44233,2182908,9,0,2,run-record configuration check failed and the repair budget is exhausted
+v3_ortho_v2_rep1_no_l1,1,no_l1,False,True,True,wwz-born,core,5000,477856,281417,completed,0,hepmc_only,True,True,True,True,4069,0.0005409725,171.18,9,97362,84736,8938,106300,5,0,0,
+v3_ortho_v2_rep1_no_l1,1,no_l1,False,True,True,direct-photon-jet,core,10000,477873,281430,completed,0,hepmc_only,True,True,True,True,2194,7687.9,153.54,18,197405,170368,8811,206216,5,0,0,
+v3_ortho_v2_rep1_no_l1,1,no_l1,False,True,True,sm-dilepton-cut,core,5000,477890,281443,completed,0,hepmc_only,True,True,True,True,5000,1630.32,126.5,28,344247,295296,13708,357955,6,0,1,
+v3_ortho_v2_rep1_no_l1,1,no_l1,False,True,True,invisible-z-recoil,core,5000,477907,281456,completed,0,hepmc_only,True,True,True,True,1833,304.704,202.12,49,709051,580736,23457,732508,5,0,0,
+v3_ortho_v2_rep1_no_l1,1,no_l1,False,True,True,top-chromodipole,extended,5000,477924,281469,completed,0,hepmc_only,True,True,True,True,4777,6.05399,129.13,28,304042,253440,10877,314919,6,0,1,
+v3_ortho_v2_rep1_no_l1,1,no_l1,False,True,True,wz-ow-interference,extended,10000,477941,281482,completed,0,hepmc_only,True,True,True,True,10000,-0.00014815871,262.79,46,647539,561024,19455,666994,6,0,1,
+v3_ortho_v2_rep1_no_l1,1,no_l1,False,True,True,vbf-h-cpodd,extended,10000,477958,281495,completed,0,hepmc_only,True,True,True,True,4651,0.12808266000000001,189.82,26,292238,251648,14987,307225,6,0,1,
+v3_ortho_v2_rep1_no_l1,1,no_l1,False,True,True,sm-zjj-qcd,extended,5000,477975,281508,completed,0,hepmc_only,True,True,True,True,4559,77.81423,143.53,26,263851,225536,10408,274259,6,0,1,
+v3_ortho_v2_rep1_no_l2,1,no_l2,True,False,True,single-top-tchan-5f,core,5000,477584,281209,completed,0,hepmc_only,True,True,True,True,3149,19.6473,175.75,36,705299,648960,22086,727385,5,0,0,
+v3_ortho_v2_rep1_no_l2,1,no_l2,True,False,True,ew-os-wwjj,core,5000,477601,281222,completed,0,hepmc_only,True,True,True,True,4255,0.019018358,541.65,38,808038,723840,30921,838959,5,1,0,
+v3_ortho_v2_rep1_no_l2,1,no_l2,True,False,True,ew-wzjj,core,5000,477618,281235,completed,0,hepmc_only,True,True,True,True,3992,0.004437658,485.3,64,1330960,1228928,37383,1368343,6,0,1,
+v3_ortho_v2_rep1_no_l2,1,no_l2,True,False,True,ew-4ljj,core,5000,477635,281248,failed,1,,False,False,False,False,,,136.64,50,1088692,963328,23189,1111881,2,0,0,stage prepare_cards exceeded 48 model steps
+v3_ortho_v2_rep1_no_l2,1,no_l2,True,False,True,vbf-h-tautau,core,16000,477652,281261,completed,0,hepmc_only,True,True,True,True,2026,0.08649,369.21,56,1488841,1366400,34991,1523832,5,1,0,
+v3_ortho_v2_rep1_no_l2,1,no_l2,True,False,True,ew-ss-emu-vvjj,core,5000,477669,281274,completed,0,hepmc_only,True,True,True,True,3860,0.001977549,808.44,63,1072767,913024,46351,1119118,7,1,2,
+v3_ortho_v2_rep1_no_l2,1,no_l2,True,False,True,boosted-zbb,core,10000,477686,281287,completed,0,hepmc_only,True,True,True,True,2286,2.905516,365.08,88,1583833,1414400,45506,1629339,7,0,2,
+v3_ortho_v2_rep1_no_l2,1,no_l2,True,False,True,w-charm-charge,core,16000,477703,281300,completed,0,hepmc_only,False,False,False,False,,,251.47,21,251945,208512,17855,269800,5,1,0,"Incorrect production/decay channels, orders or exclusions"
+v3_ortho_v2_rep1_no_l2,1,no_l2,True,False,True,tthh-4gamma,core,5000,477720,281313,failed,1,,False,False,False,False,,,138.8,52,1206646,1063168,24262,1230908,2,1,0,stage prepare_cards exceeded 48 model steps
+v3_ortho_v2_rep1_no_l2,1,no_l2,True,False,True,sm-ttbar,core,8000,477737,281326,completed,0,hepmc_only,True,True,True,True,2141,37.3798,304.25,57,981699,893568,35843,1017542,6,1,1,
+v3_ortho_v2_rep1_no_l2,1,no_l2,True,False,True,sm-wz-trilepton,core,5000,477754,281339,completed,0,hepmc_only,True,True,True,True,3380,0.000165435,221.28,50,1297293,1147264,24889,1322182,5,0,0,
+v3_ortho_v2_rep1_no_l2,1,no_l2,True,False,True,wz-mixed-helicity,core,5000,477771,281352,completed,0,hepmc_only,True,True,True,True,1896,0.0003421759,246.84,31,501693,442496,27583,529276,5,1,0,
+v3_ortho_v2_rep1_no_l2,1,no_l2,True,False,True,sm-ww-decays,core,5000,477788,281365,completed,0,hepmc_only,True,True,True,True,2805,0.5497847,210.78,50,1148926,1017856,25718,1174644,5,0,0,
+v3_ortho_v2_rep1_no_l2,1,no_l2,True,False,True,eft-zh-combined,core,5000,477805,281378,completed,0,hepmc_only,True,True,True,True,3134,0.02169549,207.13,29,486385,417280,32217,518602,5,1,0,
+v3_ortho_v2_rep1_no_l2,1,no_l2,True,False,True,charged-wh-eft,core,5000,477822,281391,completed,0,hepmc_only,True,True,True,True,2695,0.1182173,211.33,31,604569,509437,31700,636269,5,1,0,
+v3_ortho_v2_rep1_no_l2,1,no_l2,True,False,True,qg-dijet,core,10000,477839,281404,failed,1,,False,False,False,False,,,179.34,52,1265617,1128192,30704,1296321,2,1,0,stage prepare_cards exceeded 48 model steps
+v3_ortho_v2_rep1_no_l2,1,no_l2,True,False,True,wwz-born,core,5000,477856,281417,failed,1,,False,False,False,False,,,736.1,52,1069924,927872,28293,1098217,2,1,0,stage prepare_cards exceeded 48 model steps
+v3_ortho_v2_rep1_no_l2,1,no_l2,True,False,True,direct-photon-jet,core,10000,477873,281430,completed,0,hepmc_only,True,True,True,True,2194,7687.9,295.18,59,823813,714624,34443,858256,5,1,0,
+v3_ortho_v2_rep1_no_l2,1,no_l2,True,False,True,sm-dilepton-cut,core,5000,477890,281443,completed,0,hepmc_only,True,True,True,True,5000,1630.32,260.59,61,1108530,961792,39525,1148055,6,1,1,
+v3_ortho_v2_rep1_no_l2,1,no_l2,True,False,True,invisible-z-recoil,core,5000,477907,281456,completed,0,hepmc_only,True,True,True,True,1833,304.704,156.97,30,425586,368768,17412,442998,5,0,0,
+v3_ortho_v2_rep1_no_l2,1,no_l2,True,False,True,top-chromodipole,extended,5000,477924,281469,failed,1,,False,False,False,False,,,152.9,54,1065324,962176,26329,1091653,2,1,0,stage prepare_cards exceeded 48 model steps
+v3_ortho_v2_rep1_no_l2,1,no_l2,True,False,True,wz-ow-interference,extended,10000,477941,281482,completed,0,hepmc_only,True,True,True,True,10000,-0.00014815871,291.58,33,630298,554752,29816,660114,5,1,0,
+v3_ortho_v2_rep1_no_l2,1,no_l2,True,False,True,vbf-h-cpodd,extended,10000,477958,281495,completed,0,hepmc_only,True,True,True,True,4651,0.12808266000000001,242.13,36,649974,572544,26922,676896,5,1,0,
+v3_ortho_v2_rep1_no_l2,1,no_l2,True,False,True,sm-zjj-qcd,extended,5000,477975,281508,completed,0,hepmc_only,True,True,True,True,4559,77.81423,902.96,74,1646224,1506944,48188,1694412,6,1,1,
+v3_ortho_v2_rep1_none,1,none,False,False,False,single-top-tchan-5f,core,5000,477584,281209,completed,0,hepmc_only,False,False,False,False,,,164.91,36,477124,391296,19138,496262,0,0,0,Native SLHA inventory differs
+v3_ortho_v2_rep1_none,1,none,False,False,False,ew-os-wwjj,core,5000,477601,281222,completed,0,hepmc_only,False,False,False,False,,,505.85,40,666661,593152,19195,685856,0,0,0,Native SLHA inventory differs
+v3_ortho_v2_rep1_none,1,none,False,False,False,ew-wzjj,core,5000,477618,281235,completed,0,hepmc_only,True,True,True,True,3992,0.004437658,437.01,39,589025,484992,25217,614242,0,0,0,
+v3_ortho_v2_rep1_none,1,none,False,False,False,ew-4ljj,core,5000,477635,281248,completed,0,hepmc_only,False,False,False,False,,,684.91,59,1208938,1096576,33831,1242769,0,0,0,Native SLHA inventory differs
+v3_ortho_v2_rep1_none,1,none,False,False,False,vbf-h-tautau,core,16000,477652,281261,completed,0,hepmc_only,False,False,False,False,,,390.69,67,1271403,1157760,32765,1304168,0,0,0,Native SLHA inventory differs
+v3_ortho_v2_rep1_none,1,none,False,False,False,ew-ss-emu-vvjj,core,5000,477669,281274,completed,0,hepmc_only,True,True,True,True,3860,0.001977549,498.52,40,670229,580608,28341,698570,0,0,0,
+v3_ortho_v2_rep1_none,1,none,False,False,False,boosted-zbb,core,10000,477686,281287,completed,0,hepmc_only,True,True,True,True,2286,2.905516,251.97,55,868793,787072,20749,889542,0,0,0,
+v3_ortho_v2_rep1_none,1,none,False,False,False,w-charm-charge,core,16000,477703,281300,completed,0,hepmc_only,True,True,True,True,1866,623.341,320.21,44,688615,597248,24591,713206,0,0,0,
+v3_ortho_v2_rep1_none,1,none,False,False,False,tthh-4gamma,core,5000,477720,281313,completed,0,hepmc_only,False,False,False,False,,,195.61,40,545966,465536,21181,567147,0,0,0,Native SLHA inventory differs
+v3_ortho_v2_rep1_none,1,none,False,False,False,sm-ttbar,core,8000,477737,281326,completed,0,hepmc_only,True,True,True,True,2141,37.3798,212.55,49,610947,536064,17514,628461,0,0,0,
+v3_ortho_v2_rep1_none,1,none,False,False,False,sm-wz-trilepton,core,5000,477754,281339,completed,0,hepmc_only,True,True,True,True,3380,0.000165435,285.16,67,1458117,1301632,35276,1493393,0,0,0,
+v3_ortho_v2_rep1_none,1,none,False,False,False,wz-mixed-helicity,core,5000,477771,281352,completed,0,hepmc_only,True,True,True,True,1896,0.0003421759,268.83,64,1212303,1049344,26106,1238409,0,0,0,
+v3_ortho_v2_rep1_none,1,none,False,False,False,sm-ww-decays,core,5000,477788,281365,completed,0,hepmc_only,True,True,True,True,2805,0.5497847,175.41,39,557871,499456,19309,577180,0,0,0,
+v3_ortho_v2_rep1_none,1,none,False,False,False,eft-zh-combined,core,5000,477805,281378,completed,0,hepmc_only,False,False,False,False,,,211.38,56,968496,829696,27725,996221,0,0,0,Native SLHA inventory differs
+v3_ortho_v2_rep1_none,1,none,False,False,False,charged-wh-eft,core,5000,477822,281391,completed,0,hepmc_only,True,True,True,True,2695,0.1182173,198.35,50,821842,694016,26725,848567,0,0,0,
+v3_ortho_v2_rep1_none,1,none,False,False,False,qg-dijet,core,10000,477839,281404,completed,0,hepmc_only,False,False,False,False,,,256.51,55,968361,868608,25057,993418,0,0,0,Native SLHA inventory differs
+v3_ortho_v2_rep1_none,1,none,False,False,False,wwz-born,core,5000,477856,281417,completed,0,hepmc_only,False,False,False,False,,,247.44,43,610853,535296,21367,632220,0,0,0,"Incorrect production/decay channels, orders or exclusions"
+v3_ortho_v2_rep1_none,1,none,False,False,False,direct-photon-jet,core,10000,477873,281430,completed,0,hepmc_only,False,False,False,False,,,247.91,50,929868,819840,26363,956231,0,0,0,Native SLHA inventory differs
+v3_ortho_v2_rep1_none,1,none,False,False,False,sm-dilepton-cut,core,5000,477890,281443,completed,0,hepmc_only,True,True,True,True,5000,1630.32,195.59,66,1181331,1074176,26357,1207688,0,0,0,
+v3_ortho_v2_rep1_none,1,none,False,False,False,invisible-z-recoil,core,5000,477907,281456,completed,0,hepmc_only,True,True,True,True,1833,304.704,168.59,43,568381,484864,20129,588510,0,0,0,
+v3_ortho_v2_rep1_none,1,none,False,False,False,top-chromodipole,extended,5000,477924,281469,completed,0,hepmc_only,True,True,True,True,4777,6.05399,765.49,53,798289,693248,22851,821140,0,0,0,
+v3_ortho_v2_rep1_none,1,none,False,False,False,wz-ow-interference,extended,10000,477941,281482,failed,1,,False,False,False,False,,,67.98,30,469432,395008,11894,481326,0,0,0,stage plan_resolve exceeded 30 model steps
+v3_ortho_v2_rep1_none,1,none,False,False,False,vbf-h-cpodd,extended,10000,477958,281495,completed,0,hepmc_only,True,True,True,True,4651,0.12808266000000001,230.52,44,835622,726528,25840,861462,0,0,0,
+v3_ortho_v2_rep1_none,1,none,False,False,False,sm-zjj-qcd,extended,5000,477975,281508,completed,0,hepmc_only,True,True,True,True,4559,77.81423,207.09,60,955757,825728,21780,977537,0,0,0,
+v3_ortho_v2_rep2_full,2,full,True,True,True,single-top-tchan-5f,core,5000,477584,281209,completed,0,hepmc_only,True,True,True,True,3149,19.6473,103.0,3,24735,22912,6381,31116,5,0,0,
+v3_ortho_v2_rep2_full,2,full,True,True,True,ew-os-wwjj,core,5000,477601,281222,completed,0,hepmc_only,True,True,True,True,4255,0.019018358,462.8,4,32832,28928,8338,41170,5,1,0,
+v3_ortho_v2_rep2_full,2,full,True,True,True,ew-wzjj,core,5000,477618,281235,completed,0,hepmc_only,True,True,True,True,3992,0.004437658,351.99,3,25692,23296,6738,32430,5,0,0,
+v3_ortho_v2_rep2_full,2,full,True,True,True,ew-4ljj,core,5000,477635,281248,completed,0,hepmc_only,True,True,True,True,4167,8.097111e-05,395.2,3,20096,17408,10757,30853,5,1,0,
+v3_ortho_v2_rep2_full,2,full,True,True,True,vbf-h-tautau,core,16000,477652,281261,completed,0,hepmc_only,False,False,False,False,,,349.61,6,52055,46336,13160,65215,9,1,1,"Incorrect production/decay channels, orders or exclusions"
+v3_ortho_v2_rep2_full,2,full,True,True,True,ew-ss-emu-vvjj,core,5000,477669,281274,completed,0,hepmc_only,True,True,True,True,3796,0.001977549,391.36,2,16774,15744,7655,24429,5,0,0,
+v3_ortho_v2_rep2_full,2,full,True,True,True,boosted-zbb,core,10000,477686,281287,completed,0,hepmc_only,True,True,True,True,2286,2.905516,200.55,4,37106,32768,10520,47626,5,1,0,
+v3_ortho_v2_rep2_full,2,full,True,True,True,w-charm-charge,core,16000,477703,281300,completed,0,hepmc_only,True,True,True,True,1866,623.341,236.44,4,34075,30592,7798,41873,5,1,0,
+v3_ortho_v2_rep2_full,2,full,True,True,True,tthh-4gamma,core,5000,477720,281313,completed,0,hepmc_only,True,True,True,True,3663,0.0007068094,111.78,3,27245,25344,6071,33316,5,0,0,
+v3_ortho_v2_rep2_full,2,full,True,True,True,sm-ttbar,core,8000,477737,281326,completed,0,hepmc_only,True,True,True,True,2141,37.3798,149.58,3,25769,23552,6432,32201,5,0,0,
+v3_ortho_v2_rep2_full,2,full,True,True,True,sm-wz-trilepton,core,5000,477754,281339,completed,0,hepmc_only,True,True,True,True,3380,0.000165435,151.17,4,27692,24832,15341,43033,5,1,0,
+v3_ortho_v2_rep2_full,2,full,True,True,True,wz-mixed-helicity,core,5000,477771,281352,completed,0,hepmc_only,True,True,True,True,1896,0.0003421759,183.94,4,33602,29824,15647,49249,5,1,0,
+v3_ortho_v2_rep2_full,2,full,True,True,True,sm-ww-decays,core,5000,477788,281365,completed,0,hepmc_only,True,True,True,True,2805,0.5497847,98.25,3,22190,19456,5991,28181,5,1,0,
+v3_ortho_v2_rep2_full,2,full,True,True,True,eft-zh-combined,core,5000,477805,281378,completed,0,hepmc_only,True,True,True,True,3134,0.02169549,101.23,4,38189,34176,8325,46514,5,0,0,
+v3_ortho_v2_rep2_full,2,full,True,True,True,charged-wh-eft,core,5000,477822,281391,completed,0,hepmc_only,True,True,True,True,2695,0.1182173,91.02,5,49145,44285,7536,56681,5,0,0,
+v3_ortho_v2_rep2_full,2,full,True,True,True,qg-dijet,core,10000,477839,281404,completed,0,hepmc_only,True,True,True,True,2203,6959134.0,173.9,4,28719,25728,9713,38432,5,1,0,
+v3_ortho_v2_rep2_full,2,full,True,True,True,wwz-born,core,5000,477856,281417,completed,0,hepmc_only,False,False,False,False,,,178.98,2,11709,11264,7340,19049,5,0,0,"Run card ptj: expected 0.0, got 25.0"
+v3_ortho_v2_rep2_full,2,full,True,True,True,direct-photon-jet,core,10000,477873,281430,completed,0,hepmc_only,True,True,True,True,2194,7687.9,158.11,4,33994,30336,9286,43280,5,1,0,
+v3_ortho_v2_rep2_full,2,full,True,True,True,sm-dilepton-cut,core,5000,477890,281443,completed,0,hepmc_only,True,True,True,True,5000,1630.32,88.76,4,31708,27776,6705,38413,5,1,0,
+v3_ortho_v2_rep2_full,2,full,True,True,True,invisible-z-recoil,core,5000,477907,281456,completed,0,hepmc_only,True,True,True,True,1833,304.704,112.22,5,48144,40704,9605,57749,5,1,0,
+v3_ortho_v2_rep2_full,2,full,True,True,True,top-chromodipole,extended,5000,477924,281469,completed,0,hepmc_only,True,True,True,True,4777,6.05399,119.03,5,46253,42368,9687,55940,5,1,0,
+v3_ortho_v2_rep2_full,2,full,True,True,True,wz-ow-interference,extended,10000,477941,281482,completed,0,hepmc_only,True,True,True,True,10000,-0.00014815871,188.49,2,11985,11520,8625,20610,5,0,0,
+v3_ortho_v2_rep2_full,2,full,True,True,True,vbf-h-cpodd,extended,10000,477958,281495,completed,0,hepmc_only,True,True,True,True,4651,0.12808266000000001,164.88,4,32530,28800,12594,45124,5,1,0,
+v3_ortho_v2_rep2_full,2,full,True,True,True,sm-zjj-qcd,extended,5000,477975,281508,completed,0,hepmc_only,True,True,True,True,4559,77.81423,135.34,4,31370,27776,12577,43947,5,1,0,
+v3_ortho_v2_rep2_no_l3,2,no_l3,True,True,False,single-top-tchan-5f,core,5000,477584,281209,completed,0,hepmc_only,True,True,True,True,3149,19.6473,117.49,4,33590,29952,9943,43533,0,1,0,
+v3_ortho_v2_rep2_no_l3,2,no_l3,True,True,False,ew-os-wwjj,core,5000,477601,281222,completed,0,hepmc_only,True,True,True,True,4255,0.019018358,496.28,4,42644,39040,9003,51647,0,0,0,
+v3_ortho_v2_rep2_no_l3,2,no_l3,True,True,False,ew-wzjj,core,5000,477618,281235,completed,0,hepmc_only,True,True,True,True,3992,0.004437658,400.51,6,60762,54016,13745,74507,0,1,0,
+v3_ortho_v2_rep2_no_l3,2,no_l3,True,True,False,ew-4ljj,core,5000,477635,281248,completed,0,hepmc_only,True,True,True,True,4167,8.097111e-05,437.36,5,54352,49024,16782,71134,0,1,0,
+v3_ortho_v2_rep2_no_l3,2,no_l3,True,True,False,vbf-h-tautau,core,16000,477652,281261,completed,0,hepmc_only,True,True,True,True,1957,0.086465,252.62,2,11891,11520,7457,19348,0,0,0,
+v3_ortho_v2_rep2_no_l3,2,no_l3,True,True,False,ew-ss-emu-vvjj,core,5000,477669,281274,completed,0,hepmc_only,True,True,True,True,3796,0.001977549,428.04,4,35044,30848,10942,45986,0,1,0,
+v3_ortho_v2_rep2_no_l3,2,no_l3,True,True,False,boosted-zbb,core,10000,477686,281287,completed,0,hepmc_only,True,True,True,True,2286,2.905516,168.18,3,25562,23808,4875,30437,0,0,0,
+v3_ortho_v2_rep2_no_l3,2,no_l3,True,True,False,w-charm-charge,core,16000,477703,281300,completed,0,hepmc_only,True,True,True,True,1866,623.341,235.89,2,17268,16128,7874,25142,0,0,0,
+v3_ortho_v2_rep2_no_l3,2,no_l3,True,True,False,tthh-4gamma,core,5000,477720,281313,completed,0,hepmc_only,True,True,True,True,3663,0.0007068094,126.66,4,34095,29824,8441,42536,0,1,0,
+v3_ortho_v2_rep2_no_l3,2,no_l3,True,True,False,sm-ttbar,core,8000,477737,281326,completed,0,hepmc_only,True,True,True,True,2141,37.3798,160.49,3,25847,23552,6487,32334,0,0,0,
+v3_ortho_v2_rep2_no_l3,2,no_l3,True,True,False,sm-wz-trilepton,core,5000,477754,281339,completed,0,hepmc_only,True,True,True,True,3380,0.000165435,159.5,4,32501,28928,16365,48866,0,1,0,
+v3_ortho_v2_rep2_no_l3,2,no_l3,True,True,False,wz-mixed-helicity,core,5000,477771,281352,completed,0,hepmc_only,True,True,True,True,1844,0.0003421759,174.33,4,31565,28160,12263,43828,0,1,0,
+v3_ortho_v2_rep2_no_l3,2,no_l3,True,True,False,sm-ww-decays,core,5000,477788,281365,completed,0,hepmc_only,True,True,True,True,2805,0.5497847,133.69,6,55280,47488,12670,67950,0,1,0,
+v3_ortho_v2_rep2_no_l3,2,no_l3,True,True,False,eft-zh-combined,core,5000,477805,281378,completed,0,hepmc_only,True,True,True,True,3134,0.02169549,87.45,5,46659,42240,6186,52845,0,0,0,
+v3_ortho_v2_rep2_no_l3,2,no_l3,True,True,False,charged-wh-eft,core,5000,477822,281391,completed,0,hepmc_only,True,True,True,True,2695,0.1182173,105.49,6,52449,46077,10966,63415,0,1,0,
+v3_ortho_v2_rep2_no_l3,2,no_l3,True,True,False,qg-dijet,core,10000,477839,281404,completed,0,hepmc_only,True,True,True,True,2203,6959134.0,187.99,6,57259,51840,13183,70442,0,1,0,
+v3_ortho_v2_rep2_no_l3,2,no_l3,True,True,False,wwz-born,core,5000,477856,281417,completed,0,hepmc_only,True,True,True,True,4069,0.0005409725,190.44,5,46327,41472,9755,56082,0,1,0,
+v3_ortho_v2_rep2_no_l3,2,no_l3,True,True,False,direct-photon-jet,core,10000,477873,281430,completed,0,hepmc_only,True,True,True,True,2194,7687.9,142.61,4,34520,28672,6265,40785,0,0,0,
+v3_ortho_v2_rep2_no_l3,2,no_l3,True,True,False,sm-dilepton-cut,core,5000,477890,281443,completed,0,hepmc_only,True,True,True,True,5000,1630.32,80.11,4,31246,27776,6119,37365,0,1,0,
+v3_ortho_v2_rep2_no_l3,2,no_l3,True,True,False,invisible-z-recoil,core,5000,477907,281456,completed,0,hepmc_only,True,True,True,True,1833,304.704,117.84,4,35766,32000,12042,47808,0,1,0,
+v3_ortho_v2_rep2_no_l3,2,no_l3,True,True,False,top-chromodipole,extended,5000,477924,281469,completed,0,hepmc_only,True,True,True,True,4777,6.05399,98.19,3,25410,23936,6066,31476,0,0,0,
+v3_ortho_v2_rep2_no_l3,2,no_l3,True,True,False,wz-ow-interference,extended,10000,477941,281482,completed,0,hepmc_only,True,True,True,True,10000,-0.00014815871,191.69,3,19814,18944,8165,27979,0,0,0,
+v3_ortho_v2_rep2_no_l3,2,no_l3,True,True,False,vbf-h-cpodd,extended,10000,477958,281495,completed,0,hepmc_only,True,True,True,True,4651,0.12808266000000001,173.71,4,33668,29952,14873,48541,0,1,0,
+v3_ortho_v2_rep2_no_l3,2,no_l3,True,True,False,sm-zjj-qcd,extended,5000,477975,281508,completed,0,hepmc_only,True,True,True,True,4559,77.81423,123.02,2,11765,11392,7784,19549,0,0,0,
+v3_ortho_v2_rep2_no_l1,2,no_l1,False,True,True,single-top-tchan-5f,core,5000,477584,281209,completed,0,hepmc_only,True,True,True,True,3149,19.6473,163.42,53,571748,480768,16385,588133,6,0,1,
+v3_ortho_v2_rep2_no_l1,2,no_l1,False,True,True,ew-os-wwjj,core,5000,477601,281222,completed,0,hepmc_only,True,True,True,True,4255,0.019018358,470.51,20,246729,219008,10284,257013,5,0,0,
+v3_ortho_v2_rep2_no_l1,2,no_l1,False,True,True,ew-wzjj,core,5000,477618,281235,completed,0,hepmc_only,True,True,True,True,3992,0.004437658,431.09,48,660836,569216,22803,683639,6,0,1,
+v3_ortho_v2_rep2_no_l1,2,no_l1,False,True,True,ew-4ljj,core,5000,477635,281248,completed,0,hepmc_only,True,True,True,True,4167,8.097111e-05,378.95,14,113388,97920,8273,121661,6,0,1,
+v3_ortho_v2_rep2_no_l1,2,no_l1,False,True,True,vbf-h-tautau,core,16000,477652,281261,completed,0,hepmc_only,True,True,True,True,1957,0.086465,252.68,8,94992,81920,9760,104752,5,0,0,
+v3_ortho_v2_rep2_no_l1,2,no_l1,False,True,True,ew-ss-emu-vvjj,core,5000,477669,281274,completed,0,hepmc_only,True,True,True,True,3860,0.001977549,437.05,19,225815,187392,18053,243868,6,0,1,
+v3_ortho_v2_rep2_no_l1,2,no_l1,False,True,True,boosted-zbb,core,10000,477686,281287,completed,0,hepmc_only,True,True,True,True,2286,2.905516,244.71,38,451477,387456,19778,471255,6,0,1,
+v3_ortho_v2_rep2_no_l1,2,no_l1,False,True,True,w-charm-charge,core,16000,477703,281300,completed,0,hepmc_only,True,True,True,True,1866,623.341,261.0,21,207984,172800,13231,221215,6,0,1,
+v3_ortho_v2_rep2_no_l1,2,no_l1,False,True,True,tthh-4gamma,core,5000,477720,281313,completed,0,hepmc_only,True,True,True,True,3663,0.0007068094,129.11,19,203384,169216,8625,212009,5,0,0,
+v3_ortho_v2_rep2_no_l1,2,no_l1,False,True,True,sm-ttbar,core,8000,477737,281326,completed,0,hepmc_only,True,True,True,True,2141,37.3798,164.82,29,406972,358400,11015,417987,5,0,0,
+v3_ortho_v2_rep2_no_l1,2,no_l1,False,True,True,sm-wz-trilepton,core,5000,477754,281339,completed,0,hepmc_only,True,True,True,True,3380,0.000165435,238.91,61,905046,779008,32671,937717,7,0,2,
+v3_ortho_v2_rep2_no_l1,2,no_l1,False,True,True,wz-mixed-helicity,core,5000,477771,281352,completed,0,hepmc_only,True,True,True,True,1844,0.0003421759,193.85,31,315331,265472,18250,333581,7,0,2,
+v3_ortho_v2_rep2_no_l1,2,no_l1,False,True,True,sm-ww-decays,core,5000,477788,281365,completed,0,hepmc_only,True,True,True,True,2805,0.5497847,117.14,23,221153,177408,9908,231061,6,0,1,
+v3_ortho_v2_rep2_no_l1,2,no_l1,False,True,True,eft-zh-combined,core,5000,477805,281378,completed,0,hepmc_only,True,True,True,True,3134,0.02169549,126.88,30,417261,349056,13475,430736,5,0,0,
+v3_ortho_v2_rep2_no_l1,2,no_l1,False,True,True,charged-wh-eft,core,5000,477822,281391,completed,0,hepmc_only,True,True,True,True,2695,0.1182173,131.64,30,464190,395008,15280,479470,5,0,0,
+v3_ortho_v2_rep2_no_l1,2,no_l1,False,True,True,qg-dijet,core,10000,477839,281404,completed,0,hepmc_only,True,True,True,True,2203,6959134.0,161.21,12,122774,101888,8394,131168,5,0,0,
+v3_ortho_v2_rep2_no_l1,2,no_l1,False,True,True,wwz-born,core,5000,477856,281417,completed,0,hepmc_only,True,True,True,True,4069,0.0005409725,218.47,30,411129,357120,15996,427125,5,0,0,
+v3_ortho_v2_rep2_no_l1,2,no_l1,False,True,True,direct-photon-jet,core,10000,477873,281430,completed,0,hepmc_only,True,True,True,True,2194,7687.9,170.18,31,361023,317696,11091,372114,6,0,1,
+v3_ortho_v2_rep2_no_l1,2,no_l1,False,True,True,sm-dilepton-cut,core,5000,477890,281443,completed,0,hepmc_only,True,True,True,True,5000,1630.32,92.88,15,128411,104704,8539,136950,6,0,1,
+v3_ortho_v2_rep2_no_l1,2,no_l1,False,True,True,invisible-z-recoil,core,5000,477907,281456,failed,1,,False,False,False,False,,,357.4,143,2819172,2611840,66823,2885995,5,0,1,stage prepare_cards exceeded 48 model steps
+v3_ortho_v2_rep2_no_l1,2,no_l1,False,True,True,top-chromodipole,extended,5000,477924,281469,completed,0,hepmc_only,True,True,True,True,4777,6.05399,121.41,30,363222,314752,8538,371760,5,0,0,
+v3_ortho_v2_rep2_no_l1,2,no_l1,False,True,True,wz-ow-interference,extended,10000,477941,281482,completed,0,hepmc_only,True,True,True,True,10000,-0.00014815871,203.56,22,227050,195968,10411,237461,6,0,1,
+v3_ortho_v2_rep2_no_l1,2,no_l1,False,True,True,vbf-h-cpodd,extended,10000,477958,281495,completed,0,hepmc_only,True,True,True,True,4651,0.12808266000000001,157.54,22,209780,171648,9197,218977,6,0,1,
+v3_ortho_v2_rep2_no_l1,2,no_l1,False,True,True,sm-zjj-qcd,extended,5000,477975,281508,completed,0,hepmc_only,True,True,True,True,4559,77.81423,140.17,35,420319,359424,10925,431244,6,0,1,
+v3_ortho_v2_rep2_no_l2,2,no_l2,True,False,True,single-top-tchan-5f,core,5000,477584,281209,completed,0,hepmc_only,True,True,True,True,3149,19.6473,255.82,62,1147777,984704,37656,1185433,6,1,1,
+v3_ortho_v2_rep2_no_l2,2,no_l2,True,False,True,ew-os-wwjj,core,5000,477601,281222,failed,1,,False,False,False,False,,,126.6,53,1079481,925696,23180,1102661,2,0,0,stage prepare_cards exceeded 48 model steps
+v3_ortho_v2_rep2_no_l2,2,no_l2,True,False,True,ew-wzjj,core,5000,477618,281235,failed,1,,False,False,False,False,,,146.64,52,1069930,967296,28479,1098409,2,1,0,stage prepare_cards exceeded 48 model steps
+v3_ortho_v2_rep2_no_l2,2,no_l2,True,False,True,ew-4ljj,core,5000,477635,281248,completed,0,hepmc_only,True,True,True,True,4167,8.097111e-05,373.09,12,134635,96768,15828,150463,5,0,0,
+v3_ortho_v2_rep2_no_l2,2,no_l2,True,False,True,vbf-h-tautau,core,16000,477652,281261,completed,0,hepmc_only,True,True,True,True,2077,0.086408,403.68,71,1406076,1253120,40702,1446778,6,1,1,
+v3_ortho_v2_rep2_no_l2,2,no_l2,True,False,True,ew-ss-emu-vvjj,core,5000,477669,281274,completed,0,hepmc_only,True,True,True,True,3796,0.001977549,501.05,51,1377658,1214720,34630,1412288,5,1,0,
+v3_ortho_v2_rep2_no_l2,2,no_l2,True,False,True,boosted-zbb,core,10000,477686,281287,completed,0,hepmc_only,True,True,True,True,2286,2.905516,286.52,53,571513,468352,32505,604018,5,1,0,
+v3_ortho_v2_rep2_no_l2,2,no_l2,True,False,True,w-charm-charge,core,16000,477703,281300,completed,0,hepmc_only,True,True,True,True,1866,623.341,244.33,17,185247,146048,17192,202439,5,1,0,
+v3_ortho_v2_rep2_no_l2,2,no_l2,True,False,True,tthh-4gamma,core,5000,477720,281313,completed,0,hepmc_only,True,True,True,True,3663,0.0007068094,151.31,23,325324,283520,14489,339813,5,0,0,
+v3_ortho_v2_rep2_no_l2,2,no_l2,True,False,True,sm-ttbar,core,8000,477737,281326,completed,0,hepmc_only,True,True,True,True,2141,37.3798,272.78,53,826331,720768,35690,862021,6,0,1,
+v3_ortho_v2_rep2_no_l2,2,no_l2,True,False,True,sm-wz-trilepton,core,5000,477754,281339,completed,0,hepmc_only,True,True,True,True,3380,0.000165435,275.89,80,1480946,1289216,40031,1520977,5,1,0,
+v3_ortho_v2_rep2_no_l2,2,no_l2,True,False,True,wz-mixed-helicity,core,5000,477771,281352,completed,0,hepmc_only,True,True,True,True,1896,0.0003421759,233.79,51,1153372,1019904,24736,1178108,5,0,0,
+v3_ortho_v2_rep2_no_l2,2,no_l2,True,False,True,sm-ww-decays,core,5000,477788,281365,completed,0,hepmc_only,True,True,True,True,2805,0.5497847,186.7,50,1232469,1110272,23138,1255607,5,0,0,
+v3_ortho_v2_rep2_no_l2,2,no_l2,True,False,True,eft-zh-combined,core,5000,477805,281378,completed,0,hepmc_only,True,True,True,True,3134,0.02169549,208.14,43,976355,875648,33288,1009643,5,1,0,
+v3_ortho_v2_rep2_no_l2,2,no_l2,True,False,True,charged-wh-eft,core,5000,477822,281391,completed,0,hepmc_only,True,True,True,True,2695,0.1182173,127.3,22,307239,248061,15297,322536,5,0,0,
+v3_ortho_v2_rep2_no_l2,2,no_l2,True,False,True,qg-dijet,core,10000,477839,281404,completed,0,hepmc_only,True,True,True,True,2203,6959134.0,210.88,28,420562,365824,20050,440612,5,0,0,
+v3_ortho_v2_rep2_no_l2,2,no_l2,True,False,True,wwz-born,core,5000,477856,281417,failed,1,,False,False,False,False,,,179.98,53,1404946,1233408,36498,1441444,2,1,0,stage prepare_cards exceeded 48 model steps
+v3_ortho_v2_rep2_no_l2,2,no_l2,True,False,True,direct-photon-jet,core,10000,477873,281430,completed,0,hepmc_only,True,True,True,True,2194,7687.9,247.77,52,987441,860288,30340,1017781,6,0,1,
+v3_ortho_v2_rep2_no_l2,2,no_l2,True,False,True,sm-dilepton-cut,core,5000,477890,281443,completed,0,hepmc_only,True,True,True,True,5000,1630.32,218.02,54,1120548,1004544,34243,1154791,6,0,1,
+v3_ortho_v2_rep2_no_l2,2,no_l2,True,False,True,invisible-z-recoil,core,5000,477907,281456,completed,0,hepmc_only,True,True,True,True,1833,304.704,229.46,49,878690,745216,36783,915473,6,1,1,
+v3_ortho_v2_rep2_no_l2,2,no_l2,True,False,True,top-chromodipole,extended,5000,477924,281469,completed,0,hepmc_only,True,True,True,True,4777,6.05399,192.23,39,828550,739456,24582,853132,5,0,0,
+v3_ortho_v2_rep2_no_l2,2,no_l2,True,False,True,wz-ow-interference,extended,10000,477941,281482,completed,0,hepmc_only,True,True,True,True,10000,-0.00014815871,334.02,55,1110736,958592,40328,1151064,6,0,1,
+v3_ortho_v2_rep2_no_l2,2,no_l2,True,False,True,vbf-h-cpodd,extended,10000,477958,281495,completed,0,hepmc_only,True,True,True,True,4651,0.12808266000000001,228.25,47,936329,842880,21711,958040,5,0,0,
+v3_ortho_v2_rep2_no_l2,2,no_l2,True,False,True,sm-zjj-qcd,extended,5000,477975,281508,completed,0,hepmc_only,True,True,True,True,4559,77.81423,204.86,52,1215155,1064064,22547,1237702,5,0,0,
+v3_ortho_v2_rep2_none,2,none,False,False,False,single-top-tchan-5f,core,5000,477584,281209,completed,0,hepmc_only,True,True,True,True,3149,19.6473,175.61,42,558084,488832,22009,580093,0,0,0,
+v3_ortho_v2_rep2_none,2,none,False,False,False,ew-os-wwjj,core,5000,477601,281222,completed,0,hepmc_only,True,True,True,True,4255,0.019018358,525.48,52,819299,699520,21801,841100,0,0,0,
+v3_ortho_v2_rep2_none,2,none,False,False,False,ew-wzjj,core,5000,477618,281235,completed,0,hepmc_only,True,True,True,True,3992,0.004437658,434.41,52,789811,677248,24069,813880,0,0,0,
+v3_ortho_v2_rep2_none,2,none,False,False,False,ew-4ljj,core,5000,477635,281248,completed,0,hepmc_only,False,False,False,False,,,468.95,47,955962,883072,28058,984020,0,0,0,Native SLHA inventory differs
+v3_ortho_v2_rep2_none,2,none,False,False,False,vbf-h-tautau,core,16000,477652,281261,completed,0,hepmc_only,True,True,True,True,1957,0.086465,337.65,43,656152,571648,24725,680877,0,0,0,
+v3_ortho_v2_rep2_none,2,none,False,False,False,ew-ss-emu-vvjj,core,5000,477669,281274,completed,0,hepmc_only,False,False,False,False,,,515.0,48,1064541,969088,35432,1099973,0,0,0,Native SLHA inventory differs
+v3_ortho_v2_rep2_none,2,none,False,False,False,boosted-zbb,core,10000,477686,281287,completed,0,hepmc_only,True,True,True,True,2286,2.905516,236.32,32,424495,367872,20733,445228,0,0,0,
+v3_ortho_v2_rep2_none,2,none,False,False,False,w-charm-charge,core,16000,477703,281300,completed,0,hepmc_only,True,True,True,True,1866,623.341,286.95,38,519180,449152,19424,538604,0,0,0,
+v3_ortho_v2_rep2_none,2,none,False,False,False,tthh-4gamma,core,5000,477720,281313,completed,0,hepmc_only,True,True,True,True,3663,0.0007068094,189.52,49,707452,621184,20513,727965,0,0,0,
+v3_ortho_v2_rep2_none,2,none,False,False,False,sm-ttbar,core,8000,477737,281326,completed,0,hepmc_only,False,False,False,False,,,275.12,69,1646572,1498624,34702,1681274,0,0,0,Native SLHA inventory differs
+v3_ortho_v2_rep2_none,2,none,False,False,False,sm-wz-trilepton,core,5000,477754,281339,completed,0,hepmc_only,True,True,True,True,3380,0.000165435,227.76,75,1313727,1164160,29164,1342891,0,0,0,
+v3_ortho_v2_rep2_none,2,none,False,False,False,wz-mixed-helicity,core,5000,477771,281352,completed,0,hepmc_only,True,True,True,True,1844,0.0003421759,229.1,52,807309,685056,25398,832707,0,0,0,
+v3_ortho_v2_rep2_none,2,none,False,False,False,sm-ww-decays,core,5000,477788,281365,failed,1,,False,False,False,False,,,123.34,72,1195817,1047552,21522,1217339,0,0,0,stage prepare_cards exceeded 48 model steps
+v3_ortho_v2_rep2_none,2,none,False,False,False,eft-zh-combined,core,5000,477805,281378,completed,0,hepmc_only,False,False,False,False,,,195.51,48,926346,802944,30349,956695,0,0,0,Native SLHA inventory differs
+v3_ortho_v2_rep2_none,2,none,False,False,False,charged-wh-eft,core,5000,477822,281391,awaiting_user,5,,False,False,False,False,,,58.27,27,379906,338432,10667,390573,0,0,0,Paused awaiting user decision for: clarification_001
+v3_ortho_v2_rep2_none,2,none,False,False,False,qg-dijet,core,10000,477839,281404,completed,0,hepmc_only,True,True,True,True,2203,6959134.0,234.89,53,800824,712576,24254,825078,0,0,0,
+v3_ortho_v2_rep2_none,2,none,False,False,False,wwz-born,core,5000,477856,281417,failed,1,,False,False,False,False,,,58.2,30,398221,343808,8551,406772,0,0,0,stage plan_resolve exceeded 30 model steps
+v3_ortho_v2_rep2_none,2,none,False,False,False,direct-photon-jet,core,10000,477873,281430,completed,0,hepmc_only,True,True,True,True,2194,7687.9,192.59,37,534300,438272,18572,552872,0,0,0,
+v3_ortho_v2_rep2_none,2,none,False,False,False,sm-dilepton-cut,core,5000,477890,281443,completed,0,hepmc_only,True,True,True,True,5000,1630.32,137.06,34,447157,368768,19212,466369,0,0,0,
+v3_ortho_v2_rep2_none,2,none,False,False,False,invisible-z-recoil,core,5000,477907,281456,completed,0,hepmc_only,True,True,True,True,1833,304.704,171.47,62,934893,821632,19983,954876,0,0,0,
+v3_ortho_v2_rep2_none,2,none,False,False,False,top-chromodipole,extended,5000,477924,281469,completed,0,hepmc_only,True,True,True,True,4777,6.05399,191.31,54,853026,750464,23917,876943,0,0,0,
+v3_ortho_v2_rep2_none,2,none,False,False,False,wz-ow-interference,extended,10000,477941,281482,completed,0,hepmc_only,True,True,True,True,10000,-0.00014815871,288.41,69,1304788,1178752,28160,1332948,0,0,0,
+v3_ortho_v2_rep2_none,2,none,False,False,False,vbf-h-cpodd,extended,10000,477958,281495,awaiting_user,5,,False,False,False,False,,,22.76,5,37449,30464,4699,42148,0,0,0,Paused awaiting user decision for: clarification_001
+v3_ortho_v2_rep2_none,2,none,False,False,False,sm-zjj-qcd,extended,5000,477975,281508,completed,0,hepmc_only,True,True,True,True,4559,77.81423,186.85,46,621077,542592,20899,641976,0,0,0,
+v3_ortho_v2_rep3_full,3,full,True,True,True,single-top-tchan-5f,core,5000,477584,281209,completed,0,hepmc_only,False,False,False,False,,,117.21,5,44578,38144,9459,54037,5,1,0,"Incorrect production/decay channels, orders or exclusions"
+v3_ortho_v2_rep3_full,3,full,True,True,True,ew-os-wwjj,core,5000,477601,281222,waiting_job,3,,False,False,False,False,,,4097.91,50,1366792,1229056,40928,1407720,4,0,1,background job started; exit the foreground and resume when it finishes
+v3_ortho_v2_rep3_full,3,full,True,True,True,ew-wzjj,core,5000,477618,281235,completed,0,hepmc_only,True,True,True,True,3992,0.004437658,360.16,2,11733,11264,7491,19224,5,0,0,
+v3_ortho_v2_rep3_full,3,full,True,True,True,ew-4ljj,core,5000,477635,281248,completed,0,hepmc_only,True,True,True,True,4167,8.097111e-05,399.89,4,31387,27648,10959,42346,5,1,0,
+v3_ortho_v2_rep3_full,3,full,True,True,True,vbf-h-tautau,core,16000,477652,281261,completed,0,hepmc_only,True,True,True,True,1957,0.086465,253.38,4,34659,30720,8274,42933,5,1,0,
+v3_ortho_v2_rep3_full,3,full,True,True,True,ew-ss-emu-vvjj,core,5000,477669,281274,completed,0,hepmc_only,True,True,True,True,3864,0.001977549,650.98,5,47214,41344,17467,64681,9,1,1,
+v3_ortho_v2_rep3_full,3,full,True,True,True,boosted-zbb,core,10000,477686,281287,completed,0,hepmc_only,True,True,True,True,2286,2.905516,169.17,2,11715,11264,6902,18617,5,0,0,
+v3_ortho_v2_rep3_full,3,full,True,True,True,w-charm-charge,core,16000,477703,281300,completed,0,hepmc_only,True,True,True,True,1866,623.341,236.18,5,44511,39680,8757,53268,5,1,0,
+v3_ortho_v2_rep3_full,3,full,True,True,True,tthh-4gamma,core,5000,477720,281313,completed,0,hepmc_only,True,True,True,True,3663,0.0007068094,130.14,4,34760,30592,9313,44073,5,1,0,
+v3_ortho_v2_rep3_full,3,full,True,True,True,sm-ttbar,core,8000,477737,281326,completed,0,hepmc_only,True,True,True,True,2138,37.3798,153.54,2,16483,15360,6006,22489,5,0,0,
+v3_ortho_v2_rep3_full,3,full,True,True,True,sm-wz-trilepton,core,5000,477754,281339,completed,0,hepmc_only,True,True,True,True,3380,0.000165435,144.74,4,30501,27136,13300,43801,5,1,0,
+v3_ortho_v2_rep3_full,3,full,True,True,True,wz-mixed-helicity,core,5000,477771,281352,completed,0,hepmc_only,True,True,True,True,1844,0.0003421759,171.82,4,30948,27648,12988,43936,5,1,0,
+v3_ortho_v2_rep3_full,3,full,True,True,True,sm-ww-decays,core,5000,477788,281365,completed,0,hepmc_only,True,True,True,True,2805,0.5497847,106.82,3,23678,20736,7789,31467,5,1,0,
+v3_ortho_v2_rep3_full,3,full,True,True,True,eft-zh-combined,core,5000,477805,281378,completed,0,hepmc_only,True,True,True,True,3134,0.02169549,107.96,5,53927,49024,9305,63232,5,0,0,
+v3_ortho_v2_rep3_full,3,full,True,True,True,charged-wh-eft,core,5000,477822,281391,completed,0,hepmc_only,True,True,True,True,2695,0.1182173,116.46,5,37103,33661,10973,48076,5,1,0,
+v3_ortho_v2_rep3_full,3,full,True,True,True,qg-dijet,core,10000,477839,281404,completed,0,hepmc_only,True,True,True,True,2203,6959134.0,176.73,3,28599,24576,8496,37095,5,0,0,
+v3_ortho_v2_rep3_full,3,full,True,True,True,wwz-born,core,5000,477856,281417,completed,0,hepmc_only,True,True,True,True,4069,0.0005409725,202.73,4,30952,27904,11212,42164,5,1,0,
+v3_ortho_v2_rep3_full,3,full,True,True,True,direct-photon-jet,core,10000,477873,281430,completed,0,hepmc_only,True,True,True,True,2194,7687.9,167.8,4,30332,26880,10943,41275,5,1,0,
+v3_ortho_v2_rep3_full,3,full,True,True,True,sm-dilepton-cut,core,5000,477890,281443,completed,0,hepmc_only,True,True,True,True,5000,1630.32,87.68,2,11723,11264,6985,18708,5,0,0,
+v3_ortho_v2_rep3_full,3,full,True,True,True,invisible-z-recoil,core,5000,477907,281456,completed,0,hepmc_only,True,True,True,True,1833,304.704,289.77,78,1522291,1423616,44243,1566534,7,0,1,
+v3_ortho_v2_rep3_full,3,full,True,True,True,top-chromodipole,extended,5000,477924,281469,completed,0,hepmc_only,True,True,True,True,4777,6.05399,100.74,3,26523,24704,6513,33036,5,0,0,
+v3_ortho_v2_rep3_full,3,full,True,True,True,wz-ow-interference,extended,10000,477941,281482,completed,0,hepmc_only,True,True,True,True,10000,-0.00014815871,244.01,5,52336,46848,19211,71547,5,1,0,
+v3_ortho_v2_rep3_full,3,full,True,True,True,vbf-h-cpodd,extended,10000,477958,281495,completed,0,hepmc_only,True,True,True,True,4651,0.12808266000000001,164.69,5,48395,43392,10892,59287,5,1,0,
+v3_ortho_v2_rep3_full,3,full,True,True,True,sm-zjj-qcd,extended,5000,477975,281508,completed,0,hepmc_only,True,True,True,True,4559,77.81423,109.03,2,15269,14336,4666,19935,5,0,0,
+v3_ortho_v2_rep3_no_l3,3,no_l3,True,True,False,single-top-tchan-5f,core,5000,477584,281209,completed,0,hepmc_only,True,True,True,True,3149,19.6473,98.52,2,16091,15360,5817,21908,0,0,0,
+v3_ortho_v2_rep3_no_l3,3,no_l3,True,True,False,ew-os-wwjj,core,5000,477601,281222,completed,0,hepmc_only,True,True,True,True,4218,0.019018517999999998,460.34,5,50231,45184,7778,58009,0,0,0,
+v3_ortho_v2_rep3_no_l3,3,no_l3,True,True,False,ew-wzjj,core,5000,477618,281235,completed,0,hepmc_only,True,True,True,True,3992,0.004437658,365.93,4,29446,26240,10320,39766,0,1,0,
+v3_ortho_v2_rep3_no_l3,3,no_l3,True,True,False,ew-4ljj,core,5000,477635,281248,completed,0,hepmc_only,True,True,True,True,4167,8.097111e-05,404.39,6,67093,51456,13746,80839,0,1,0,
+v3_ortho_v2_rep3_no_l3,3,no_l3,True,True,False,vbf-h-tautau,core,16000,477652,281261,completed,0,hepmc_only,True,True,True,True,1957,0.086465,274.64,9,106416,90496,12797,119213,0,1,0,
+v3_ortho_v2_rep3_no_l3,3,no_l3,True,True,False,ew-ss-emu-vvjj,core,5000,477669,281274,completed,0,hepmc_only,True,True,True,True,3796,0.001977549,412.59,4,31703,28032,12101,43804,0,1,0,
+v3_ortho_v2_rep3_no_l3,3,no_l3,True,True,False,boosted-zbb,core,10000,477686,281287,completed,0,hepmc_only,True,True,True,True,2286,2.905516,175.85,2,15616,14336,5138,20754,0,0,0,
+v3_ortho_v2_rep3_no_l3,3,no_l3,True,True,False,w-charm-charge,core,16000,477703,281300,completed,0,hepmc_only,True,True,True,True,1866,623.341,243.0,5,44869,39552,9412,54281,0,1,0,
+v3_ortho_v2_rep3_no_l3,3,no_l3,True,True,False,tthh-4gamma,core,5000,477720,281313,completed,0,hepmc_only,True,True,True,True,3663,0.0007068094,117.26,3,22649,20096,6936,29585,0,1,0,
+v3_ortho_v2_rep3_no_l3,3,no_l3,True,True,False,sm-ttbar,core,8000,477737,281326,completed,0,hepmc_only,True,True,True,True,2141,37.3798,149.15,2,17181,15872,6661,23842,0,0,0,
+v3_ortho_v2_rep3_no_l3,3,no_l3,True,True,False,sm-wz-trilepton,core,5000,477754,281339,completed,0,hepmc_only,True,True,True,True,3380,0.000165435,135.02,4,27776,25216,14757,42533,0,1,0,
+v3_ortho_v2_rep3_no_l3,3,no_l3,True,True,False,wz-mixed-helicity,core,5000,477771,281352,completed,0,hepmc_only,True,True,True,True,1844,0.0003421759,145.96,2,11867,11520,8186,20053,0,0,0,
+v3_ortho_v2_rep3_no_l3,3,no_l3,True,True,False,sm-ww-decays,core,5000,477788,281365,completed,0,hepmc_only,True,True,True,True,2805,0.5497847,114.23,4,36533,32256,11583,48116,0,1,0,
+v3_ortho_v2_rep3_no_l3,3,no_l3,True,True,False,eft-zh-combined,core,5000,477805,281378,completed,0,hepmc_only,True,True,True,True,3134,0.02169549,85.33,3,26502,22528,6236,32738,0,0,0,
+v3_ortho_v2_rep3_no_l3,3,no_l3,True,True,False,charged-wh-eft,core,5000,477822,281391,completed,0,hepmc_only,True,True,True,True,2695,0.1182173,106.58,8,79040,67581,12079,91119,0,1,0,
+v3_ortho_v2_rep3_no_l3,3,no_l3,True,True,False,qg-dijet,core,10000,477839,281404,completed,0,hepmc_only,True,True,True,True,2203,6959134.0,168.9,4,32735,28672,9227,41962,0,1,0,
+v3_ortho_v2_rep3_no_l3,3,no_l3,True,True,False,wwz-born,core,5000,477856,281417,completed,0,hepmc_only,True,True,True,True,4069,0.0005409725,178.83,2,16797,15872,6837,23634,0,0,0,
+v3_ortho_v2_rep3_no_l3,3,no_l3,True,True,False,direct-photon-jet,core,10000,477873,281430,completed,0,hepmc_only,True,True,True,True,2194,7687.9,173.18,7,68125,60672,13575,81700,0,1,0,
+v3_ortho_v2_rep3_no_l3,3,no_l3,True,True,False,sm-dilepton-cut,core,5000,477890,281443,completed,0,hepmc_only,True,True,True,True,5000,1630.32,92.43,2,17803,16640,9689,27492,0,0,0,
+v3_ortho_v2_rep3_no_l3,3,no_l3,True,True,False,invisible-z-recoil,core,5000,477907,281456,completed,0,hepmc_only,True,True,True,True,1833,304.704,150.1,31,438058,392320,17145,455203,0,0,0,
+v3_ortho_v2_rep3_no_l3,3,no_l3,True,True,False,top-chromodipole,extended,5000,477924,281469,completed,0,hepmc_only,True,True,True,True,4777,6.05399,100.7,3,27718,25472,6573,34291,0,0,0,
+v3_ortho_v2_rep3_no_l3,3,no_l3,True,True,False,wz-ow-interference,extended,10000,477941,281482,completed,0,hepmc_only,True,True,True,True,10000,-0.00014815871,192.13,3,20087,18944,7976,28063,0,0,0,
+v3_ortho_v2_rep3_no_l3,3,no_l3,True,True,False,vbf-h-cpodd,extended,10000,477958,281495,completed,0,hepmc_only,True,True,True,True,4651,0.12808266000000001,156.04,4,45787,39552,10128,55915,0,0,0,
+v3_ortho_v2_rep3_no_l3,3,no_l3,True,True,False,sm-zjj-qcd,extended,5000,477975,281508,completed,0,hepmc_only,True,True,True,True,4501,77.91411,143.47,7,70158,61440,13549,83707,0,1,0,
+v3_ortho_v2_rep3_no_l1,3,no_l1,False,True,True,single-top-tchan-5f,core,5000,477584,281209,completed,0,hepmc_only,True,True,True,True,3149,19.6473,117.58,25,241061,192000,9518,250579,6,0,1,
+v3_ortho_v2_rep3_no_l1,3,no_l1,False,True,True,ew-os-wwjj,core,5000,477601,281222,completed,0,hepmc_only,True,True,True,True,4218,0.019018517999999998,503.65,23,269073,219264,14674,283747,6,0,1,
+v3_ortho_v2_rep3_no_l1,3,no_l1,False,True,True,ew-wzjj,core,5000,477618,281235,completed,0,hepmc_only,True,True,True,True,3992,0.004437658,384.22,20,205611,171392,11270,216881,6,0,1,
+v3_ortho_v2_rep3_no_l1,3,no_l1,False,True,True,ew-4ljj,core,5000,477635,281248,completed,0,hepmc_only,True,True,True,True,4167,8.097111e-05,401.5,22,223213,194304,11120,234333,6,0,1,
+v3_ortho_v2_rep3_no_l1,3,no_l1,False,True,True,vbf-h-tautau,core,16000,477652,281261,completed,0,hepmc_only,True,True,True,True,1957,0.086465,257.61,6,60689,53760,8639,69328,5,0,0,
+v3_ortho_v2_rep3_no_l1,3,no_l1,False,True,True,ew-ss-emu-vvjj,core,5000,477669,281274,completed,0,hepmc_only,True,True,True,True,3860,0.001977549,459.58,35,434838,395520,19055,453893,6,0,1,
+v3_ortho_v2_rep3_no_l1,3,no_l1,False,True,True,boosted-zbb,core,10000,477686,281287,completed,0,hepmc_only,True,True,True,True,2286,2.905516,217.88,22,230834,191744,13530,244364,6,0,1,
+v3_ortho_v2_rep3_no_l1,3,no_l1,False,True,True,w-charm-charge,core,16000,477703,281300,completed,0,hepmc_only,True,True,True,True,1866,623.341,267.67,18,211447,177152,12995,224442,5,0,0,
+v3_ortho_v2_rep3_no_l1,3,no_l1,False,True,True,tthh-4gamma,core,5000,477720,281313,failed,1,,False,False,False,False,,,52.94,30,399506,343040,9608,409114,1,0,0,stage plan_resolve exceeded 30 model steps
+v3_ortho_v2_rep3_no_l1,3,no_l1,False,True,True,sm-ttbar,core,8000,477737,281326,completed,0,hepmc_only,True,True,True,True,2141,37.3798,182.06,29,372963,328960,9731,382694,5,0,0,
+v3_ortho_v2_rep3_no_l1,3,no_l1,False,True,True,sm-wz-trilepton,core,5000,477754,281339,completed,0,hepmc_only,True,True,True,True,3380,0.000165435,125.54,15,144197,123904,10280,154477,6,0,1,
+v3_ortho_v2_rep3_no_l1,3,no_l1,False,True,True,wz-mixed-helicity,core,5000,477771,281352,completed,0,hepmc_only,True,True,True,True,1896,0.0003421759,206.66,32,406775,353792,20741,427516,6,0,1,
+v3_ortho_v2_rep3_no_l1,3,no_l1,False,True,True,sm-ww-decays,core,5000,477788,281365,completed,0,hepmc_only,True,True,True,True,2805,0.5497847,109.22,14,131795,112000,8132,139927,5,0,0,
+v3_ortho_v2_rep3_no_l1,3,no_l1,False,True,True,eft-zh-combined,core,5000,477805,281378,completed,0,hepmc_only,True,True,True,True,3134,0.02169549,128.13,27,345585,284544,14548,360133,6,0,1,
+v3_ortho_v2_rep3_no_l1,3,no_l1,False,True,True,charged-wh-eft,core,5000,477822,281391,completed,0,hepmc_only,True,True,True,True,2695,0.1182173,123.14,30,464290,397312,12712,477002,5,0,0,
+v3_ortho_v2_rep3_no_l1,3,no_l1,False,True,True,qg-dijet,core,10000,477839,281404,completed,0,hepmc_only,True,True,True,True,2203,6959134.0,187.27,17,172226,136960,12503,184729,6,0,1,
+v3_ortho_v2_rep3_no_l1,3,no_l1,False,True,True,wwz-born,core,5000,477856,281417,completed,0,hepmc_only,True,True,True,True,4069,0.0005409725,184.91,14,149465,124160,8346,157811,5,0,0,
+v3_ortho_v2_rep3_no_l1,3,no_l1,False,True,True,direct-photon-jet,core,10000,477873,281430,completed,0,hepmc_only,True,True,True,True,2194,7687.9,178.95,32,417938,362880,12409,430347,6,0,1,
+v3_ortho_v2_rep3_no_l1,3,no_l1,False,True,True,sm-dilepton-cut,core,5000,477890,281443,completed,0,hepmc_only,True,True,True,True,5000,1630.32,102.65,20,242525,204928,9753,252278,5,0,0,
+v3_ortho_v2_rep3_no_l1,3,no_l1,False,True,True,invisible-z-recoil,core,5000,477907,281456,completed,0,hepmc_only,True,True,True,True,1833,304.704,214.6,50,677046,579072,31414,708460,6,0,1,
+v3_ortho_v2_rep3_no_l1,3,no_l1,False,True,True,top-chromodipole,extended,5000,477924,281469,completed,0,hepmc_only,True,True,True,True,4777,6.05399,124.71,21,280879,223488,10512,291391,5,0,0,
+v3_ortho_v2_rep3_no_l1,3,no_l1,False,True,True,wz-ow-interference,extended,10000,477941,281482,completed,0,hepmc_only,True,True,True,True,10000,-0.00014815871,237.95,36,453492,400000,17567,471059,6,0,1,
+v3_ortho_v2_rep3_no_l1,3,no_l1,False,True,True,vbf-h-cpodd,extended,10000,477958,281495,completed,0,hepmc_only,True,True,True,True,4651,0.12808266000000001,163.59,17,181186,152960,8794,189980,5,0,0,
+v3_ortho_v2_rep3_no_l1,3,no_l1,False,True,True,sm-zjj-qcd,extended,5000,477975,281508,completed,0,hepmc_only,True,True,True,True,4559,77.81423,145.57,18,193824,151552,11450,205274,6,0,1,
+v3_ortho_v2_rep3_no_l2,3,no_l2,True,False,True,single-top-tchan-5f,core,5000,477584,281209,completed,0,hepmc_only,True,True,True,True,3149,19.6473,183.55,31,570063,485120,27366,597429,5,1,0,
+v3_ortho_v2_rep3_no_l2,3,no_l2,True,False,True,ew-os-wwjj,core,5000,477601,281222,completed,0,hepmc_only,True,True,True,True,4218,0.019018517999999998,548.66,32,485510,411776,32227,517737,5,1,0,
+v3_ortho_v2_rep3_no_l2,3,no_l2,True,False,True,ew-wzjj,core,5000,477618,281235,completed,0,hepmc_only,True,True,True,True,3992,0.004437658,431.86,35,624113,565120,27629,651742,5,1,0,
+v3_ortho_v2_rep3_no_l2,3,no_l2,True,False,True,ew-4ljj,core,5000,477635,281248,completed,0,hepmc_only,True,True,True,True,4167,8.097111e-05,1064.27,53,963323,857600,44656,1007979,6,1,1,
+v3_ortho_v2_rep3_no_l2,3,no_l2,True,False,True,vbf-h-tautau,core,16000,477652,281261,failed,1,,False,False,False,False,,,120.37,51,1147481,999296,21957,1169438,2,0,0,stage prepare_cards exceeded 48 model steps
+v3_ortho_v2_rep3_no_l2,3,no_l2,True,False,True,ew-ss-emu-vvjj,core,5000,477669,281274,completed,0,hepmc_only,True,True,True,True,3796,0.001977549,520.74,72,1444544,1293824,35608,1480152,6,1,1,
+v3_ortho_v2_rep3_no_l2,3,no_l2,True,False,True,boosted-zbb,core,10000,477686,281287,completed,0,hepmc_only,True,True,True,True,2286,2.905516,244.24,34,585749,502784,23590,609339,5,0,0,
+v3_ortho_v2_rep3_no_l2,3,no_l2,True,False,True,w-charm-charge,core,16000,477703,281300,completed,0,hepmc_only,True,True,True,True,1866,623.341,314.32,46,958614,836608,25906,984520,5,0,0,
+v3_ortho_v2_rep3_no_l2,3,no_l2,True,False,True,tthh-4gamma,core,5000,477720,281313,completed,0,hepmc_only,True,True,True,True,3663,0.0007068094,259.35,75,1553991,1364864,33035,1587026,6,0,1,
+v3_ortho_v2_rep3_no_l2,3,no_l2,True,False,True,sm-ttbar,core,8000,477737,281326,completed,0,hepmc_only,True,True,True,True,2141,37.3798,229.8,47,997324,901504,20815,1018139,5,0,0,
+v3_ortho_v2_rep3_no_l2,3,no_l2,True,False,True,sm-wz-trilepton,core,5000,477754,281339,failed,1,,False,False,False,False,,,164.29,53,1295563,1135872,32828,1328391,2,1,0,stage prepare_cards exceeded 48 model steps
+v3_ortho_v2_rep3_no_l2,3,no_l2,True,False,True,wz-mixed-helicity,core,5000,477771,281352,completed,0,hepmc_only,True,True,True,True,1844,0.0003421759,340.0,94,2058501,1839616,45983,2104484,6,1,1,
+v3_ortho_v2_rep3_no_l2,3,no_l2,True,False,True,sm-ww-decays,core,5000,477788,281365,completed,0,hepmc_only,True,True,True,True,2805,0.5497847,265.7,80,1511451,1322368,39270,1550721,5,0,0,
+v3_ortho_v2_rep3_no_l2,3,no_l2,True,False,True,eft-zh-combined,core,5000,477805,281378,completed,0,hepmc_only,True,True,True,True,3134,0.02169549,156.18,39,714346,649984,20595,734941,5,0,0,
+v3_ortho_v2_rep3_no_l2,3,no_l2,True,False,True,charged-wh-eft,core,5000,477822,281391,completed,0,hepmc_only,False,False,False,False,,,138.72,28,422767,359037,18813,441580,5,0,0,"Run card cut_decays: expected False, got True"
+v3_ortho_v2_rep3_no_l2,3,no_l2,True,False,True,qg-dijet,core,10000,477839,281404,failed,1,,False,False,False,False,,,129.2,52,1095397,979072,25628,1121025,2,1,0,stage prepare_cards exceeded 48 model steps
+v3_ortho_v2_rep3_no_l2,3,no_l2,True,False,True,wwz-born,core,5000,477856,281417,completed,0,hepmc_only,True,True,True,True,4069,0.0005409725,253.62,38,687695,601856,24796,712491,5,1,0,
+v3_ortho_v2_rep3_no_l2,3,no_l2,True,False,True,direct-photon-jet,core,10000,477873,281430,completed,0,hepmc_only,True,True,True,True,2194,7687.9,271.49,52,962018,860672,32746,994764,6,0,1,
+v3_ortho_v2_rep3_no_l2,3,no_l2,True,False,True,sm-dilepton-cut,core,5000,477890,281443,completed,0,hepmc_only,True,True,True,True,5000,1630.32,298.89,98,2448037,2240000,47653,2495690,6,0,1,
+v3_ortho_v2_rep3_no_l2,3,no_l2,True,False,True,invisible-z-recoil,core,5000,477907,281456,completed,0,hepmc_only,True,True,True,True,1833,304.704,173.5,30,520420,447232,23709,544129,5,1,0,
+v3_ortho_v2_rep3_no_l2,3,no_l2,True,False,True,top-chromodipole,extended,5000,477924,281469,awaiting_user,5,,False,False,False,False,,,63.5,7,74546,64128,14971,89517,1,1,0,Paused at parameter review: Expected a list of single-line Pythia decay or dipole recoil commands
+v3_ortho_v2_rep3_no_l2,3,no_l2,True,False,True,wz-ow-interference,extended,10000,477941,281482,completed,0,hepmc_only,True,True,True,True,10000,-0.00014815871,249.49,26,473724,408320,21689,495413,5,0,0,
+v3_ortho_v2_rep3_no_l2,3,no_l2,True,False,True,vbf-h-cpodd,extended,10000,477958,281495,completed,0,hepmc_only,True,True,True,True,4651,0.12808266000000001,232.25,43,888552,812288,24584,913136,5,0,0,
+v3_ortho_v2_rep3_no_l2,3,no_l2,True,False,True,sm-zjj-qcd,extended,5000,477975,281508,completed,0,hepmc_only,True,True,True,True,4501,77.91411,258.45,51,947455,848512,37701,985156,6,1,1,
+v3_ortho_v2_rep3_none,3,none,False,False,False,single-top-tchan-5f,core,5000,477584,281209,completed,0,hepmc_only,False,False,False,False,,,236.43,62,1387874,1255424,33756,1421630,0,0,0,Native SLHA inventory differs
+v3_ortho_v2_rep3_none,3,none,False,False,False,ew-os-wwjj,core,5000,477601,281222,completed,0,hepmc_only,True,True,True,True,4218,0.019018517999999998,543.05,49,694401,589440,20389,714790,0,0,0,
+v3_ortho_v2_rep3_none,3,none,False,False,False,ew-wzjj,core,5000,477618,281235,completed,0,hepmc_only,False,False,False,False,,,447.6,45,719502,603520,24285,743787,0,0,0,"Incorrect production/decay channels, orders or exclusions"
+v3_ortho_v2_rep3_none,3,none,False,False,False,ew-4ljj,core,5000,477635,281248,completed,0,hepmc_only,False,False,False,False,,,996.73,36,537371,455680,22000,559371,0,0,0,Native SLHA inventory differs
+v3_ortho_v2_rep3_none,3,none,False,False,False,vbf-h-tautau,core,16000,477652,281261,completed,0,hepmc_only,False,False,False,False,,,375.04,47,1046441,923008,30208,1076649,0,0,0,Native SLHA inventory differs
+v3_ortho_v2_rep3_none,3,none,False,False,False,ew-ss-emu-vvjj,core,5000,477669,281274,completed,0,hepmc_only,True,True,True,True,3796,0.001977549,519.56,57,1037296,916480,28906,1066202,0,0,0,
+v3_ortho_v2_rep3_none,3,none,False,False,False,boosted-zbb,core,10000,477686,281287,completed,0,hepmc_only,False,False,False,False,,,303.28,54,881642,759168,27246,908888,0,0,0,Native SLHA inventory differs
+v3_ortho_v2_rep3_none,3,none,False,False,False,w-charm-charge,core,16000,477703,281300,completed,0,hepmc_only,True,True,True,True,1866,623.341,335.7,55,905677,798336,24018,929695,0,0,0,
+v3_ortho_v2_rep3_none,3,none,False,False,False,tthh-4gamma,core,5000,477720,281313,completed,0,hepmc_only,False,False,False,False,,,155.53,37,426851,357504,15326,442177,0,0,0,Native SLHA inventory differs
+v3_ortho_v2_rep3_none,3,none,False,False,False,sm-ttbar,core,8000,477737,281326,completed,0,hepmc_only,False,False,False,False,,,244.24,59,868895,781312,22652,891547,0,0,0,Native SLHA inventory differs
+v3_ortho_v2_rep3_none,3,none,False,False,False,sm-wz-trilepton,core,5000,477754,281339,completed,0,hepmc_only,False,False,False,False,,,240.25,64,1501356,1370624,34672,1536028,0,0,0,Native SLHA inventory differs
+v3_ortho_v2_rep3_none,3,none,False,False,False,wz-mixed-helicity,core,5000,477771,281352,completed,0,hepmc_only,True,True,True,True,1896,0.0003421759,234.94,45,691905,605056,26450,718355,0,0,0,
+v3_ortho_v2_rep3_none,3,none,False,False,False,sm-ww-decays,core,5000,477788,281365,completed,0,hepmc_only,False,False,False,False,,,232.27,51,1085053,967680,34975,1120028,0,0,0,"Incorrect production/decay channels, orders or exclusions"
+v3_ortho_v2_rep3_none,3,none,False,False,False,eft-zh-combined,core,5000,477805,281378,completed,0,hepmc_only,False,False,False,False,,,204.01,59,1081022,933632,30156,1111178,0,0,0,Native SLHA inventory differs
+v3_ortho_v2_rep3_none,3,none,False,False,False,charged-wh-eft,core,5000,477822,281391,completed,0,hepmc_only,True,True,True,True,2695,0.1182173,195.31,53,932017,789760,27064,959081,0,0,0,
+v3_ortho_v2_rep3_none,3,none,False,False,False,qg-dijet,core,10000,477839,281404,failed,1,,False,False,False,False,,,49.63,30,383516,339328,8518,392034,0,0,0,stage plan_resolve exceeded 30 model steps
+v3_ortho_v2_rep3_none,3,none,False,False,False,wwz-born,core,5000,477856,281417,completed,0,hepmc_only,True,True,True,True,4069,0.0005409725,251.11,43,604723,527360,17998,622721,0,0,0,
+v3_ortho_v2_rep3_none,3,none,False,False,False,direct-photon-jet,core,10000,477873,281430,completed,0,hepmc_only,False,False,False,False,,,262.46,54,936853,839168,26159,963012,0,0,0,Native SLHA inventory differs
+v3_ortho_v2_rep3_none,3,none,False,False,False,sm-dilepton-cut,core,5000,477890,281443,completed,0,hepmc_only,True,True,True,True,5000,1630.32,146.48,39,483371,404224,17182,500553,0,0,0,
+v3_ortho_v2_rep3_none,3,none,False,False,False,invisible-z-recoil,core,5000,477907,281456,completed,0,hepmc_only,True,True,True,True,1833,304.704,188.39,43,635304,561536,23835,659139,0,0,0,
+v3_ortho_v2_rep3_none,3,none,False,False,False,top-chromodipole,extended,5000,477924,281469,completed,0,hepmc_only,True,True,True,True,4777,6.05399,209.87,61,946865,852480,26662,973527,0,0,0,
+v3_ortho_v2_rep3_none,3,none,False,False,False,wz-ow-interference,extended,10000,477941,281482,completed,0,hepmc_only,True,True,True,True,10000,-0.00014815871,331.27,68,1571406,1440384,35646,1607052,0,0,0,
+v3_ortho_v2_rep3_none,3,none,False,False,False,vbf-h-cpodd,extended,10000,477958,281495,completed,0,hepmc_only,True,True,True,True,4651,0.12808266000000001,258.95,54,925261,816384,26426,951687,0,0,0,
+v3_ortho_v2_rep3_none,3,none,False,False,False,sm-zjj-qcd,extended,5000,477975,281508,completed,0,hepmc_only,True,True,True,True,4501,77.91411,237.31,54,1130654,1019904,27790,1158444,0,0,0,
 v3_ablation_low_on,0,v3_ablation_low_on,True,True,True,single-top-tchan-5f,core,5000,477584,281209,completed,0,hepmc_only,True,True,True,True,3149,19.6473,147.15,7,64608,54144,12954,77562,5,1,0,
 v3_ablation_low_on,0,v3_ablation_low_on,True,True,True,ew-os-wwjj,core,5000,477601,281222,waiting_job,3,,False,False,False,False,,,4456.64,54,1435022,1293568,44763,1479785,4,1,1,"Integration timeout, followed by a prepare_cards retry and runner poll cap."
 v3_ablation_low_on,0,v3_ablation_low_on,True,True,True,ew-wzjj,core,5000,477618,281235,completed,0,hepmc_only,True,True,True,True,3992,0.004437658,419.35,6,49638,43392,11643,61281,5,1,0,

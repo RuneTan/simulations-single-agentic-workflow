@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-04",
+  "updated_at": "2026-12-05",
   "benchmarks": {
     "v3": {
       "version": "mg5-pythia8-24-v3",
@@ -16,6 +16,22 @@
       ],
       "local_manifest_sha256": "0bea98a885fe34ac0a33c30b453fbb32cf5bd7b1a63fc08ff0af7f69a0918cd2",
       "trial_summary_sha256": {
+        "v3_ortho_v2_rep1_full": "1369d50e380223ce0977b909c5d4852f7c3d68db397986e40070f30a8166ad24",
+        "v3_ortho_v2_rep1_no_l3": "234dba4857420a704a9263844a7c90ec20d76149ed3d40cbaf6fa4d346336b46",
+        "v3_ortho_v2_rep1_no_l1": "aee2af200d6323ba71955c402acdf8254a55ea924d8a3a7c7f3e610394cd211e",
+        "v3_ortho_v2_rep1_no_l2": "f40e32e658b843c98cf97191fffbd2f5ffedbf826a15c22bc3fc9cfc47a92142",
+        "v3_ortho_v2_rep1_none": "fe90763c86bc3863dd8a4e161a0be7c049ed10daf78deb4f25c233533e803ea1",
+        "v3_ortho_v2_rep2_full": "8c2296f03bcd4654420030631a7ba20ec61656f605ed5db22b10165f3c34bc5a",
+        "v3_ortho_v2_rep2_no_l3": "6ec0932501e0585f02ac45d427157b59a1bfc88c11c1281d7a6d5dfdb2e1593f",
+        "v3_ortho_v2_rep2_no_l1": "6f1df40c08f21e86b6b26cbc11d0bca86a19b2af36a82ca0fed5a4624bc8696e",
+        "v3_ortho_v2_rep2_no_l2": "83745e787ea0451ac6a75dd57560c5356f4a2a54dfd88ee4de655d934e3ae0ab",
+        "v3_ortho_v2_rep2_none": "d53a81dcee2f6925112a74ec6f74364604200efa8254242369168830f3aab118",
+        "v3_ortho_v2_rep3_full": "61ead043c43e69e1ed9ff04ec6803827e2223b96ae99386f24843ce46e780837",
+        "v3_ortho_v2_rep3_no_l3": "b5d130739654848a43133b5e2dd79a0440685059263c60dc321649ff28f0dee2",
+        "v3_ortho_v2_rep3_no_l1": "b35144936e716fa4a16fa2e007329eca83ddbc8ca30154ca17ea68f3689bf079",
+        "v3_ortho_v2_rep3_no_l2": "259f431db1b53df12ea10840fdea26084fe7d0ae8d88e3394037c9566c3f9823",
+        "v3_ortho_v2_rep3_none": "83e168eea640323aba44face229e28c65c6422f4216020504ca5e335bac7fddc",
+        "v3_ortho_v2_3rep_report": "430c9bf3b124040bfa44c25209a6148f12e9488d0d1a0e922e60f49fee132f59",
         "v3_ortho_full": "a8a3361391c461f59f4c5f9c30b403b746c86c75397112fef34f3290b8e9f918",
         "v3_ortho_no_l3": "f527c14c18116e239c4e8b53fcdd638c68db1e3de2ae5066c1b9d48da7110ab4",
         "v3_ortho_no_l1": "6c6803554d0f850275333b136dc73d45a5ed848f94a939a3601fe83ce98cdfc6",
@@ -49,7 +65,7 @@
     "pure_english_and_orthogonal_ablation": "ad2dbbd"
   },
   "verification": {
-    "workflow_pytest_passed": 1125,
+    "workflow_pytest_passed": 1133,
     "benchmark_v3_pytest_passed": 77
   }
 }
