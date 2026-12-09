@@ -13,7 +13,8 @@ The workflow and checkers share these rules for interpreting MadGraph requests, 
 | [`polarization.py`](polarization.py) | Interpret polarization tags and validate matrix-element frames. |
 | [`scales.py`](scales.py) | Interpret effective factorization-scale flags. |
 | [`boson_cuts.py`](boson_cuts.py) | Resolve boson transverse-momentum cut targets and install the native cut hook. |
-| [`readers.py`](readers.py) | Read LHE initialization records, banner sections, SLHA and run-card settings. |
+| [`widths.py`](widths.py) | Check SM tree-level LO decay-chain resonance widths against UFO defaults (`WT`, `WZ`, `WW`, `WH`). |
+| [`readers.py`](readers.py) | Read LHE initialization records, banner sections, SLHA (including `DECAY ... Auto`) and run-card settings. |
 
 ## Entry points
 

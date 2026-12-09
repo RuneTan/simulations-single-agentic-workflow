@@ -227,8 +227,9 @@ class ParticleEvent:
     def jets(self, radius, *, ghosts=(), min_pt=0., max_abs_y=None, exclude=(), exclude_prompt_ew=True):
         """Return eligible (four-vector, tagged barcodes) pairs in descending transverse momentum.
 
-        Follows ATLAS AntiKt4TruthDressedWZJets semantics by default: excludes neutrinos and
-        prompt electrons, muons, and photons before anti-kT clustering.
+        By default (exclude_prompt_ew=True), excludes neutrinos and all prompt electrons, muons,
+        and photons before anti-kT clustering (wider than ATLAS AntiKt4TruthDressedWZJets, which
+        excludes only W/Z leptons and their DeltaR < 0.1 dressing photons).
         """
         import fastjet
         excluded = set(exclude)

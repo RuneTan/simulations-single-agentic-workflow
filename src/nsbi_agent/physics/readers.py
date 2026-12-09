@@ -143,8 +143,12 @@ def banner_sections(text):
     return output
 
 
-def parse_lha(text):
-    """Read finite SLHA block values and DECAY widths keyed by block and integer coordinates."""
+def parse_lha(text, *, allow_auto=False):
+    """Read finite SLHA block values and DECAY widths keyed by block and integer coordinates.
+
+    When ``allow_auto=True``, ``DECAY <pdg> Auto`` entries are preserved as ``'Auto'``
+    instead of raising ``UnsupportedSyntax`` (used for pre-run cards with automatic MG5 widths).
+    """
     rows, block, blocks = {}, None, set()
     for line in significant_lines(text):
         fields = line.split()
@@ -161,6 +165,12 @@ def parse_lha(text):
         if fields[0].upper() == 'DECAY':
             key, value = ('DECAY', (int(fields[1]),)), fields[2]
             if value.lower().startswith('auto'):
+                if allow_auto:
+                    if key in rows:
+                        raise ValueError('Duplicate LHA coordinate: ' + str(key))
+                    rows[key] = 'Auto'
+                    block = None
+                    continue
                 raise UnsupportedSyntax('Automatic widths require the evaluated generator card')
             block = None
         elif block:

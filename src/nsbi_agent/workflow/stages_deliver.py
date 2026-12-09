@@ -380,10 +380,15 @@ def write_readout(path, table, config, processes):
                      f"{row[value]:.9g} ± {row[error]:.9g} {unit} (generator integration error)")
     if table.get('eft_validity'):
         ev = table['eft_validity']
+        t_extra = (
+            f"; t-channel max sqrt(-t) = {ev['max_sqrt_neg_t_GeV']:.6g} GeV "
+            f"({ev['above_cutoff_t_abs_weight_fraction']:.2%} |weight| > Lambda)"
+            if 'max_sqrt_neg_t_GeV' in ev else ''
+        )
         lines.append(
             f"EFT validity monitor (Lambda = {ev['cutoff_GeV']:.6g} GeV): "
             f"{ev['above_cutoff_events']} events ({ev['above_cutoff_fraction']:.2%}) have partonic sqrt(s_hat) > Lambda "
-            f"(max {ev['max_sqrt_shat_GeV']:.6g} GeV; {ev['note']})"
+            f"(max {ev['max_sqrt_shat_GeV']:.6g} GeV{t_extra}; {ev['note']})"
         )
     if table.get('conditional_decay_notice'):
         lines.append(f"Physics notice: {table['conditional_decay_notice']}")

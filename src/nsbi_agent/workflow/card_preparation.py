@@ -229,11 +229,20 @@ def parameter_text(native, catalog, sim):
         if 'linearPropCorrections' not in catalog['parameters']:
             raise UnsupportedCards('The selected model has no linearPropCorrections switch')
         names['linearPropCorrections'] = 1.0
+    if eft.get('width_policy') == 'auto':
+        from nsbi_agent.physics.widths import decayed_resonance_parameters
+        for wname, _ in decayed_resonance_parameters(sim.get('process')):
+            if wname in catalog['parameters'] and wname not in (sim.get('sm_inputs') or {}):
+                names[wname] = 'Auto'
+    for wname, wval in list(names.items()):
+        if isinstance(wval, str) and wval.strip().lower() == 'auto':
+            names[wname] = 'Auto'
     expected = {}
     for name, value in names.items():
         row = catalog['parameters'][name]
         expected[row['block'], tuple(row['code'])] = value
-    original = parse_lha(native)
+    allow_auto = any(v == 'Auto' for v in expected.values())
+    original = parse_lha(native, allow_auto=allow_auto)
     restriction = restriction_rows(catalog, sim.get('model', {}).get('restriction'))
     for coord, value in expected.items():
         if restriction.get(coord) in (0, 1) and restriction[coord] != value:
@@ -263,7 +272,7 @@ def parameter_text(native, catalog, sim):
             line = '  ' + ' '.join(fields) + ' ' + marker + comment
         lines.append(line)
     text = '\n'.join(lines) + '\n'
-    if parse_lha(text) != {**original, **expected}:
+    if parse_lha(text, allow_auto=allow_auto) != {**original, **expected}:
         raise UnsupportedCards('Cannot round-trip all native parameter coordinates')
     return text
 
@@ -280,7 +289,7 @@ def prepare_confirmed(request, attempt, *, hard_survey=0):
             or sim.get('stage', 'parton') not in ('parton', 'particle') or sim.get('reweighting')
             or (simulation_model_query(model).collection == 'tutorial' and model.get('restriction') not in ('full', 'default'))
             or eft.get('coefficient_policy', 'zero_then_set') != 'zero_then_set'
-            or eft.get('width_policy', 'fixed_ufo_defaults') not in ('fixed_ufo_defaults', 'explicit_overrides')
+            or eft.get('width_policy', 'fixed_ufo_defaults') not in ('fixed_ufo_defaults', 'explicit_overrides', 'auto')
             or eft.get('varying_coefficients') or eft.keys() - {
                 'contribution', 'prediction', 'cutoff_GeV', 'width_policy', 'coefficients', 'coefficient_policy',
                 'varying_coefficients', 'sm_higgs_loop_vertices', 'propagator_corrections'}):

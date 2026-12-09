@@ -279,12 +279,116 @@ def test_gate4_reports_partonic_shat_and_eft_validity(tmp_path):
         '</LesHouchesEvents>\n',
         encoding='utf-8',
     )
+    # Default 1% threshold alerts on 75% |weight| above Lambda in s-channel topology.
     res = check_sample(SampleRequest(event_file=str(lhe), expected_events=2, eft_cutoff_GeV=2000.0))
-    assert res.status == 'succeeded'
+    assert res.status == 'needs_review'
     assert res.data['partonic_shat_GeV']['min'] == 1000.0
     assert res.data['partonic_shat_GeV']['max'] == 3000.0
     ev = res.data['eft_validity']
+    assert ev['effective_scale'] == 'sqrt_shat'
     assert ev['above_cutoff_events'] == 1
     assert ev['above_cutoff_fraction'] == 0.5
     assert ev['above_cutoff_abs_weight_fraction'] == 0.75
+    assert ev['alert_triggered'] is True
+    # Disabling the threshold keeps monitor-only succeeded status.
+    res_mon = check_sample(SampleRequest(
+        event_file=str(lhe), expected_events=2, eft_cutoff_GeV=2000.0,
+        eft_validity_max_abs_weight_fraction=None,
+    ))
+    assert res_mon.status == 'succeeded'
+
+
+def test_gate4_tchannel_eft_validity_uses_sqrt_neg_t(tmp_path):
+    from nsbi_agent.checkers.contracts import SampleRequest
+    from nsbi_agent.checkers.gate4_sample import check_sample
+
+    # VBF-like event: sqrt(s_hat)=3000 GeV > Lambda=2000 GeV, but forward spectator quarks
+    # carry small momentum transfer sqrt(-t) ~ 200 GeV << Lambda -> no false EFT validity alarm.
+    lhe = tmp_path / 'vbf.lhe'
+    lhe.write_text(
+        '<LesHouchesEvents version="3.0">\n'
+        '<init>\n'
+        '2212 2212 6500 6500 0 0 247000 247000 -4 1\n'
+        '1.0 0.01 1.0 1\n'
+        '</init>\n'
+        '<event>\n'
+        '5 1 1.0 100.0 0.007 0.118\n'
+        '2 -1 0 0 501 0 0.0 0.0 1500.0 1500.0 0.0 0.0 1.0\n'
+        '1 -1 0 0 502 0 0.0 0.0 -1500.0 1500.0 0.0 0.0 -1.0\n'
+        '25 1 1 2 0 0 0.0 0.0 0.0 125.0 125.0 0.0 0.0\n'
+        '2 1 1 2 501 0 180.0 0.0 1426.15 1437.5 0.0 0.0 1.0\n'
+        '1 1 1 2 502 0 -180.0 0.0 -1426.15 1437.5 0.0 0.0 -1.0\n'
+        '</event>\n'
+        '</LesHouchesEvents>\n',
+        encoding='utf-8',
+    )
+    res = check_sample(SampleRequest(event_file=str(lhe), expected_events=1, eft_cutoff_GeV=2000.0))
+    assert res.status == 'succeeded'
+    ev = res.data['eft_validity']
+    assert ev['effective_scale'] == 'sqrt_neg_t'
+    assert ev['above_cutoff_events'] == 1
+    assert ev['max_sqrt_neg_t_GeV'] < 300.0
+    assert ev['above_cutoff_t_events'] == 0
+    assert ev['alert_triggered'] is False
+
+
+def test_decay_chain_width_guard_and_auto_width_support():
+    import pytest
+    from nsbi_agent.checkers.contracts import Report
+    from nsbi_agent.physics.readers import UnsupportedSyntax, parse_lha
+    from nsbi_agent.physics.widths import check_decay_chain_widths, lo_reference_width_GeV
+
+    auto_card = 'Block MASS\n 6 172.5 # MT\nDECAY 6 Auto # WT\n'
+    with pytest.raises(UnsupportedSyntax):
+        parse_lha(auto_card)
+    parsed = parse_lha(auto_card, allow_auto=True)
+    assert parsed[('DECAY', (6,))] == 'Auto'
+
+    # Tree-level LO top width matches MG5 sm & SMEFTsim values closely.
+    ref_top = lo_reference_width_GeV(6, {'MT': 172.76, 'MW': 80.387, 'Gf': 1.1663787e-5})
+    assert abs(ref_top - 1.487) < 0.01
+
+    # Unoverridden WT=1.33 on a top decay chain triggers needs_review.
+    rep_bad = Report('test')
+    check_decay_chain_widths(
+        rep_bad,
+        'g g > t t~, (t > b w+, w+ > e+ ve), (t~ > b~ w-, w- > mu- vm~)',
+        {'MT': 172.76, 'MW': 80.387, 'Gf': 1.1663787e-5, 'WT': 1.33, 'WW': 2.085},
+        user_sm_inputs={},
+        width_policy='fixed_ufo_defaults',
+    )
+    assert any(ex['item'] == 'param_card.decay_chain_width.WT' for ex in rep_bad.reviews['param_card']['examples'])
+
+    # Consistent LO width WT=1.485 or Auto passes without review.
+    for wt_val in (1.485, 'Auto'):
+        rep_ok = Report('test')
+        check_decay_chain_widths(
+            rep_ok,
+            'g g > t t~, (t > b w+, w+ > e+ ve), (t~ > b~ w-, w- > mu- vm~)',
+            {'MT': 172.76, 'MW': 80.387, 'Gf': 1.1663787e-5, 'WT': wt_val, 'WW': 2.085},
+            user_sm_inputs={'WT': wt_val},
+            width_policy='explicit_overrides' if wt_val != 'Auto' else 'auto',
+        )
+        assert not rep_ok.reviews
+
+    # Outdated MG5 sm WH=6.382e-3 on h > ta+ ta- triggers review, while WH=0.00407 passes.
+    rep_h_bad = Report('test')
+    check_decay_chain_widths(
+        rep_h_bad,
+        'p p > h j j, h > ta+ ta-',
+        {'MH': 125.0, 'Gf': 1.16639e-5, 'WH': 6.382339e-3},
+        user_sm_inputs={},
+        width_policy=None,
+    )
+    assert any(ex['item'] == 'param_card.decay_chain_width.WH' for ex in rep_h_bad.reviews['param_card']['examples'])
+    rep_h_ok = Report('test')
+    check_decay_chain_widths(
+        rep_h_ok,
+        'p p > h j j, h > ta+ ta-',
+        {'MH': 125.0, 'Gf': 1.16639e-5, 'WH': 0.00407},
+        user_sm_inputs={'WH': 0.00407},
+        width_policy=None,
+    )
+    assert not rep_h_ok.reviews
+
 

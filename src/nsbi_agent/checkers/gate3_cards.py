@@ -17,6 +17,7 @@ from nsbi_agent.physics.orders import normalize_production_order
 from nsbi_agent.physics.readers import (
     DATA, UnsupportedSyntax, banner_sections, parse_lha, read_file, read_run_card,
 )
+from nsbi_agent.physics.widths import check_decay_chain_widths
 
 
 # Official SMEFTsim 3.0.2 auxiliary particles (z1, w1+, t1, h1) that couple only via NPprop vertices.
@@ -144,7 +145,8 @@ def check_extra_parameter_rows(report, actual_lha, actual, parameters, restricti
         if (inactive_auxiliary and coord[0] in ('MASS', 'DECAY') and len(coord[1]) == 1
                 and coord[1][0] in AUXILIARY_PROPAGATOR_PDGS
                 and isinstance(source, str) and source in actual and source in parameters):
-            candidates = (actual[source], parameters[source]['ufo_default'])
+            candidates = tuple(c for c in (actual[source], parameters[source]['ufo_default'])
+                               if isinstance(c, (int, float)) and not isinstance(c, bool))
             if any(value in (c, float(f'{c:e}')) or math.isclose(value, c, rel_tol=2e-6, abs_tol=1e-15) for c in candidates):
                 report.check('param_card.inactive_auxiliary_parameter', True, candidates, value)
                 continue
@@ -200,32 +202,61 @@ def validate_cards(request: CardValidationRequest):
             requested_restriction = 'default'
         restriction, source_verified = check_model_source(report, imports, local, evidence, requested_restriction)
         restriction_rows = parse_lha(restriction) if restriction else {}
-        actual_lha = parse_lha(texts['param_card'])
+        eft = request.request.simulation.get('eft', {})
+        expected = {**prepared.data['sm_inputs'], **prepared.data['baseline']['coefficients'],
+                    **({'LambdaSMEFT': prepared.data['cutoff_GeV']} if 'LambdaSMEFT' in catalog['parameters'] else {})}
+        allow_auto_card = (
+            request.phase == 'configuration'
+            and (eft.get('width_policy') == 'auto' or any(v == 'Auto' for v in expected.values()))
+        )
+        actual_lha = parse_lha(texts['param_card'], allow_auto=allow_auto_card)
         check_native_slha_inventory(
             report, request.artifacts.param_card, texts['param_card'], actual_lha,
             banner_path=request.artifacts.banner if request.phase == 'run_record' else None,
         )
         actual = {name: actual_lha[(row['block'], tuple(row['code']))] for name, row in catalog['parameters'].items()
                   if (row['block'], tuple(row['code'])) in actual_lha}
-        expected = {**prepared.data['sm_inputs'], **prepared.data['baseline']['coefficients'],
-                    **({'LambdaSMEFT': prepared.data['cutoff_GeV']} if 'LambdaSMEFT' in catalog['parameters'] else {})}
-        eft = request.request.simulation.get('eft', {})
         uses_prop = (prepared.data['baseline']['contribution'] == 'propagator_interference'
                      or eft.get('propagator_corrections') == 'linearized'
                      or any(p['contribution'] == 'propagator_interference' for p in prepared.data['reweighting']))
         if uses_prop:
             expected['linearPropCorrections'] = 1.0
         fixed_inputs = {}
+        auto_decay_coords = set()
         for name, value in expected.items():
+            row = catalog['parameters'][name]
+            is_auto_expected = (row['block'] == 'DECAY' and (value == 'Auto' or eft.get('width_policy') == 'auto'))
             if name not in actual and model['collection'] in ('builtin', 'official') and source_verified and value in (0, 1):
-                row = catalog['parameters'][name]
                 if restriction_rows.get((row['block'], tuple(row['code']))) == value:
                     fixed_inputs[name] = value
                     continue
             if name not in actual:
                 report.unknown('param_card.' + name, 'parameter absent', 'Read the evaluated restricted card')
+            elif is_auto_expected:
+                coord = (row['block'], tuple(row['code']))
+                auto_decay_coords.add(coord)
+                if request.phase == 'configuration':
+                    ok_auto = (actual[name] == 'Auto') if value == 'Auto' else (
+                        actual[name] == 'Auto' or (isinstance(actual[name], (int, float)) and actual[name] >= 0)
+                    )
+                    report.check('param_card.' + name, ok_auto, 'Auto (or nonnegative evaluated width)', actual[name])
+                else:
+                    report.check('param_card.' + name,
+                                 isinstance(actual[name], (int, float)) and not isinstance(actual[name], bool) and actual[name] >= 0,
+                                 'finite evaluated decay width [GeV] from MG5 Auto computation', actual[name])
             else:
-                report.check('param_card.' + name, math.isclose(actual[name], value, rel_tol=2e-12, abs_tol=0), value, actual[name])
+                if not isinstance(actual[name], (int, float)) or isinstance(actual[name], bool):
+                    report.check('param_card.' + name, False, value, actual[name])
+                else:
+                    report.check('param_card.' + name, math.isclose(actual[name], value, rel_tol=2e-12, abs_tol=0), value, actual[name])
+        if not report.errors:
+            check_decay_chain_widths(
+                report,
+                request.request.simulation.get('process'),
+                actual,
+                user_sm_inputs=request.request.simulation.get('sm_inputs') or {},
+                width_policy=eft.get('width_policy'),
+            )
         inactive_auxiliary = (source_verified and not report.errors and 'process_card' not in report.reviews
                               and prepared.status == 'succeeded'
                               and model['collection'] == 'official'
@@ -320,7 +351,21 @@ def validate_cards(request: CardValidationRequest):
                 if name not in sections:
                     report.unknown('banner.' + name, 'section missing')
                 else:
-                    report.check('banner.' + name, parser(sections[name]) == expected_content,
+                    parsed_section = parser(sections[name])
+                    if name == 'slha' and auto_decay_coords:
+                        # Banner contains MG5-evaluated finite widths for any Auto DECAY entries.
+                        banner_ok = (
+                            parsed_section.keys() == expected_content.keys()
+                            and all(
+                                (isinstance(parsed_section[k], (int, float)) and parsed_section[k] >= 0)
+                                if k in auto_decay_coords and expected_content[k] == 'Auto'
+                                else parsed_section[k] == expected_content[k]
+                                for k in expected_content
+                            )
+                        )
+                    else:
+                        banner_ok = parsed_section == expected_content
+                    report.check('banner.' + name, banner_ok,
                                  'same parsed configuration as supplied cards', 'parsed section compared')
             data['recorded_configuration_present'] = True
         elif request.phase == 'run_record':

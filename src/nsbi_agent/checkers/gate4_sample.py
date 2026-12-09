@@ -78,13 +78,17 @@ def lines(text):
 
 
 def scan_lhe(stream, *, eft_cutoff_GeV=None):
-    """Stream LHE initialization and event records, checking structure, weights, and partonic sqrt(s_hat)."""
+    """Stream LHE initialization and event records, checking structure, weights, sqrt(s_hat), and sqrt(-t)."""
     # Stream with ElementTree.iterparse and clear each <event> element immediately after
     # parsing so large samples stay bounded in memory while preserving exact weight sums.
     count, groups, init, declared, nominal, weights = 0, 0, None, [], Weights(), {}
     shat_min = shat_max = None
     shat_count = above_cutoff = 0
     total_abs_weight = above_cutoff_abs_weight = 0.0
+    t_max = None
+    t_count = above_cutoff_t = 0
+    total_t_abs_weight = above_cutoff_t_abs_weight = 0.0
+    has_heavy_or_ew_final = False
     stack = []
     for action, element in ET.iterparse(stream, events=('start', 'end')):
         if action == 'start':
@@ -128,13 +132,22 @@ def scan_lhe(stream, *, eft_cutoff_GeV=None):
             if nup <= 0 or len(rows) != nup + 1:
                 raise ValueError(f'Event {count+1}: particle count differs from NUP')
             incoming = []
+            primary_out_partons = []
             for row in rows[1:]:
                 if len(row) != 13: raise ValueError(f'Event {count+1}: 13 particle fields required')
+                pid = int(row[0])
                 status = int(row[1])
+                m1, m2 = int(row[2]), int(row[3])
                 for value in row[:6]: int(value)
                 nums = [numeric(value) for value in row[6:]]
                 if status == -1:
                     incoming.append(nums[:4])  # px, py, pz, E
+                elif status in (1, 2) and (m1 in (1, 2) or m2 in (1, 2)):
+                    if abs(pid) <= 5 or pid == 21:
+                        if status == 1:
+                            primary_out_partons.append(nums[:4])
+                    else:
+                        has_heavy_or_ew_final = True
             event_weights = {}
             for node in element.iter():
                 if tag(node) == 'wgt':
@@ -165,6 +178,27 @@ def scan_lhe(stream, *, eft_cutoff_GeV=None):
                     if sqrt_shat > eft_cutoff_GeV:
                         above_cutoff += 1
                         above_cutoff_abs_weight += abs_w
+                if primary_out_partons:
+                    event_q_max = 0.0
+                    for pout in primary_out_partons:
+                        # Spacelike momentum transfer from the matched incoming beam leg.
+                        q_legs = []
+                        for pin in incoming:
+                            de = pin[3] - pout[3]
+                            dpx = pin[0] - pout[0]
+                            dpy = pin[1] - pout[1]
+                            dpz = pin[2] - pout[2]
+                            t_val = de * de - (dpx * dpx + dpy * dpy + dpz * dpz)
+                            q_legs.append(math.sqrt(max(0.0, -t_val)))
+                        event_q_max = max(event_q_max, min(q_legs))
+                    t_count += 1
+                    t_max = event_q_max if t_max is None else max(t_max, event_q_max)
+                    if eft_cutoff_GeV is not None:
+                        abs_w = abs(header[0])
+                        total_t_abs_weight += abs_w
+                        if event_q_max > eft_cutoff_GeV:
+                            above_cutoff_t += 1
+                            above_cutoff_t_abs_weight += abs_w
             for key, value in event_weights.items(): weights.setdefault(key, Weights()).add(value)
             count += 1
             stack[-2].remove(element)
@@ -182,7 +216,8 @@ def scan_lhe(stream, *, eft_cutoff_GeV=None):
     if shat_count:
         result['partonic_shat_GeV'] = {'count': shat_count, 'min': shat_min, 'max': shat_max}
         if eft_cutoff_GeV is not None:
-            result['eft_validity'] = {
+            is_t_channel = bool(t_count and has_heavy_or_ew_final)
+            eft_report = {
                 'cutoff_GeV': float(eft_cutoff_GeV),
                 'above_cutoff_events': above_cutoff,
                 'above_cutoff_fraction': above_cutoff / shat_count,
@@ -190,12 +225,23 @@ def scan_lhe(stream, *, eft_cutoff_GeV=None):
                     above_cutoff_abs_weight / total_abs_weight if total_abs_weight > 0 else 0.0
                 ),
                 'max_sqrt_shat_GeV': shat_max,
-                'note': (
-                    'Partonic sqrt(s_hat) > Lambda monitor; for s-channel EFT processes a nonzero fraction '
-                    'indicates potential dim-6 truncation breakdown, whereas t-channel processes should be '
-                    'assessed against momentum transfer sqrt(-t).'
-                ),
+                'effective_scale': 'sqrt_neg_t' if is_t_channel else 'sqrt_shat',
             }
+            if t_count:
+                eft_report.update({
+                    'max_sqrt_neg_t_GeV': t_max,
+                    'above_cutoff_t_events': above_cutoff_t,
+                    'above_cutoff_t_fraction': above_cutoff_t / t_count,
+                    'above_cutoff_t_abs_weight_fraction': (
+                        above_cutoff_t_abs_weight / total_t_abs_weight if total_t_abs_weight > 0 else 0.0
+                    ),
+                })
+            eft_report['note'] = (
+                'Partonic sqrt(s_hat) and t-channel momentum transfer sqrt(-t) vs Lambda monitor; '
+                't-channel VBF/VBS topologies are gated on sqrt(-t) while s-channel/heavy topologies '
+                'are gated on sqrt(s_hat).'
+            )
+            result['eft_validity'] = eft_report
     return result
 
 
@@ -225,6 +271,24 @@ def check_sample(request: SampleRequest):
         for key in set(request.required_weight_ids) | set(stats['weights']) | set(stats['declared_weight_ids']):
             actual = stats['weights'].get(key, {}).get('count', 0)
             report.check('sample.weight.' + key, actual == stats['events'], stats['events'], actual)
+        ev_info = stats.get('eft_validity')
+        max_frac = request.eft_validity_max_abs_weight_fraction
+        if ev_info and max_frac is not None:
+            scale = ev_info.get('effective_scale', 'sqrt_shat')
+            frac = (ev_info['above_cutoff_t_abs_weight_fraction']
+                    if scale == 'sqrt_neg_t' and 'above_cutoff_t_abs_weight_fraction' in ev_info
+                    else ev_info['above_cutoff_abs_weight_fraction'])
+            ev_info['alert_threshold_abs_weight_fraction'] = max_frac
+            ev_info['alert_triggered'] = frac > max_frac
+            if frac > max_frac:
+                report.unknown(
+                    'sample.eft_validity',
+                    {'scale': scale, 'above_cutoff_abs_weight_fraction': round(frac, 6),
+                     'threshold': max_frac, 'cutoff_GeV': ev_info['cutoff_GeV']},
+                    f'EFT validity warning: {100.0 * frac:.2f}% of |weight| exceeds Lambda={ev_info["cutoff_GeV"]:g} GeV '
+                    f'in {scale} (threshold {100.0 * max_frac:.2f}%). Consider lowering Wilson coefficients, '
+                    f'raising Lambda, or applying an explicit high-scale validity cut before NSBI training.',
+                )
     except UnsupportedSyntax as error:
         report.unknown('sample.layout', error, 'Review this event layout')
     except (OSError, ValueError, KeyError, IndexError, TypeError, EOFError, OverflowError, ET.ParseError, zlib.error) as error:

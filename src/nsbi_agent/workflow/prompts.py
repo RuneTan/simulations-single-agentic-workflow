@@ -178,7 +178,7 @@ PLAN_SKELETON = """{
               "ew_input_scheme": <scheme; omit for builtin sm>, "restriction": <restriction, "default", or "full">},
     "sm_inputs": {<SM input overrides; omit or {} if native defaults>},
     "eft": {"cutoff_GeV": <Lambda; omit for builtin sm>, "coefficients": {<name>: <value>},
-            "coefficient_policy": "zero_then_set", "width_policy": <"fixed_ufo_defaults"|"explicit_overrides">,
+            "coefficient_policy": "zero_then_set", "width_policy": <"fixed_ufo_defaults"|"explicit_overrides"|"auto">,
             "contribution": <sm|interference|dim6_squared|propagator_interference; omit if using prediction>,
             "prediction": <sm_plus_linear|sm_plus_linear_and_dim6_squared; omit if using contribution>,
             "propagator_corrections": <excluded|linearized; omit if absent>,

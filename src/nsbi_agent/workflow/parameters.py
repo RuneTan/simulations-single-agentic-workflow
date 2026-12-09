@@ -55,7 +55,7 @@ FIELDS = {
     'simulation.sm_inputs': 'SM input overrides, e.g. {"MT": 172.5}',
     'simulation.eft.coefficient_policy': 'Wilson coefficient policy: zero_then_set',
     'simulation.eft.varying_coefficients': 'Independently varied Wilson coefficients, e.g. ["cHW"]',
-    'simulation.eft.width_policy': 'Width policy: fixed_ufo_defaults or explicit_overrides (override DECAY widths via simulation.sm_inputs)',
+    'simulation.eft.width_policy': 'Width policy: fixed_ufo_defaults, explicit_overrides (override DECAY widths via simulation.sm_inputs), or auto (DECAY <pdg> Auto computed by MG5)',
     'simulation.eft.sm_higgs_loop_vertices': 'SM Higgs loop vertices: excluded',
     'simulation.reweighting': 'Reweighting point list [{weight_id, contribution, coefficients}]',
     'simulation.stage': 'Delivery stage: parton or particle (Pythia 8 shower and hadronization)',

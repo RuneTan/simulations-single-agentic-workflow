@@ -53,13 +53,22 @@ def test_confirmed_native_cards(tmp_path, case, process, model, restriction, wc,
     model_id = f'SMEFTsim_{model}_MwScheme_UFO' if wc else 'sm'
     sim = {'model': {'model_id': model_id, 'collection': 'official' if wc else 'builtin', 'restriction': restriction},
            'eft': eft, 'stage': 'particle', 'process': process, 'generation': generation(cuts)}
+    if case == 'vbf-h-tautau':
+        sim['sm_inputs'] = {'WH': 0.00407}
+        eft['width_policy'] = 'explicit_overrides'
+    elif case == 'top-chromodipole':
+        sim['sm_inputs'] = {'WT': 1.485}
+        eft['width_policy'] = 'explicit_overrides'
     if case == 'w-charm-charge':
         sim['generation']['reverse_beams'] = True
     prod = {'dynamical_scale_choice': 3, 'renormalization_scale_GeV': None, 'factorization_scale_GeV': None,
             'maxjetflavor': 5 if case == 'single-top-tchan-5f' else 4}
     request = {'simulation': sim, 'production': prod}
+    from nsbi_agent.checkers.contracts import IntentRequest
+    from nsbi_agent.checkers.gate2_spec import validate_spec
+    intent_sha = validate_spec(IntentRequest.model_validate(request)).data['intent_sha256']
     artifacts = prepare_confirmed(request, tmp_path)['artifacts']
-    evidence = CardValidationRequest(request=request, artifacts=artifacts)
+    evidence = CardValidationRequest(request=request, artifacts=artifacts, expected_intent_sha256=intent_sha)
     result = validate_cards(evidence)
     assert result.status == 'succeeded', (result.errors, result.data['review_items'])
     assert read_run_card(Path(artifacts['run_card']).read_text())['dynamical_scale_choice'] == 3

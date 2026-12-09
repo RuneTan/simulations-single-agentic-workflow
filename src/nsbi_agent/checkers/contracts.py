@@ -90,6 +90,7 @@ class SampleRequest(StrictModel):
     run_exit_code: int | None = None
     log_file: FilePath | None = None
     eft_cutoff_GeV: float | int | None = Field(default=None, gt=0)
+    eft_validity_max_abs_weight_fraction: float | None = Field(default=0.01, ge=0.0, le=1.0)
 
 
 class EvidenceRef(StrictModel):

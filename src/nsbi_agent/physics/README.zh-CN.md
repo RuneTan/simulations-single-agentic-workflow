@@ -13,7 +13,8 @@
 | [`polarization.py`](polarization.py) | 解释极化标记并验证矩阵元参考系。 |
 | [`scales.py`](scales.py) | 解释实际生效的因子化能标开关。 |
 | [`boson_cuts.py`](boson_cuts.py) | 解析玻色子横动量切选对象并安装原生切选钩子。 |
-| [`readers.py`](readers.py) | 读取 LHE 初始化记录、banner 分段、SLHA 与运行卡设置。 |
+| [`widths.py`](widths.py) | 对照 SM 树图 LO 共振宽度校验衰变链卡片宽度（`WT`、`WZ`、`WW`、`WH`）。 |
+| [`readers.py`](readers.py) | 读取 LHE 初始化记录、banner 分段、SLHA（含 `DECAY ... Auto`）与运行卡设置。 |
 
 ## 常用入口
 

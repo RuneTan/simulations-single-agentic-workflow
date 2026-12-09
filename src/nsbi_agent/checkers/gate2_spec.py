@@ -520,11 +520,12 @@ def validate_spec(request: IntentRequest):
         data['channels'] = bindings
     for name, value in sim.get('sm_inputs', {}).items():
         row = catalog['parameters'].get(name, {})
-        valid = row.get('block') in SM_BLOCKS and number(value)
-        if valid:
+        is_auto_decay = (row.get('block') == 'DECAY' and isinstance(value, str) and value.strip().lower() == 'auto')
+        valid = row.get('block') in SM_BLOCKS and (is_auto_decay or number(value))
+        if valid and not is_auto_decay:
             valid = value >= 0 if row['block'] in {'MASS', 'YUKAWA', 'DECAY'} or name == 'aS' else value > 0 if name in {'MW', 'Gf', 'aEW', 'MZ'} else True
-        if report.check('sm_inputs.' + name, valid, 'independent SM input with finite physical domain', value):
-            sm[name] = value
+        if report.check('sm_inputs.' + name, valid, 'independent SM input with finite physical domain (or "Auto" for DECAY widths)', value):
+            sm[name] = 'Auto' if is_auto_decay else value
     if query.collection == 'builtin':
         valid = sm['aEWM1'] > 0 and sm['MZ'] > 0 and sm['Gf'] > 0 and 4 * math.pi <= math.sqrt(2) * sm['Gf'] * sm['MZ']**2 * sm['aEWM1']
     elif catalog['model'].get('ew_input_scheme') == 'MwScheme':
@@ -547,7 +548,7 @@ def validate_spec(request: IntentRequest):
         report.check('eft.cutoff_GeV', number(cutoff) and cutoff > 0, 'positive finite EFT scale [GeV]', cutoff)
     if 'coefficient_policy' in eft and eft['coefficient_policy'] != 'zero_then_set':
         report.unknown('eft.coefficient_policy', eft['coefficient_policy'])
-    if 'width_policy' in eft and eft['width_policy'] not in ('fixed_ufo_defaults', 'explicit_overrides'):
+    if 'width_policy' in eft and eft['width_policy'] not in ('fixed_ufo_defaults', 'explicit_overrides', 'auto'):
         report.unknown('eft.width_policy', eft['width_policy'])
     if 'sm_higgs_loop_vertices' in eft and eft['sm_higgs_loop_vertices'] != 'excluded':
         report.unknown('eft.sm_higgs_loop_vertices', eft['sm_higgs_loop_vertices'])
