@@ -4,7 +4,7 @@
 
 一个 Agent 将自然语言物理请求转化为 MadGraph 仿真和分析。LangGraph 管理执行阶段与持久状态，五个独立脚本在对应交接处检查环境、请求、原生卡片、事件样本和经验条目。
 
-工作流根据用户请求和 SMEFTsim UFO 生成并核验 MadGraph LHE。粒子级任务继续用 Pythia 8 生成 HepMC2，默认交付经核验的 LHE、HepMC2 与确定性数值汇总，自定义分析程序与图件按需启用。如需探测器模拟，由用户在工作流之外手动完成。每个任务保存输入、检查反馈、执行轨迹和 token 用量。
+工作流根据用户请求和 SMEFTsim UFO 生成并核验 MadGraph LHE。粒子级任务继续用 Pythia 8 生成 HepMC2，默认交付经核验的 LHE、HepMC2 与确定性数值汇总（适当时自动包含部分子 $\sqrt{\hat{s}}$ EFT 有效性监测与条件衰变物理提示）。自定义分析程序与图件按需启用，默认采用 ATLAS `AntiKt4TruthDressedWZJets` 洁净喷注语义。如需探测器模拟，由用户在工作流之外手动完成。每个任务保存输入、检查反馈、执行轨迹和 token 用量。
 
 ## 快速开始
 
@@ -68,7 +68,7 @@ chmod 600 .env.local
 
 Python 依赖由 `uv.lock` 锁定。Agent 使用 Python 3.12.12，MadGraph 2.9.27 使用单独的 Python 3.10.12。安装涵盖 SMEFTsim 3.0.2 的十个官方变体，以及维持现有过程默认值的固定参考模型。限定范围的导入兼容层在内存中转换旧 UFO 支持代码，保留模型源文件哈希。
 
-[实验索引](experiments/README.zh-CN.md)收录 Benchmark v3（`mg5-pythia8-24-v3`）五组正交防护层消融（L1/L2/L3）、历史试点与可迁移性检查。[进度](docs/PROGRESS.zh-CN.md)记录最新改动。
+[实验索引](experiments/README.zh-CN.md)发布 360 次盲测的 Benchmark v3（`mg5-pythia8-24-v3`）三重复防护层消融（L1/L2/L3）与外部多智能体基线 **MadAgents v3** 对比（**97.2%** 通过率、**0/72** 静默失败、**2.15M** tokens vs. **55.6%**、**10.3** 静默/轮、**148.72M** tokens），以及全部十个官方 UFO 变体的运行验证。[进度](docs/PROGRESS.zh-CN.md)记录最新改动。
 
 本项目未指定许可证。第三方声明只适用于列明的上游材料与依赖，见[来源说明](docs/THIRD_PARTY_NOTICES.zh-CN.md)。
 

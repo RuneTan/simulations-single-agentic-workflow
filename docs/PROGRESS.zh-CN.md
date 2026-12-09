@@ -1,21 +1,20 @@
-# 项目进度
+# 项目进展
 
-[English](PROGRESS.md) · [README](../README.zh-CN.md) · [评述](REVIEW.zh-CN.md)
+[English](PROGRESS.md) · [README](../README.zh-CN.md) · [实验评述](REVIEW.zh-CN.md)
 
-2026-12-05 — 完成修复版提交 `79f75c8`（1,133 项单元测试通过，另于 `0472fdb` 新增交互终端 UFO 模型预选向导）上的 **第 2 轮** 5 组 × 3 轮 Benchmark v3 消融复测（**360 次盲测**）。四项通用修复（Gate 3 原生 SLHA/`QNUMBERS` 清单检查、限制卡可用列表提示、UFO `__pycache__` 豁免与 `define` 前缀参考系解析）使 `no_l2` 飙升 **+31.9 pp**（`11.67 → 19.33 ± 1.53/24`，静默失败 **8.67 → 0.67**，SLHA 静默失真 **24 → 0**），`full`/`no_l3`/`no_l1` 误暂停全部归零（**0/72**），`full` 升至 **22.33 ± 0.58/24**（`93.1 ± 2.4%`，3/3 全通 19/24，1.93 ± 1.70M token），`no_l1` 升至 **21.67 ± 2.31/24**（10.23M token），对照 `no_l3` **23.00 ± 1.73/24**（1.47M token）与 `none` **14.00 ± 2.00/24**（8.00 静默，20.59M token）。[Benchmark v3 报告](../experiments/particle_benchmark/README.zh-CN.md)
+2026-12-09 — 完成物理检查器、粒子级分析与交付读数加固，并完成 **审计后 Benchmark v3 五组 × 三重复消融及外部基线 MadAgents v3 对比（360 次盲测）**：
+- **架构与物理升级**：Gate 4 新增部分子 $\sqrt{\hat{s}}$ 扫描与 `eft_validity` 截断有效性监测（`SampleRequest.eft_cutoff_GeV`）；EFT 结合强制 Pythia 衰变时自动输出 `conditional_decay_notice` 物理提示；Gate 3 泛化官方 SMEFTsim 3.0.2 非活跃辅助传播子规则（排除 `NPprop` 时的 `z1`/`w1+`/`t1`/`h1`）；新增 `eft.width_policy="explicit_overrides"` 支持；`particle_analysis.py` 默认遵循 ATLAS `AntiKt4TruthDressedWZJets` 洁净喷注（排除 prompt EW 粒子）并在轻子 dressing 时跳过直接希格斯衰变光子；泛化 $t$-channel `dipole_recoil` 引导并将交互向导中内置 SM 默认顺序调整为 `default`（4FS 有质量 $b$）优先。
+- **Benchmark v3 与 MadAgents v3 结果（`deepseek-flash`，`thinking=low`，360 次盲测）**：`full`（`L1+L2+L3`）达到 **23.33 ± 1.15/24（97.2 ± 4.8%）** 且 **0/72 静默失败**（R2/R3 均 24/24 满分；R2 干净局仅 **0.82M** tokens，均值 **2.15M**），全面领先 `no_l3`（**93.1%**，1.46M）、`no_l1`（**93.1%**，9.91M，`6.1×` 共同通过）、`no_l2`（**80.6%**，**0/72 静默**，28.31M，`19×` 共同通过）以及外部多智能体基线 **MadAgents v3**（`arXiv:2601.21015`：**55.6%**、**10.3 例/轮静默失败**、**148.72M tokens** = 总量 `69×` / 共同通过 `200×`）。
+- **仓库清理**：删除已被替代的旧版审计前基准数据与 2026-11-08 历史试点快照（`experiments/heptoolbench/`、`experiments/portability/`）。[Benchmark v3 报告](../experiments/particle_benchmark/README.zh-CN.md)
 
-2026-12-04 — 将冻结提交 `ad2dbbd` 上的 Benchmark v3 五组正交防护层消融扩展至 **3 轮完整重复**（15 轮、**360 次盲测**，`deepseek-flash`、`thinking=low`、相同配对种子，报告均值 ± 样本标准差）：`full` **21.67 ± 1.15/24**（1.77 ± 0.41M token，0.00 运行崩溃）、`no_l3` **23.33 ± 0.58/24**（1.35 ± 0.34M token，0.00 静默失败）、`no_l1` **19.67 ± 1.53/24**（9.83 ± 1.76M token，相对 `full` 4.86 ± 0.32×）、`no_l2` **11.67 ± 3.06/24**（22.28 ± 0.75M token，8.67 ± 3.21 例静默失败，3/3 全通仅 2/24）、`none` **11.67 ± 2.52/24**（22.25 ± 0.87M token，10.33 ± 2.52 例静默失败，3/3 全通仅 3/24）。全部轮次并集覆盖 24/24 拓扑。[Benchmark v3 报告](../experiments/particle_benchmark/README.zh-CN.md)
+2026-12-04 — 补强 Gate 3 原生 SLHA 与 `QNUMBERS` 清单检查、细化 restriction 报错引导、修复 UFO `__pycache__` 哈希干扰与 `me_frame="all_final_state"` 带 `define` 前缀解析（`79f75c8`），并在交互终端新增 UFO 模型预选向导与 `/model` 命令（`0472fdb`）。
 
-2026-12-03 — 将全部可交付源码与脚本（`src/`、`scripts/`）统一为纯英文运行并补充英文维护注释，新增 `runtime.native_card_preparation` 开关以支持 L1/L2/L3 三层正交消融（`ad2dbbd`，1,125 项单元测试通过），并完成首轮五组正交消融（120 次盲测）。[Benchmark v3 报告](../experiments/particle_benchmark/README.zh-CN.md)
+2026-12-03 — 将 `src/` 与 `scripts/` 全部可交付代码标准化为纯英文，引入正交 `runtime.native_card_preparation` 开关以支持 L1/L2/L3 独立消融（`ad2dbbd`）。
 
-2026-11-28 — 修复组合模型后缀与零截面回退（`ef8719a`），完成模块化重构（`b422711`），并精简为默认单次原生卡片复核，保留参数表回退保护（`044288c`）。Benchmark v3（`mg5-pythia8-24-v3`）低思考强度配对消融中，开启门控通过 23/24、0 例静默物理失败，关闭门控通过 22/24、1 例静默物理失败，通过题目并集覆盖 24/24。已导出配对数据和重构前对照。[Benchmark v3 报告](../experiments/particle_benchmark/README.zh-CN.md)
+2026-11-28 — 重构工作流为模块化子包（`physics/`、`models/`、`checkers/`、`interaction/`、`workflow/`、`optional/`），并默认采用单次原生审卡（`/run`）+ 参数表单回退模式（`044288c`）。
 
-2026-11-27 — 统一 LLM 后端（本地 OpenAI 兼容服务、商业 API 与订阅 CLI），移除探测器适配层与图像门控（`2a48ec8`），将粒子级默认交付改为经核验的 LHE、HepMC2 和确定性数值汇总（`579a43a`）。补充 Nikhef 可迁移部署、离线审卡计算包与发布导出脚本（`6f581a8`）。
+2026-11-27 — 统一模型后端（OpenAI 兼容本地/vLLM、商业 API 与订阅 CLI），将经核验的 LHE + HepMC2 与确定性读数设为粒子级默认交付，并新增离线审卡计算包与 Nikhef 发布导出（`6f581a8`）。
 
-2026-11-26 — 加入粒子级 shower 流水线和原生卡片复核门控（`4476639`）。
+2026-11-26 — 引入 Pythia 8.317 粒子级簇射流水线与原生审卡门禁（`4476639`）。
 
-2026-11-08 — 整理为公开发布的 **Simulations Single Agentic Workflow**：改造路径和解释器选择，补齐独立模型安装、自包含示例与测试，精简中英文文档，整理公开实验，并提供 Nikhef 批处理入口。
-
-保留单任务 Agent、五个自动检查器、修复与复核分支、交互提问、状态保存、任务内产物、例行轨迹和显式经验准入。Benchmark v3 门控消融与 HEPToolBench 观察汇总于 [REVIEW](REVIEW.zh-CN.md) 和 [experiments](../experiments/README.zh-CN.md)。
-
-发布安装与回归证据见[可迁移性](../experiments/portability/README.zh-CN.md)。后续架构方向：将仅配卡请求分流到对应交付形式。
+后续规划：接入 Mistral 并在冻结的 24 题基准上开展横评、基于运行轨迹的离线确定性规则自进化（经人工审核与回归测试门控），以及扩展至 NLO、重加权与 Nikhef HTCondor 大规模 NSBI 样本生产。

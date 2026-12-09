@@ -4,7 +4,7 @@
 
 A single Agent turns a natural-language particle-physics request into a MadGraph simulation and an analysis. LangGraph manages the stages and saved state. Five independent scripts check the environment, request, native cards, event sample and experience entry at the corresponding handoffs.
 
-MadGraph generates LHE events from the user request and SMEFTsim UFO. Particle-level tasks pass the checked LHE to Pythia 8 and deliver verified LHE and HepMC2 samples with a deterministic numerical summary by default. Custom analysis programs and figures can be enabled when needed. Users run any detector simulation manually outside the workflow. Each task retains the inputs, checker feedback, execution trajectory and token usage.
+MadGraph generates LHE events from the user request and SMEFTsim UFO. Particle-level tasks pass the checked LHE to Pythia 8 and deliver verified LHE and HepMC2 samples with a deterministic numerical summary (including partonic $\sqrt{\hat{s}}$ EFT-validity monitoring and conditional forced-decay physics notices when applicable) by default. Custom analysis programs and figures can be enabled when needed, following ATLAS `AntiKt4TruthDressedWZJets` semantics by default. Users run any detector simulation manually outside the workflow. Each task retains the inputs, checker feedback, execution trajectory and token usage.
 
 ## Quick start
 
@@ -68,7 +68,7 @@ Installation creates `.venv/`, `.tools/`, `models/` and `backends/`. Execution c
 
 Python dependencies are locked in `uv.lock`. Agent Python is 3.12.12; MadGraph 2.9.27 uses a separate Python 3.10.12. Ten official SMEFTsim 3.0.2 variants are installed, plus the pinned reference collection that preserves existing process-only defaults. A scoped import hook converts legacy UFO support syntax in memory while preserving model source hashes.
 
-The [experiment index](experiments/README.md) covers the Benchmark v3 (`mg5-pythia8-24-v3`) 5-arm orthogonal defense-layer ablation (L1/L2/L3), historical pilots and portability checks. [Progress](docs/PROGRESS.md) records the latest release changes.
+The [experiment index](experiments/README.md) publishes the 360-trial Benchmark v3 (`mg5-pythia8-24-v3`) 3-replicate defense-layer ablation (L1/L2/L3) vs. the external **MadAgents v3** multi-agent baseline (**97.2%** pass rate, **0/72** silent failures, **2.15M** tokens vs. **55.6%**, **10.3** silent/run, **148.72M** tokens), along with official 10-variant UFO runtime checks. [Progress](docs/PROGRESS.md) records the latest changes.
 
 No project license is specified. Third-party notices apply to the named upstream material and dependencies; see [attribution](docs/THIRD_PARTY_NOTICES.md).
 

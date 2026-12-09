@@ -29,7 +29,7 @@
 | eft.propagator_corrections | excluded／linearized；组合预测的传播子约定 |
 | eft.coefficient_policy | zero_then_set |
 | eft.varying_coefficients | 需要独立变化的 Wilson 名列表 |
-| eft.width_policy／sm_higgs_loop_vertices | fixed_ufo_defaults／excluded |
+| eft.width_policy／sm_higgs_loop_vertices | `fixed_ufo_defaults` 或 `explicit_overrides`（通过 `simulation.sm_inputs` 显式覆盖 `DECAY` 宽度）／`excluded` |
 | generation.nevents／seed | 正整数：基线事件数与随机种子 |
 | generation.beam_energies_GeV／beam_types | 两个正能量；两个 MG lpp 整数，0 为固定能量粒子束、+1 为质子束、−1 为反质子束 |
 | generation.pdf | {label,set_id}；label 为非空字符串，set_id 为非负整数；衰变可给 null。校验器核对显式入射粒子和可解析的别名是否与束流及已知内置 PDF 相容。无法确认的分布可进入审阅。 |
@@ -75,6 +75,7 @@ EFT 阶数组合按有序对核对；固定 μF 使用最终分束流开关。η
 | required_weight_ids | 任务要求的权重 ID 列表 |
 | run_exit_code | 可选整数，检查是否为 0 |
 | log_file | 可选日志绝对路径，附末尾十二行 |
+| eft_cutoff_GeV | 可选正数 EFT 截断能标 $\Lambda$ [GeV]；启用 `eft_validity` 报告部分子 $\sqrt{\hat{s}} > \Lambda$ 的事例数及 $|w|$ 占比 |
 
 nominal 是 XWGTUP；weights 按 wgt ID 或 initrwgt 对应的压缩权重排列。count、sumw、sumw2 分别是条数、权重和、权重平方和；negative／zero 为符号统计。所有声明、出现及必需 ID 均核对其事件覆盖。截面单列为 init 报告值（pb），权重统计沿用存储约定。events 为正式事件记录数，event_groups 为分组数；init 同时返回 pdf_group_ids／pdf_set_ids。统计与原文件字节指纹同步读取。
 

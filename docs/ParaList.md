@@ -29,7 +29,7 @@ Input: `{simulation, production?, analysis?, ...}`. A process-only request uses 
 | eft.propagator_corrections | excluded/linearized for combined predictions |
 | eft.coefficient_policy | zero_then_set |
 | eft.varying_coefficients | Independently varied Wilson names |
-| eft.width_policy/sm_higgs_loop_vertices | fixed_ufo_defaults/excluded |
+| eft.width_policy/sm_higgs_loop_vertices | `fixed_ufo_defaults` or `explicit_overrides` (explicit `DECAY` width overrides via `simulation.sm_inputs`) / `excluded` |
 | generation.nevents/seed | Positive baseline event count/random seed |
 | generation.beam_energies_GeV/beam_types | Two positive energies; two MG lpp integers, 0 fixed-energy particle beam, +1 proton beam and −1 antiproton beam |
 | generation.pdf | {label,set_id}; nonempty label and nonnegative integer set_id; null allowed for decay. The validator checks explicit incoming species and resolvable aliases against the selected beam and known bundled PDF support. Unresolved distributions can require review. |
@@ -75,6 +75,7 @@ EFT orders use ordered-pair comparison; fixed μF uses effective per-beam flags.
 | required_weight_ids | Weight IDs required for the task |
 | run_exit_code | Optional integer, compared with zero |
 | log_file | Optional absolute path; includes the last twelve lines |
+| eft_cutoff_GeV | Optional positive EFT cutoff $\Lambda$ [GeV]; enables `eft_validity` reporting of events and $|w|$ fraction with partonic $\sqrt{\hat{s}} > \Lambda$ |
 
 nominal is XWGTUP. weights follows wgt IDs or compact weights paired with initrwgt IDs. count/sumw/sumw2 are entries, weight sum and sum of squares; negative/zero count signs. Declared, observed and required IDs are checked for event coverage. Cross sections are separate init-reported values in pb; weight statistics follow stored conventions. events counts formal event records and event_groups counts groups; init includes pdf_group_ids/pdf_set_ids. Statistics and the raw-file hash share one read.
 

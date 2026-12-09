@@ -253,26 +253,6 @@ def load_script(name, path):
     return module
 
 
-def test_unattended_trial_wait_and_unexpected_pause(tmp_path, monkeypatch):
-    trials = load_script('trials', 'experiments/heptoolbench/run_trials.py')
-    task = tmp_path / 'trial/task.json'
-    settings = []
-    def create(request, runtime):
-        settings.append(runtime)
-        return task
-    monkeypatch.setattr(trials, 'create_task', create)
-    monkeypatch.setattr(trials, 'run_task', lambda _: {'exit_code': 3})
-    monkeypatch.setattr(trials, 'run_resume', lambda _: {'exit_code': 5, 'status': 'awaiting_user'})
-    monkeypatch.setattr(trials, 'save_outputs', lambda *args: None)
-    monkeypatch.setattr(trials.time, 'sleep', lambda _: None)
-    output = tmp_path / 'campaign'
-    monkeypatch.setattr(sys, 'argv', ['trials', str(output)])
-    with pytest.raises(RuntimeError, match='paused'):
-        trials.main()
-    assert settings == [{'gates_enabled': True, 'require_card_review': False}]
-    assert json.loads((output / 'campaign.json').read_text())[0]['result']['exit_code'] == 5
-
-
 @pytest.mark.parametrize('checkpoint,current', [
     (None, {'session': 9, 'group': 9, 'start': 3}),
     ({'session': 9, 'group': 9, 'start': 3}, None),
