@@ -19,25 +19,8 @@ from nsbi_agent.physics.readers import (
 )
 
 
-def matches_sm_top_pair_scope(spec):
-    model, production = spec['model'], spec['production']
-    simulation = spec['original_request']['simulation']
-    process = spec.get('process') or {}
-    proton = process.get('multiparticles', {}).get('p', [])
-    qcd = normalize_production_order(production.get('qcd_order'))
-    qed = normalize_production_order(production.get('qed_order'))
-    return (model['model_id'] == 'SMEFTsim_U35_MwScheme_UFO'
-            and model['collection'] == 'official' and model['version'] == '3.0.2'
-            and simulation.get('model', {}).get('restriction') == 'full'
-            and simulation.get('stage') in ('parton', 'particle')
-            and spec['generation'].get('beam_types') == [1, 1]
-            and process.get('initial_state') == ['p', 'p']
-            and sorted(process.get('final_state') or []) == ['t', 't~']
-            and sorted(proton) == sorted('g u c d s b u~ c~ d~ s~ b~'.split())
-            and qcd is not None and qcd['value'] == 2 and qed is not None and qed['value'] == 0
-            and spec['baseline']['contribution'] == 'sm'
-            and not simulation.get('eft', {}).get('varying_coefficients')
-            and not spec['reweighting'])
+# Official SMEFTsim 3.0.2 auxiliary particles (z1, w1+, t1, h1) that couple only via NPprop vertices.
+AUXILIARY_PROPAGATOR_PDGS = frozenset({9000005, 9000006, 9000007, 9000008})
 
 
 def _parse_qnumbers(text: str) -> dict[int, dict[int, int | float]]:
@@ -130,7 +113,7 @@ def check_native_slha_inventory(report, param_card_path: str, actual_text: str, 
 
 
 def check_extra_parameter_rows(report, actual_lha, actual, parameters, restriction_rows, verified_ufo,
-                               *, sm_top_pair=False, builtin_sm=False):
+                               *, inactive_auxiliary=False, builtin_sm=False):
     known = {(row['block'], tuple(row['code'])) for row in parameters.values()}
     extras = actual_lha.keys() - known
     if not extras:
@@ -156,11 +139,14 @@ def check_extra_parameter_rows(report, actual_lha, actual, parameters, restricti
             mw = math.sqrt(mz**2 / 2 + math.sqrt(mz**4 / 4 - math.pi * mz**2 / (inverse_alpha * gf * math.sqrt(2))))
             report.check('param_card.derived_MW', value in (mw, float(f'{mw:e}')), mw, value)
             continue
-        # This verified LO process excludes the NPprop vertices of the auxiliary t1.
-        if sm_top_pair and coord == ('MASS', (9000007,)) and source == 'MT':
-            allowed = (actual['MT'], parameters['MT']['ufo_default'])
-            if value in allowed:
-                report.check('param_card.inactive_top_auxiliary_mass', True, allowed, value)
+        # When NPprop is excluded (uses_prop is False), SMEFTsim auxiliary propagator particles
+        # (z1/w1+/t1/h1) have no active vertices; accept either the active source value or its UFO default.
+        if (inactive_auxiliary and coord[0] in ('MASS', 'DECAY') and len(coord[1]) == 1
+                and coord[1][0] in AUXILIARY_PROPAGATOR_PDGS
+                and isinstance(source, str) and source in actual and source in parameters):
+            candidates = (actual[source], parameters[source]['ufo_default'])
+            if any(value in (c, float(f'{c:e}')) or math.isclose(value, c, rel_tol=2e-6, abs_tol=1e-15) for c in candidates):
+                report.check('param_card.inactive_auxiliary_parameter', True, candidates, value)
                 continue
         # The native writer formats dependent mass and width rows with %e.
         if default is not None and restriction_rows.get(coord, default) == default and value in (default, float(f'{default:e}')):
@@ -240,16 +226,15 @@ def validate_cards(request: CardValidationRequest):
                 report.unknown('param_card.' + name, 'parameter absent', 'Read the evaluated restricted card')
             else:
                 report.check('param_card.' + name, math.isclose(actual[name], value, rel_tol=2e-12, abs_tol=0), value, actual[name])
-        sm_top_pair = (source_verified and not report.errors and 'process_card' not in report.reviews
-                       and prepared.status == 'succeeded'
-                       and request.expected_intent_sha256 == data['intent_sha256']
-                       and not uses_prop and 'reweight_card' not in texts
-                       and matches_sm_top_pair_scope(prepared.data)
-                       and expected.get('MT') == actual.get('MT') == 172.5
-                       and expected.get('ymt') == actual.get('ymt') == 172.5)
+        inactive_auxiliary = (source_verified and not report.errors and 'process_card' not in report.reviews
+                              and prepared.status == 'succeeded'
+                              and model['collection'] == 'official'
+                              and request.expected_intent_sha256 == data['intent_sha256']
+                              and not uses_prop and 'reweight_card' not in texts)
         check_extra_parameter_rows(report, actual_lha, actual, catalog['parameters'], restriction_rows,
                                    Path(local['ufo_path']) if source_verified else None,
-                                   sm_top_pair=sm_top_pair, builtin_sm=source_verified and model['collection'] == 'builtin')
+                                   inactive_auxiliary=inactive_auxiliary,
+                                   builtin_sm=source_verified and model['collection'] == 'builtin')
         # Check the restriction actually imported, never search for or choose a candidate.
         if restriction:
             from nsbi_agent.models.restrictions import parameter_constraints

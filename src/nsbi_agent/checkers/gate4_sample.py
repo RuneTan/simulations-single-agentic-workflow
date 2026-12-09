@@ -77,11 +77,14 @@ def lines(text):
             if line.split('#', 1)[0].strip()]
 
 
-def scan_lhe(stream):
-    """Stream LHE initialization and event records, checking structure and collecting weight summaries."""
+def scan_lhe(stream, *, eft_cutoff_GeV=None):
+    """Stream LHE initialization and event records, checking structure, weights, and partonic sqrt(s_hat)."""
     # Stream with ElementTree.iterparse and clear each <event> element immediately after
     # parsing so large samples stay bounded in memory while preserving exact weight sums.
     count, groups, init, declared, nominal, weights = 0, 0, None, [], Weights(), {}
+    shat_min = shat_max = None
+    shat_count = above_cutoff = 0
+    total_abs_weight = above_cutoff_abs_weight = 0.0
     stack = []
     for action, element in ET.iterparse(stream, events=('start', 'end')):
         if action == 'start':
@@ -124,10 +127,14 @@ def scan_lhe(stream):
             header = [numeric(v) for v in rows[0][2:6]]
             if nup <= 0 or len(rows) != nup + 1:
                 raise ValueError(f'Event {count+1}: particle count differs from NUP')
+            incoming = []
             for row in rows[1:]:
                 if len(row) != 13: raise ValueError(f'Event {count+1}: 13 particle fields required')
+                status = int(row[1])
                 for value in row[:6]: int(value)
-                for value in row[6:]: numeric(value)
+                nums = [numeric(value) for value in row[6:]]
+                if status == -1:
+                    incoming.append(nums[:4])  # px, py, pz, E
             event_weights = {}
             for node in element.iter():
                 if tag(node) == 'wgt':
@@ -142,6 +149,22 @@ def scan_lhe(stream):
                         if key in event_weights: raise ValueError('Duplicate compact/explicit weight: ' + key)
                         event_weights[key] = numeric(value)
             nominal.add(header[0])
+            if len(incoming) == 2:
+                px = incoming[0][0] + incoming[1][0]
+                py = incoming[0][1] + incoming[1][1]
+                pz = incoming[0][2] + incoming[1][2]
+                energy = incoming[0][3] + incoming[1][3]
+                s_hat = max(0.0, energy * energy - (px * px + py * py + pz * pz))
+                sqrt_shat = math.sqrt(s_hat)
+                shat_count += 1
+                shat_min = sqrt_shat if shat_min is None else min(shat_min, sqrt_shat)
+                shat_max = sqrt_shat if shat_max is None else max(shat_max, sqrt_shat)
+                if eft_cutoff_GeV is not None:
+                    abs_w = abs(header[0])
+                    total_abs_weight += abs_w
+                    if sqrt_shat > eft_cutoff_GeV:
+                        above_cutoff += 1
+                        above_cutoff_abs_weight += abs_w
             for key, value in event_weights.items(): weights.setdefault(key, Weights()).add(value)
             count += 1
             stack[-2].remove(element)
@@ -153,8 +176,27 @@ def scan_lhe(stream):
             element.clear()
         stack.pop()
     if init is None: raise ValueError('LHE init block required')
-    return {'events': count, 'event_groups': groups, 'nominal': nominal.result(), 'weights': {k:v.result() for k,v in weights.items()},
-            'declared_weight_ids': declared, 'init': init}
+    result = {'events': count, 'event_groups': groups, 'nominal': nominal.result(),
+              'weights': {k: v.result() for k, v in weights.items()},
+              'declared_weight_ids': declared, 'init': init}
+    if shat_count:
+        result['partonic_shat_GeV'] = {'count': shat_count, 'min': shat_min, 'max': shat_max}
+        if eft_cutoff_GeV is not None:
+            result['eft_validity'] = {
+                'cutoff_GeV': float(eft_cutoff_GeV),
+                'above_cutoff_events': above_cutoff,
+                'above_cutoff_fraction': above_cutoff / shat_count,
+                'above_cutoff_abs_weight_fraction': (
+                    above_cutoff_abs_weight / total_abs_weight if total_abs_weight > 0 else 0.0
+                ),
+                'max_sqrt_shat_GeV': shat_max,
+                'note': (
+                    'Partonic sqrt(s_hat) > Lambda monitor; for s-channel EFT processes a nonzero fraction '
+                    'indicates potential dim-6 truncation breakdown, whereas t-channel processes should be '
+                    'assessed against momentum transfer sqrt(-t).'
+                ),
+            }
+    return result
 
 
 def check_sample(request: SampleRequest):
@@ -172,7 +214,7 @@ def check_sample(request: SampleRequest):
             try:
                 source = gzip.GzipFile(fileobj=reader, mode='rb') if path.suffix.lower() == '.gz' else nullcontext(reader)
                 with source as stream:
-                    stats = scan_lhe(stream)
+                    stats = scan_lhe(stream, eft_cutoff_GeV=request.eft_cutoff_GeV)
             finally:
                 while reader.read(1024 * 1024): pass
                 record['sha256'] = reader.digest.hexdigest()

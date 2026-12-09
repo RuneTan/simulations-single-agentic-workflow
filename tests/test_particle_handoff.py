@@ -213,3 +213,78 @@ def test_particle_renderer_preserves_long_labels_and_writes_json(tmp_path, monke
     particle_analysis.render_selector(config, selector)
     assert json.loads((tmp_path/'analysis.json').read_text())['observable'] == observable
     assert (tmp_path/'plot.png').stat().st_size > 0
+
+
+def test_particle_jets_exclude_prompt_ew_and_dressed_skips_higgs_photons():
+    from types import SimpleNamespace
+    import fastjet
+    from nsbi_agent.optional.particle_analysis import ParticleEvent
+
+    def mk(i, pid, status, p4, parents=()):
+        p = SimpleNamespace(id=i, pid=pid, status=status, momentum=SimpleNamespace(px=p4[0], py=p4[1], pz=p4[2], e=p4[3]), parents=list(parents), children=[])
+        for par in parents:
+            par.children.append(p)
+        return p
+
+    higgs = mk(1, 25, 22, (0, 0, 0, 125))
+    h_gamma = mk(2, 22, 1, (50, 0, 0, 50), [higgs])
+    fsr_gamma = mk(3, 22, 1, (5, 0.1, 0, 5.001))
+    prompt_mu = mk(4, 13, 1, (50, 0, 0, 50))
+    hadron_pi = mk(5, 211, 1, (0, 40, 0, 40.0002))
+
+    ev = object.__new__(ParticleEvent)
+    ev.particles = [higgs, h_gamma, fsr_gamma, prompt_mu, hadron_pi]
+    ev.stable = [h_gamma, fsr_gamma, prompt_mu, hadron_pi]
+    ev.prompt = lambda p: p.id in {2, 3, 4}
+    ev.vector = lambda p: fastjet.PseudoJet(p.momentum.px, p.momentum.py, p.momentum.pz, p.momentum.e)
+
+    dressed = ev.dressed(radius=0.1)
+    assert len(dressed) == 1
+    # Direct Higgs photon (50 GeV) is excluded from dressing; only the 5 GeV FSR photon dresses the muon.
+    assert abs(dressed[0][1].pt() - 55.0) < 0.2
+
+    jets_clean = ev.jets(0.4, min_pt=20.0)
+    assert len(jets_clean) == 1
+    assert abs(jets_clean[0][0].pt() - 40.0) < 0.1
+
+    jets_raw = ev.jets(0.4, min_pt=20.0, exclude_prompt_ew=False)
+    assert len(jets_raw) == 2
+
+
+def test_gate4_reports_partonic_shat_and_eft_validity(tmp_path):
+    from nsbi_agent.checkers.contracts import SampleRequest
+    from nsbi_agent.checkers.gate4_sample import check_sample
+
+    lhe = tmp_path / 'sample.lhe'
+    lhe.write_text(
+        '<LesHouchesEvents version="3.0">\n'
+        '<init>\n'
+        '2212 2212 6500 6500 0 0 247000 247000 -4 1\n'
+        '1.0 0.01 1.0 1\n'
+        '</init>\n'
+        '<event>\n'
+        '4 1 1.0 100.0 0.007 0.118\n'
+        '2 -1 0 0 501 0 0.0 0.0 500.0 500.0 0.0 0.0 1.0\n'
+        '-2 -1 0 0 0 501 0.0 0.0 -500.0 500.0 0.0 0.0 -1.0\n'
+        '11 1 1 2 0 0 300.0 0.0 400.0 500.0 0.0 0.0 1.0\n'
+        '-11 1 1 2 0 0 -300.0 0.0 -400.0 500.0 0.0 0.0 -1.0\n'
+        '</event>\n'
+        '<event>\n'
+        '4 1 3.0 100.0 0.007 0.118\n'
+        '2 -1 0 0 501 0 0.0 0.0 1500.0 1500.0 0.0 0.0 1.0\n'
+        '-2 -1 0 0 0 501 0.0 0.0 -1500.0 1500.0 0.0 0.0 -1.0\n'
+        '11 1 1 2 0 0 900.0 0.0 1200.0 1500.0 0.0 0.0 1.0\n'
+        '-11 1 1 2 0 0 -900.0 0.0 -1200.0 1500.0 0.0 0.0 -1.0\n'
+        '</event>\n'
+        '</LesHouchesEvents>\n',
+        encoding='utf-8',
+    )
+    res = check_sample(SampleRequest(event_file=str(lhe), expected_events=2, eft_cutoff_GeV=2000.0))
+    assert res.status == 'succeeded'
+    assert res.data['partonic_shat_GeV']['min'] == 1000.0
+    assert res.data['partonic_shat_GeV']['max'] == 3000.0
+    ev = res.data['eft_validity']
+    assert ev['above_cutoff_events'] == 1
+    assert ev['above_cutoff_fraction'] == 0.5
+    assert ev['above_cutoff_abs_weight_fraction'] == 0.75
+

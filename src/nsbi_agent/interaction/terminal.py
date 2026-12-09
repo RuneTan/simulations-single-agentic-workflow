@@ -13,7 +13,7 @@ from nsbi_agent.workflow import runner
 # Ordered interactively with the most common SMEFTsim flavour and EW schemes first.
 INTERACTIVE_FLAVOURS = ('U35', 'MFV', 'top', 'topU3l', 'general')
 INTERACTIVE_EW_SCHEMES = ('MwScheme', 'alphaScheme')
-DEFAULT_SM_RESTRICTIONS = ('no_b_mass', 'default', 'zeromass_ckm', 'full')
+DEFAULT_SM_RESTRICTIONS = ('default', 'no_b_mass', 'zeromass_ckm', 'full')
 DEFAULT_SMEFT_RESTRICTIONS = ('massless', 'SMlimit_massless', 'full')
 
 HELP = (

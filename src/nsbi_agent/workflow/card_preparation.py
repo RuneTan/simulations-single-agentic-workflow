@@ -280,7 +280,7 @@ def prepare_confirmed(request, attempt, *, hard_survey=0):
             or sim.get('stage', 'parton') not in ('parton', 'particle') or sim.get('reweighting')
             or (simulation_model_query(model).collection == 'tutorial' and model.get('restriction') not in ('full', 'default'))
             or eft.get('coefficient_policy', 'zero_then_set') != 'zero_then_set'
-            or eft.get('width_policy', 'fixed_ufo_defaults') != 'fixed_ufo_defaults'
+            or eft.get('width_policy', 'fixed_ufo_defaults') not in ('fixed_ufo_defaults', 'explicit_overrides')
             or eft.get('varying_coefficients') or eft.keys() - {
                 'contribution', 'prediction', 'cutoff_GeV', 'width_policy', 'coefficients', 'coefficient_policy',
                 'varying_coefficients', 'sm_higgs_loop_vertices', 'propagator_corrections'}):

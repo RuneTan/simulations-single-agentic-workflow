@@ -89,6 +89,7 @@ class SampleRequest(StrictModel):
     required_weight_ids: list[Text] = Field(default_factory=list)
     run_exit_code: int | None = None
     log_file: FilePath | None = None
+    eft_cutoff_GeV: float | int | None = Field(default=None, gt=0)
 
 
 class EvidenceRef(StrictModel):

@@ -86,6 +86,8 @@ class DeliveryStages:
                                else 'init_cross_section_pb'): [
                                   row.get('reported_cross_section_pb')
                                   for row in (sample_data.get('init') or {}).get('processes') or []]}
+            if sample_data.get('eft_validity'):
+                sample_reading['eft_validity'] = sample_data['eft_validity']
         process = simulation.get('process')
         return {
             'sample_label': ' / '.join(sample_label(channel) for channel in process_channels(process)),
@@ -188,6 +190,20 @@ class DeliveryStages:
                 'hepmc_sha256': digest,
                 'init_processes': processes,
             }
+            eft_cfg = request['simulation'].get('eft') or {}
+            has_nonzero_eft = any(bool(v) for v in (eft_cfg.get('coefficients') or {}).values())
+            has_forced_decay = any(
+                ':onMode' in cmd or ':onIfMatch' in cmd or ':onIfAny' in cmd or ':onIfAll' in cmd
+                for cmd in (config.get('shower_decays') or [])
+            )
+            if has_nonzero_eft and has_forced_decay:
+                table['conditional_decay_notice'] = (
+                    'Forced Pythia shower decays yield a conditional cross section and do not include '
+                    'EFT modifications to the decay branching ratio (e.g. tree-level dim-6 contributions to H -> gamma gamma); '
+                    'apply EFT branching-ratio corrections downstream when performing global EFT fits.'
+                )
+            if configuration.get('sample_reading', {}).get('eft_validity'):
+                table['eft_validity'] = configuration['sample_reading']['eft_validity']
             check_analysis_table(table)
             table_path = self.store.write_json('analysis/analysis.json', table)
             summary = directory / 'summary.md'
@@ -362,4 +378,13 @@ def write_readout(path, table, config, processes):
     for row in processes:
         lines.append(f"{quantity} (LHE init, process {row['process_id']}): "
                      f"{row[value]:.9g} ± {row[error]:.9g} {unit} (generator integration error)")
+    if table.get('eft_validity'):
+        ev = table['eft_validity']
+        lines.append(
+            f"EFT validity monitor (Lambda = {ev['cutoff_GeV']:.6g} GeV): "
+            f"{ev['above_cutoff_events']} events ({ev['above_cutoff_fraction']:.2%}) have partonic sqrt(s_hat) > Lambda "
+            f"(max {ev['max_sqrt_shat_GeV']:.6g} GeV; {ev['note']})"
+        )
+    if table.get('conditional_decay_notice'):
+        lines.append(f"Physics notice: {table['conditional_decay_notice']}")
     path.write_text('\n\n'.join(lines) + '\n', encoding='utf-8')

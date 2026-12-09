@@ -547,9 +547,10 @@ def validate_spec(request: IntentRequest):
         report.check('eft.cutoff_GeV', number(cutoff) and cutoff > 0, 'positive finite EFT scale [GeV]', cutoff)
     if 'coefficient_policy' in eft and eft['coefficient_policy'] != 'zero_then_set':
         report.unknown('eft.coefficient_policy', eft['coefficient_policy'])
-    for name in ('width_policy', 'sm_higgs_loop_vertices'):
-        if name in eft and eft[name] != {'width_policy': 'fixed_ufo_defaults', 'sm_higgs_loop_vertices': 'excluded'}[name]:
-            report.unknown('eft.' + name, eft[name])
+    if 'width_policy' in eft and eft['width_policy'] not in ('fixed_ufo_defaults', 'explicit_overrides'):
+        report.unknown('eft.width_policy', eft['width_policy'])
+    if 'sm_higgs_loop_vertices' in eft and eft['sm_higgs_loop_vertices'] != 'excluded':
+        report.unknown('eft.sm_higgs_loop_vertices', eft['sm_higgs_loop_vertices'])
     if eft.get('width_policy') == 'fixed_ufo_defaults':
         for name, value in sm.items():
             row = catalog['parameters'][name]

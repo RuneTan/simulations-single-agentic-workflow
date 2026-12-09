@@ -143,7 +143,7 @@ def test_parameter_card_reviews_only_unproven_extra_rows(card_case, row, overrid
     (172.5, 172.76, 172.5, 'sm', 'failed'),
     (172.76, 172.5, 172.76, 'sm', 'failed'),
     (172.5, 172.5, 172.5, 'wrong_channel', 'failed'),
-    (172.5, 172.5, 172.5, 'other_process', 'needs_review'),
+    (172.5, 172.5, 172.5, 'other_process', 'succeeded'),
     (172.5, 172.5, 172.5, 'active_propagator', 'needs_review'),
     (172.5, 172.5, 172.5, 'unconfirmed', 'needs_review'),
 ])

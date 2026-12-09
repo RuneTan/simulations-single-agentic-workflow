@@ -173,13 +173,29 @@ class ParticleEvent:
         return [p for p in self.particles if has_open_heavy_flavour(p.pid, flavour)
                 and not any(has_open_heavy_flavour(c.pid, flavour) for c in p.children)]
 
+    @staticmethod
+    def _direct_higgs_photon(particle):
+        """Return True when a photon originates directly from a Higgs decay (following photon copies)."""
+        seen = {particle.id}
+        stack = list(particle.parents)
+        while stack:
+            parent = stack.pop()
+            if parent.id in seen:
+                continue
+            seen.add(parent.id)
+            if parent.pid == 25:
+                return True
+            if parent.pid == 22:
+                stack.extend(parent.parents)
+        return False
+
     def dressed(self, radius=0.1):
-        """Build dressed lepton four-vectors using nearby prompt photons."""
+        """Build dressed lepton four-vectors using nearby prompt non-Higgs photons."""
         leptons = [p for p in self.stable if abs(p.pid) in (11,13) and self.prompt(p)]
         momenta = [self.vector(p) for p in leptons]
         if leptons:
             for photon in self.stable:
-                if photon.pid != 22 or not self.prompt(photon):
+                if photon.pid != 22 or not self.prompt(photon) or self._direct_higgs_photon(photon):
                     continue
                 v = self.vector(photon)
                 distances = [self.delta_r(v,self.vector(p)) for p in leptons]
@@ -208,12 +224,21 @@ class ParticleEvent:
         import math
         return math.hypot(a.eta()-b.eta(),math.remainder(a.phi()-b.phi(),2*math.pi))
 
-    def jets(self, radius, *, ghosts=(), min_pt=0., max_abs_y=None):
-        """Return eligible (four-vector, tagged barcodes) pairs in descending transverse momentum."""
+    def jets(self, radius, *, ghosts=(), min_pt=0., max_abs_y=None, exclude=(), exclude_prompt_ew=True):
+        """Return eligible (four-vector, tagged barcodes) pairs in descending transverse momentum.
+
+        Follows ATLAS AntiKt4TruthDressedWZJets semantics by default: excludes neutrinos and
+        prompt electrons, muons, and photons before anti-kT clustering.
+        """
         import fastjet
+        excluded = set(exclude)
         inputs = []
         for p in self.stable:
-            if abs(p.pid) not in (12,14,16) and self.vector(p).pt() > 0:
+            if p.id in excluded or abs(p.pid) in (12, 14, 16):
+                continue
+            if exclude_prompt_ew and abs(p.pid) in (11, 13, 22) and self.prompt(p):
+                continue
+            if self.vector(p).pt() > 0:
                 v = fastjet.PseudoJet(self.vector(p))
                 v.set_user_index(0)
                 inputs.append(v)

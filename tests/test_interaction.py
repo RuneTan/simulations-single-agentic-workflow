@@ -1320,7 +1320,7 @@ def test_terminal_model_wizard_builtin_sm_and_mid_session_switch(tmp_path):
         return {'exit_code': 0, 'status': 'completed', 'task_id': Path(path).parent.name,
                 'workspace': str(Path(path).parent)}
 
-    # Startup: 1=Built-in SM, 1=no_b_mass -> task1 -> /model -> 3=Auto-detect -> task2 -> /quit
+    # Startup: 1=Built-in SM, 1=default (massive b) -> task1 -> /model -> 3=Auto-detect -> task2 -> /quit
     entries = ['1', '1', 'Generate Drell-Yan dielectrons', '/model', '3', 'Generate another run', '/quit']
     assert terminal.run_chat(
         tasks_root=tmp_path, input_fn=reader(entries), output_fn=lambda _: None,
@@ -1331,7 +1331,7 @@ def test_terminal_model_wizard_builtin_sm_and_mid_session_switch(tmp_path):
         'simulation.model.collection': 'builtin',
         'simulation.model.model_id': 'sm',
         'simulation.model.version': '2.9.27',
-        'simulation.model.restriction': 'no_b_mass',
+        'simulation.model.restriction': 'default',
     }
     assert captured[1]['parameter_form']['values'] == {}
 

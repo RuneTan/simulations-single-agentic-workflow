@@ -141,9 +141,9 @@ NATIVE_SETTINGS = (
     'When a string or list simulation.process needs custom multiparticles (e.g. q4 or 5-flavour p/j), '
     'put each "define <alias> = <members>" line before the channels and verify every requested flavour '
     '(5-flavour p and j include g u d s c b u~ d~ s~ c~ b~). '
-    'Keep requested restrictions such as sm-no_b_mass, sm-zeromass_ckm and SMEFTsim massless. '
+    'Preserve any explicitly requested model restriction card. '
     'Use production.dynamical_scale_choice for a requested dynamic scale and simulation.shower.dipole_recoil '
-    'for VBS/VBF recoil. Set simulation.generation.cut_decays=false when cuts such as mmjj apply only '
+    'when dipole recoil is requested. Set simulation.generation.cut_decays=false when cuts such as mmjj apply only '
     'to production jets and not to resonance decay products (or true when explicitly requested). '
     'Native cuts include dijet_mass, dilepton_pt, bottom_pt and abs_bottom_rapidity.'
 )
@@ -178,7 +178,7 @@ PLAN_SKELETON = """{
               "ew_input_scheme": <scheme; omit for builtin sm>, "restriction": <restriction, "default", or "full">},
     "sm_inputs": {<SM input overrides; omit or {} if native defaults>},
     "eft": {"cutoff_GeV": <Lambda; omit for builtin sm>, "coefficients": {<name>: <value>},
-            "coefficient_policy": "zero_then_set", "width_policy": "fixed_ufo_defaults",
+            "coefficient_policy": "zero_then_set", "width_policy": <"fixed_ufo_defaults"|"explicit_overrides">,
             "contribution": <sm|interference|dim6_squared|propagator_interference; omit if using prediction>,
             "prediction": <sm_plus_linear|sm_plus_linear_and_dim6_squared; omit if using contribution>,
             "propagator_corrections": <excluded|linearized; omit if absent>,

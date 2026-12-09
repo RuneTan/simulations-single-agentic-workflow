@@ -106,12 +106,16 @@ def run_sample_check(store: TaskStore, state: dict, version: int, *, required_we
     generation = simulation.get('generation', {})
     if required_weight_ids is None:
         required_weight_ids = [point['weight_id'] for point in simulation.get('reweighting', [])]
+    eft = simulation.get('eft') or {}
+    has_nonzero_eft = any(bool(v) for v in (eft.get('coefficients') or {}).values())
+    eft_cutoff = eft.get('cutoff_GeV') if has_nonzero_eft else None
     request = SampleRequest(
         event_file=str(Path(event_file).resolve()),
         expected_events=generation.get('nevents'),
         required_weight_ids=required_weight_ids,
         run_exit_code=job.get('exit_code'),
         log_file=find_job_log(job),
+        eft_cutoff_GeV=eft_cutoff,
     )
     started = time.time()
     result = check_sample(request)
