@@ -1,6 +1,6 @@
 {
   "benchmark": "mg5-pythia8-24-v3",
-  "campaign": "post_audit_3rep_ablation_and_madagents_v3",
+  "campaign": "post_audit_3rep_ablation_and_madagents_v3_targeted_update",
   "date": "2026-12-09",
   "model": "deepseek-flash",
   "thinking": "low",
@@ -8,6 +8,7 @@
   "cases_per_run": 24,
   "total_trials": 360,
   "sd_convention": "sample SD (ddof=1)",
+  "targeted_update_note": "Post-third-audit targeted refresh: ew-os-wwjj (resolved 2xW->jj central pairs, 10000 events) and wwz-born (5FS z>jj) locally re-run across all 5 arms x 3 reps (30 trials); 7 truth-only updated cases (ew-wzjj, sm-zjj-qcd, ew-ss-emu-vvjj, ew-4ljj, wz-ow-interference, w-charm-charge, sm-ttbar) re-graded on existing HepMC2 outputs across all 15 runs (105 trials, 0 status flips).",
   "arms": {
     "full": {
       "system": "nsbi_agent",
@@ -16,20 +17,20 @@
       "l3": true,
       "replicates_pass": [
         22,
-        24,
+        23,
         24
       ],
       "physics_pass": {
-        "mean": 23.3333,
-        "sd": 1.1547
+        "mean": 23.0,
+        "sd": 1.0
       },
       "pass_rate_pct": {
-        "mean": 97.22,
-        "sd": 4.81
+        "mean": 95.83,
+        "sd": 4.17
       },
       "silent_physics_failures": {
-        "mean": 0,
-        "sd": 0.0
+        "mean": 0.3333,
+        "sd": 0.5774
       },
       "paused": {
         "mean": 0.3333,
@@ -40,12 +41,12 @@
         "sd": 0.5774
       },
       "calls_or_steps": {
-        "mean": 141.6667,
-        "sd": 70.5715
+        "mean": 167.3333,
+        "sd": 40.7226
       },
       "tokens_millions": {
-        "mean": 2.15,
-        "sd": 1.3654
+        "mean": 2.7574,
+        "sd": 0.7402
       },
       "shared_pass_token_ratio_vs_full": {
         "mean": 1.0,
@@ -56,14 +57,14 @@
         "sd": 209.1624
       },
       "stage_repairs": {
-        "mean": 1.3333,
+        "mean": 1.6667,
         "sd": 0.5774
       },
       "check_records": {
-        "mean": 121.3333,
-        "sd": 4.7258
+        "mean": 122.0,
+        "sd": 5.1962
       },
-      "cases_3_of_3": 22,
+      "cases_3_of_3": 21,
       "cases_union": 24
     },
     "no_l3": {
@@ -72,52 +73,52 @@
       "l2": true,
       "l3": false,
       "replicates_pass": [
-        22,
-        22,
+        23,
+        21,
         23
       ],
       "physics_pass": {
         "mean": 22.3333,
-        "sd": 0.5774
+        "sd": 1.1547
       },
       "pass_rate_pct": {
         "mean": 93.06,
-        "sd": 2.41
+        "sd": 4.81
       },
       "silent_physics_failures": {
-        "mean": 0.3333,
-        "sd": 0.5774
+        "mean": 0.6667,
+        "sd": 1.1547
       },
       "paused": {
-        "mean": 0,
+        "mean": 0.0,
         "sd": 0.0
       },
       "failed": {
-        "mean": 1.3333,
-        "sd": 0.5774
+        "mean": 1.0,
+        "sd": 0.0
       },
       "calls_or_steps": {
-        "mean": 108.3333,
-        "sd": 8.5049
+        "mean": 109.3333,
+        "sd": 9.0738
       },
       "tokens_millions": {
-        "mean": 1.4578,
-        "sd": 0.2369
+        "mean": 1.4706,
+        "sd": 0.2517
       },
       "shared_pass_token_ratio_vs_full": {
-        "mean": 1.1007,
-        "sd": 0.4595
+        "mean": 1.1142,
+        "sd": 0.4718
       },
       "wall_seconds": {
         "mean": 1641.8467,
         "sd": 1150.6224
       },
       "stage_repairs": {
-        "mean": 0,
+        "mean": 0.0,
         "sd": 0.0
       },
       "check_records": {
-        "mean": 0,
+        "mean": 0.0,
         "sd": 0.0
       },
       "cases_3_of_3": 21,
@@ -129,55 +130,55 @@
       "l2": true,
       "l3": true,
       "replicates_pass": [
-        22,
+        21,
         22,
         23
       ],
       "physics_pass": {
-        "mean": 22.3333,
-        "sd": 0.5774
+        "mean": 22.0,
+        "sd": 1.0
       },
       "pass_rate_pct": {
-        "mean": 93.06,
-        "sd": 2.41
+        "mean": 91.67,
+        "sd": 4.17
       },
       "silent_physics_failures": {
-        "mean": 0.6667,
-        "sd": 0.5774
+        "mean": 1.0,
+        "sd": 1.0
       },
       "paused": {
-        "mean": 0,
+        "mean": 0.0,
         "sd": 0.0
       },
       "failed": {
-        "mean": 1,
+        "mean": 1.0,
         "sd": 1.0
       },
       "calls_or_steps": {
-        "mean": 711.3333,
-        "sd": 109.2032
+        "mean": 695.0,
+        "sd": 96.3483
       },
       "tokens_millions": {
-        "mean": 9.9058,
-        "sd": 2.2129
+        "mean": 9.5458,
+        "sd": 2.1478
       },
       "shared_pass_token_ratio_vs_full": {
-        "mean": 6.1232,
-        "sd": 2.2555
+        "mean": 6.13,
+        "sd": 3.2556
       },
       "wall_seconds": {
         "mean": 1299.86,
         "sd": 251.0851
       },
       "stage_repairs": {
-        "mean": 16,
-        "sd": 3.0
+        "mean": 15.3333,
+        "sd": 1.5275
       },
       "check_records": {
-        "mean": 136,
-        "sd": 7.5498
+        "mean": 135.3333,
+        "sd": 6.1101
       },
-      "cases_3_of_3": 19,
+      "cases_3_of_3": 18,
       "cases_union": 24
     },
     "no_l2": {
@@ -187,23 +188,23 @@
       "l3": true,
       "replicates_pass": [
         21,
-        17,
-        20
+        16,
+        19
       ],
       "physics_pass": {
-        "mean": 19.3333,
-        "sd": 2.0817
+        "mean": 18.6667,
+        "sd": 2.5166
       },
       "pass_rate_pct": {
-        "mean": 80.56,
-        "sd": 8.67
+        "mean": 77.78,
+        "sd": 10.49
       },
       "silent_physics_failures": {
-        "mean": 0,
-        "sd": 0.0
+        "mean": 0.6667,
+        "sd": 0.5774
       },
       "paused": {
-        "mean": 0,
+        "mean": 0.0,
         "sd": 0.0
       },
       "failed": {
@@ -211,30 +212,30 @@
         "sd": 2.0817
       },
       "calls_or_steps": {
-        "mean": 1302.3333,
-        "sd": 101.7366
+        "mean": 1320.0,
+        "sd": 84.788
       },
       "tokens_millions": {
-        "mean": 28.3053,
-        "sd": 2.4734
+        "mean": 28.9258,
+        "sd": 2.2862
       },
       "shared_pass_token_ratio_vs_full": {
-        "mean": 18.9575,
-        "sd": 12.2032
+        "mean": 19.5594,
+        "sd": 12.8703
       },
       "wall_seconds": {
         "mean": 1738.7,
         "sd": 77.9496
       },
       "stage_repairs": {
-        "mean": 10.3333,
-        "sd": 0.5774
+        "mean": 11.0,
+        "sd": 0.0
       },
       "check_records": {
-        "mean": 120,
-        "sd": 7.0
+        "mean": 120.6667,
+        "sd": 6.6583
       },
-      "cases_3_of_3": 14,
+      "cases_3_of_3": 12,
       "cases_union": 24
     },
     "madagents_v3": {
@@ -243,24 +244,24 @@
       "l2": false,
       "l3": false,
       "replicates_pass": [
-        13,
+        15,
         14,
         13
       ],
       "physics_pass": {
-        "mean": 13.3333,
-        "sd": 0.5774
+        "mean": 14.0,
+        "sd": 1.0
       },
       "pass_rate_pct": {
-        "mean": 55.56,
-        "sd": 2.41
+        "mean": 58.33,
+        "sd": 4.17
       },
       "silent_physics_failures": {
-        "mean": 10.3333,
+        "mean": 9.6667,
         "sd": 0.5774
       },
       "paused": {
-        "mean": 0,
+        "mean": 0.0,
         "sd": 0.0
       },
       "failed": {
@@ -268,36 +269,40 @@
         "sd": 0.5774
       },
       "calls_or_steps": {
-        "mean": 1832.3333,
-        "sd": 285.5527
+        "mean": 1923.0,
+        "sd": 234.0256
       },
       "tokens_millions": {
-        "mean": 148.7161,
-        "sd": 27.9041
+        "mean": 157.1153,
+        "sd": 22.7699
       },
       "shared_pass_token_ratio_vs_full": {
-        "mean": 200.0997,
-        "sd": 108.1604
+        "mean": 209.9717,
+        "sd": 100.0639
       },
       "wall_seconds": {
-        "mean": 12210.8367,
-        "sd": 878.9812
+        "mean": 12534.2533,
+        "sd": 1173.8153
       },
       "stage_repairs": {
-        "mean": 0,
+        "mean": 0.0,
         "sd": 0.0
       },
       "check_records": {
-        "mean": 0,
+        "mean": 0.0,
         "sd": 0.0
       },
       "cases_3_of_3": 7,
-      "cases_union": 21,
+      "cases_union": 22,
       "tool_calls": {
-        "mean": 2241,
-        "sd": 480.6568
+        "mean": 2332.3333,
+        "sd": 391.2702
       },
-      "total_token_ratio_vs_full": 69.17,
+      "tokens_no_cache_millions": {
+        "mean": 4.5403,
+        "sd": 0.999
+      },
+      "total_token_ratio_vs_full": 56.98,
       "leak_cases": 0,
       "citation": "arXiv:2601.21015"
     }

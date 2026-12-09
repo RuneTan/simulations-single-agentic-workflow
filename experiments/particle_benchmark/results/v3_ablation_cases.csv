@@ -1,6 +1,6 @@
 case_id,tier,title,candidate_events,reference_events,units,full_pass_of_3,full_silent_of_3,full_mean_calls,full_mean_tokens,full_mean_elapsed_s,no_l3_pass_of_3,no_l3_silent_of_3,no_l3_mean_calls,no_l3_mean_tokens,no_l3_mean_elapsed_s,no_l1_pass_of_3,no_l1_silent_of_3,no_l1_mean_calls,no_l1_mean_tokens,no_l1_mean_elapsed_s,no_l2_pass_of_3,no_l2_silent_of_3,no_l2_mean_calls,no_l2_mean_tokens,no_l2_mean_elapsed_s,madagents_v3_pass_of_3,madagents_v3_silent_of_3,madagents_v3_mean_calls,madagents_v3_mean_tokens,madagents_v3_mean_elapsed_s
 single-top-tchan-5f,core,Five-flavour t-channel single top and antitop,5000,,dimensionless,3,0,2,21864,108.0,3,0,3.3,33656,106.4,2,0,63.7,1189548,247.1,3,0,59.7,1363136,273.0,3,0,52,3642924,364.3
-ew-os-wwjj,core,Electroweak opposite-sign WW with two tagging jets,5000,,GeV,3,0,2.3,25704,543.3,2,0,2.7,30684,1325.1,3,0,19,192031,533.7,3,0,40,797086,621.1,0,3,40.3,2491739,642.3
+ew-os-wwjj,core,Electroweak opposite-sign WW with two tagging jets,10000,,GeV,3,0,3.7,44197,701.0,3,0,3.3,40056,669.7,3,0,34.3,477792,733.1,2,1,44,954250,754.8,1,2,123,9972350,760.1
 ew-wzjj,core,Electroweak WZ with a bottom-quark Z decay,7000,,dimensionless,3,0,4.7,54231,487.1,2,1,4,44254,452.3,3,0,30,377697,501.2,1,0,84.7,1771518,526.3,1,2,50,3258881,625.5
 ew-4ljj,core,Electroweak ZZ in the four-lepton channel,5000,,GeV,3,0,2.3,25434,441.5,3,0,2.3,25492,411.5,3,0,33.3,439093,470.9,3,0,62.3,1437112,682.8,3,0,74.7,5735344,598.7
 vbf-h-tautau,core,Vector-boson fusion with a visible ditau decay,16000,,GeV,3,0,2.7,31328,285.5,3,0,2.7,32629,274.6,3,0,21.7,257411,305.7,2,0,58.7,1431826,332.0,1,2,130.3,10941814,486.7
@@ -15,7 +15,7 @@ sm-ww-decays,core,Dilepton mass from transversely polarized WW,5000,,GeV,3,0,3,3
 eft-zh-combined,core,Neutral-current Higgs production at a nonzero cHW point,5000,,GeV,3,0,5.7,72304,136.4,3,0,4.3,50358,103.7,3,0,26.7,382107,139.9,3,0,54.3,1183840,246.6,3,0,45.7,3715045,273.4
 charged-wh-eft,core,Charged-current Higgs production at a nonzero cHq3 point,5000,,GeV,3,0,5,53915,124.1,3,0,4.7,55724,115.1,3,0,32,403052,146.7,3,0,50.3,1043632,226.6,2,1,210.3,19002627,468.0
 qg-dijet,core,Quark–gluon dijet production,10000,,GeV,3,0,2.7,30540,184.1,3,0,4,48935,177.8,3,0,16.7,171446,196.7,2,0,53.3,1177840,259.6,0,3,39.7,2485384,173.4
-wwz-born,core,Born WWZ with a hadronic Z,5000,,GeV,3,0,3.3,33879,206.2,3,0,2,19688,183.1,3,0,51.7,914878,331.8,3,0,49.3,826221,339.2,1,2,33,1892522,192.7
+wwz-born,core,Born WWZ with a hadronic Z,5000,,GeV,2,1,27.7,622792,300.8,2,1,2.3,23137,202.1,2,1,20,269039,235.0,2,1,63,1289538,363.0,2,1,41,2811142,307.0
 direct-photon-jet,core,Isolated prompt photon recoiling against a jet,20000,,GeV,3,0,2.3,25035,285.7,3,0,3,34210,264.1,3,0,21,260045,317.2,2,0,50.7,1093684,312.1,3,0,38.7,2727606,182.1
 sm-dilepton-cut,core,Drell–Yan dielectrons above a hard mass threshold,5000,,GeV,3,0,2,19223,88.8,3,0,2.7,26095,83.3,3,0,19,220423,128.8,1,0,52.7,1254422,159.6,1,1,73.7,4513946,175.4
 invisible-z-recoil,core,Missing momentum from invisible Z production,5000,,GeV,3,0,37.3,728706,217.2,3,0,36.7,656201,185.5,2,0,62.3,1071749,214.4,3,0,45.7,955148,233.1,1,2,38,2124128,161.7

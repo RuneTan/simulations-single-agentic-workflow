@@ -21,7 +21,7 @@ Input: `{simulation, production?, analysis?, ...}`. A process-only request uses 
 | simulation.model | collection, model_id, version, basis, flavour_scheme, ew_input_scheme, restriction |
 | Model premises | Warsaw; general/U35/MFV/top/topU3l; MwScheme/alphaScheme; version 3.0.2 |
 | model.restriction | Actual additional card name or full; chosen by the Agent and compared in card checks |
-| simulation.sm_inputs | Exact independent SM name→finite value; masses/Yukawas/widths GeV, Gf GeV^-2, others dimensionless |
+| simulation.sm_inputs | Exact independent SM name→finite value (or `"Auto"` for `DECAY` widths under `width_policy="auto"`); masses/Yukawas/widths GeV, Gf GeV^-2, others dimensionless |
 | eft.cutoff_GeV | Positive Λ, default model value; separate from μR/μF |
 | eft.coefficients | Wilson name→dimensionless value; independent zero_then_set per point |
 | eft.contribution | sm/interference/dim6_squared/propagator_interference |
@@ -29,7 +29,7 @@ Input: `{simulation, production?, analysis?, ...}`. A process-only request uses 
 | eft.propagator_corrections | excluded/linearized for combined predictions |
 | eft.coefficient_policy | zero_then_set |
 | eft.varying_coefficients | Independently varied Wilson names |
-| eft.width_policy/sm_higgs_loop_vertices | `fixed_ufo_defaults` or `explicit_overrides` (explicit `DECAY` width overrides via `simulation.sm_inputs`) / `excluded` |
+| eft.width_policy/sm_higgs_loop_vertices | `fixed_ufo_defaults`, `explicit_overrides` (explicit `DECAY` width overrides via `simulation.sm_inputs`), or `auto` (`DECAY <pdg> Auto` resolved by MG5 at runtime) / `excluded` |
 | generation.nevents/seed | Positive baseline event count/random seed |
 | generation.beam_energies_GeV/beam_types | Two positive energies; two MG lpp integers, 0 fixed-energy particle beam, +1 proton beam and −1 antiproton beam |
 | generation.pdf | {label,set_id}; nonempty label and nonnegative integer set_id; null allowed for decay. The validator checks explicit incoming species and resolvable aliases against the selected beam and known bundled PDF support. Unresolved distributions can require review. |
@@ -75,7 +75,8 @@ EFT orders use ordered-pair comparison; fixed μF uses effective per-beam flags.
 | required_weight_ids | Weight IDs required for the task |
 | run_exit_code | Optional integer, compared with zero |
 | log_file | Optional absolute path; includes the last twelve lines |
-| eft_cutoff_GeV | Optional positive EFT cutoff $\Lambda$ [GeV]; enables `eft_validity` reporting of events and $|w|$ fraction with partonic $\sqrt{\hat{s}} > \Lambda$ |
+| eft_cutoff_GeV | Optional positive EFT cutoff $\Lambda$ [GeV]; enables `eft_validity` reporting of events and $|w|$ fraction with partonic $\sqrt{\hat{s}} > \Lambda$ and $t$-channel $\sqrt{-t} > \Lambda$ |
+| eft_validity_max_abs_weight_fraction | Optional fraction in $[0,1]$ (default `0.01`, `null` disables alert); raises `needs_review` (`sample.eft_validity`) if the effective above-cutoff $|w|$ fraction exceeds this threshold |
 
 nominal is XWGTUP. weights follows wgt IDs or compact weights paired with initrwgt IDs. count/sumw/sumw2 are entries, weight sum and sum of squares; negative/zero count signs. Declared, observed and required IDs are checked for event coverage. Cross sections are separate init-reported values in pb; weight statistics follow stored conventions. events counts formal event records and event_groups counts groups; init includes pdf_group_ids/pdf_set_ids. Statistics and the raw-file hash share one read.
 
