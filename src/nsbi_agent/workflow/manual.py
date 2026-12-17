@@ -8,6 +8,7 @@ import re
 
 from nsbi_agent.checkers.gate3_card_rules import CUT_FIELDS
 from nsbi_agent.workflow.parameters import FIELDS
+from nsbi_agent.workflow.shower import TUNE
 from nsbi_agent.workflow.state import PROJECT_ROOT
 
 
@@ -59,6 +60,16 @@ def entries():
     for observable, (lower, upper) in CUT_FIELDS.items():
         yield ("workflow", observable, "checkers/gate3_card_rules.py CUT_FIELDS",
                f"simulation.generation.cuts observable {observable}: minimum uses {lower}; maximum uses {upper}.")
+    yield ("workflow", "Pythia driver defaults (ATLAS A14 NNPDF23LO tune)", "workflow/shower.py TUNE",
+           "The Pythia 8 shower driver automatically prepends the standalone ATLAS A14 NNPDF23LO tune ("
+           + "; ".join(TUNE)
+           + "), PartonLevel:ISR/FSR/MPI = on, HadronLevel:all/Hadronize/Decay = on, "
+           "JetMatching:merge/setMad = off, SysCalc:fullCutVariation = off, and Check:epTolErr = 1e-4. "
+           "Omit these built-in lines from simulation.shower.decays when the request matches the driver defaults; "
+           "put only additional per-case decay or physics overrides in simulation.shower.decays. "
+           "Driver-managed namespaces (Tune, JetMatching, Merging, Random, Main, Init, Next, Stat, HEPMCoutput, "
+           "LHEFInputs) and keys (Beams:LHEF, Beams:frameType, Beams:idA, Beams:idB, Check:epTolErr, Check:event) "
+           "are not overridable; if a request requires a conflicting non-default setting, report the limitation.")
     docs = (PROJECT_ROOT / "docs/ParaList.md").read_text(encoding="utf-8").splitlines()
     section = ""
     for line_no, line in enumerate(docs, 1):

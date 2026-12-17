@@ -115,7 +115,7 @@ def test_me_frame_all_final_state_resolves_with_define_prefix():
         'production.me_frame': 'all_final_state',
         'simulation.generation.beam_types': [1, 1],
         'simulation.generation.beam_energies_GeV': [6500, 6500],
-        'simulation.generation.pdf': {'label': 'nn23lo1', 'set_id': 230000},
+        'simulation.generation.pdf': {'label': 'nn23lo1', 'set_id': 247000},
         'simulation.generation.nevents': 5000,
         'simulation.generation.seed': 477788,
         'simulation.generation.cuts': [],

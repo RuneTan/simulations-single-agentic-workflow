@@ -288,7 +288,7 @@ class TaskController(PlanStages, CardStages, RunStages, DeliveryStages):
                                      'awaiting_user': 'awaiting_user'})
         graph.add_conditional_edges('dispositions', _route,
                                     {**_routes('launch', 'prepare_cards', 'plan_resolve',
-                                               'analyze_deliver', 'shower', 'done', 'failed'),
+                                               'dispositions', 'analyze_deliver', 'shower', 'done', 'failed'),
                                      'awaiting_user': 'awaiting_user'})
         graph.add_conditional_edges('launch', _route,
                                     _routes('await_job', 'prepare_cards', 'check_cards', 'awaiting_user', 'failed'))

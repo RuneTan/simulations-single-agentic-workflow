@@ -282,7 +282,7 @@ def test_user_decisions_resume_dispositions_without_model(tmp_path):
     state = {'task_id': 'probe', 'pending_review': record,
              'disposition_return': 'launch', 'dispositions': [],
              'dispositioned': [], 'user_questions': [{'topic': 'param_card'}],
-             'user_decisions': {'param_card': 'Keep the native width convention.'}}
+             'user_decisions': {'param_card': '/accept Keep the native width convention.'}}
     updates = controller.node_dispositions(state)
     assert updates['stage'] == 'launch'
     assert updates['pending_review'] is None
@@ -484,7 +484,8 @@ def test_confirmed_process_and_measured_pair_are_independent(tmp_path):
 
 def test_legacy_analysis_defaults_do_not_assign_electrons_to_other_pairs():
     from nsbi_agent.optional.analysis_template import mass_settings
-    assert mass_settings({})['pair_pdg_ids'] == [11, -11]
+    assert mass_settings({})['pair_pdg_ids'] is None
+    assert mass_settings({'observable': 'm_ee'})['pair_pdg_ids'] == [11, -11]
     assert mass_settings({'observable': 'm_bb'})['pair_pdg_ids'] is None
     assert mass_settings({'pair_pdg_ids': [13, -15]})['range_GeV'] is None
 

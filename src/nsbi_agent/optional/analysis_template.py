@@ -33,19 +33,19 @@ from pathlib import Path
 
 
 def mass_observable(name):
-    """Accept a mass expression or a descriptive invariant-mass label."""
+    """Accept a mass expression or a descriptive bare invariant-mass label."""
     particle = r'(?:mu|tau|nu|gamma|[eℓlμτjbctudsγawzhg])(?:bar|[+~-])?'
     pair = rf'(?:pair|{particle}\s*{particle})'
     return isinstance(name, str) and bool(re.fullmatch(
         rf'm(?:ass|({particle})\1(?:bar)?|_{pair}|\s*\({pair}\)|_?\{{{pair}\}})?'
-        r'|(?:dressed[\s_-]+)?(?:(?:pair|dilepton|dijet)[\s_-]+)?(?:invariant[\s_-]+)?mass',
+        r'|(?:(?:pair|dilepton|dijet)[\s_-]+)?(?:invariant[\s_-]+)?mass',
         name.strip(), re.I))
 
 
 def mass_settings(analysis):
     observable = analysis.get('observable')
     pair = analysis.get('pair_pdg_ids')
-    if pair is None and (observable is None or isinstance(observable, str) and observable.casefold() in ('m_ee', 'mee')):
+    if pair is None and isinstance(observable, str) and observable.casefold() in ('m_ee', 'mee'):
         pair = [11, -11]
     electrons = pair in ([11, -11], [-11, 11])
     return {'pair_pdg_ids': pair, 'observable': observable or ('m_ee' if electrons else 'm_pair'),
@@ -77,6 +77,20 @@ def read_init(path, decay=False):
         for _, element in ET.iterparse(stream, events=('end',)):
             if tag(element) == 'init':
                 return init_processes(element, decay)
+    raise ValueError('LHE init block missing')
+
+
+def read_init_strategy(path):
+    """Read the LHE weighting strategy integer IDWTUP from <init>."""
+    opener = gzip.open if str(path).lower().endswith('.gz') else open
+    with opener(path, 'rb') as stream:
+        for _, element in ET.iterparse(stream, events=('end',)):
+            if tag(element) == 'init':
+                rows = [line.split() for line in (element.text or '').splitlines()
+                        if line.split() and not line.lstrip().startswith('#')]
+                if not rows or len(rows[0]) < 9:
+                    raise ValueError('Incomplete LHE init header')
+                return int(rows[0][8])
     raise ValueError('LHE init block missing')
 
 

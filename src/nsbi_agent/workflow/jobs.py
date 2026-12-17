@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import secrets
 import shlex
 import signal
 import socket
@@ -67,17 +68,19 @@ class JobManager:
 
     def start(self, name: str, command: str, cwd: str,
               expected_outputs: list | None = None,
-              timeout_seconds: int = 3600, cores: int | None = None) -> dict:
-        """Launch a detached process group and persist its identity and result paths."""
+              timeout_seconds: int = 3600, cores: int | None = None,
+              preexisting_lhes: dict[str, list[int]] | None = None) -> dict:
+        """Launch a detached process group and persist its metadata."""
         if not command.strip():
             raise ValueError('empty job command')
         cwd_path = Path(cwd).resolve()
         if not cwd_path.is_dir() or not task_path_allowed(cwd_path, self.store.workspace, PROJECT_ROOT):
             raise ValueError('job working directory must exist inside the project or current task: ' + str(cwd_path))
         stamp = time.strftime('%Y%m%dT%H%M%SZ', time.gmtime())
-        job_id = f'{stamp}-{name}-{hashlib.sha256(command.encode()).hexdigest()[:8]}'
+        nonce = secrets.token_hex(4)
+        job_id = f'{stamp}-{name}-{hashlib.sha256(command.encode()).hexdigest()[:8]}-{nonce}'
         job_dir = self.store.jobs_dir / job_id
-        job_dir.mkdir(parents=True, exist_ok=True)
+        job_dir.mkdir(parents=True, exist_ok=False)
         log_path = job_dir / 'job.log'
         exit_code_path = job_dir / 'exit_code'
         finished_epoch_path = job_dir / 'finished_epoch'
@@ -104,11 +107,13 @@ class JobManager:
                 start_new_session=True, close_fds=True)
         record = {
             'job_id': job_id, 'name': name, 'command': command, 'cwd': str(cwd_path),
-            'wrapper': str(wrapper), 'log': str(log_path), 'exit_code_file': str(exit_code_path),
+            'wrapper': str(wrapper), 'log': str(log_path),
+            'exit_code_file': str(exit_code_path),
             'finished_epoch_file': str(finished_epoch_path),
             'host': socket.gethostname(), 'pid': process.pid, 'pid_start': _process_identity(process.pid),
             'started_at': utc_now(), 'started_epoch': time.time(),
             'timeout_seconds': timeout_seconds, 'expected_outputs': expected_outputs or [],
+            **({'preexisting_lhes': dict(preexisting_lhes)} if preexisting_lhes is not None else {}),
             'status': 'running', 'exit_code': None,
         }
         self.store.write_json(f'jobs/{job_id}/job.json', record)

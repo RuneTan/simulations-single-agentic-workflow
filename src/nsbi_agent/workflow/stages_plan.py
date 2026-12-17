@@ -17,6 +17,56 @@ from nsbi_agent.workflow.tools import FORM_TOOLS
 PARAMETER_EXTRACTION_SCHEMA_VERSION = 2
 
 
+def resolve_review_decisions(raw: dict, wanted, sha: str, consumed: dict) -> tuple[dict[str, str], set[str], set[str]]:
+    """Match digest-scoped (topic@sha) or unconsumed bare decisions for the current review."""
+    matched: dict[str, str] = {}
+    used_keys: set[str] = set()
+    bare_topics: set[str] = set()
+    for topic in wanted:
+        for scoped in ((f'{topic}@{sha}', f'{topic}@{sha[:12]}') if sha else ()):
+            if scoped in raw:
+                matched[topic] = raw[scoped]
+                used_keys.add(scoped)
+                break
+        else:
+            if topic in raw:
+                prev = consumed.get(topic)
+                if not (isinstance(prev, dict) and prev.get('decision') == raw[topic]
+                        and prev.get('check_sha256') != sha):
+                    matched[topic] = raw[topic]
+                    used_keys.add(topic)
+                    bare_topics.add(topic)
+    return matched, used_keys, bare_topics
+
+
+def _checker_feedback_errors(record: dict | None) -> list[str]:
+    """Extract human-readable repair messages from a failed or review-repaired check-2 record."""
+    if not isinstance(record, dict):
+        return []
+    errors = [str(err) for err in (record.get('errors') or []) if str(err).strip()]
+    if errors:
+        return errors
+    derived = []
+    for row in record.get('failed_checks') or []:
+        if isinstance(row, (list, tuple)) and len(row) >= 3:
+            derived.append(f'{row[0]}: {row[2]}')
+        elif row:
+            derived.append(str(row))
+    if derived:
+        return derived
+    for reason in record.get('repair_reasons') or []:
+        if str(reason).strip():
+            derived.append(str(reason))
+    for item in record.get('review_items') or []:
+        if isinstance(item, dict):
+            topic = item.get('topic') or 'review'
+            detail = item.get('reason') or item.get('items') or item.get('summary') or 'needs revision'
+            derived.append(f'{topic}: {detail}')
+    if derived:
+        return derived
+    return [f"Checker {record.get('number', 2)} requested parameter revision ({record.get('status') or 'failed'})."]
+
+
 class PlanStages:
     """Allocate the workspace, resolve simulation inputs, and route checker dispositions."""
 
@@ -213,6 +263,9 @@ class PlanStages:
         review = None
         feedback = state.get('repair_feedback') or {}
         checker_record = feedback.get('record') if feedback.get('check') == 2 else None
+        checker_errors = _checker_feedback_errors(checker_record) if checker_record else []
+        checked_sha = (((checker_record.get('bindings') or {}).get('request_sha256')
+                        or state.get('request_sha256')) if checker_record else None)
         try:
             if (user_text or clarifications) and 'values' not in extraction:
                 # A malformed result still provides precise feedback for one repair.
@@ -226,19 +279,19 @@ class PlanStages:
                 if review['missing'] or review['conflicts'] or errors:
                     schedule_repair(review, errors)
 
-            if user_text and checker_record and checker_record.get('status') == 'failed':
+            if user_text and checker_record and checker_record.get('status') in ('failed', 'needs_review'):
                 if review is None:
                     review = merged_review()
-                checked_sha = (checker_record.get('bindings') or {}).get('request_sha256') or state.get('request_sha256')
                 version = checker_record.get('version') or state.get('spec_version') or 0
+                repair_key = [version, checked_sha]
                 # Checker feedback applies only to the request it evaluated.
                 if json_fingerprint(review['request']) != checked_sha:
                     if (extraction.get('repair_review') or {}).get('checker_feedback'):
                         extraction.pop('repair_review')
-                elif checker_repair_version != version:
-                    schedule_repair(review, review['errors'] + (checker_record.get('errors') or []),
+                elif checker_repair_version != repair_key:
+                    schedule_repair(review, review['errors'] + checker_errors,
                                     checker_record)
-                    extraction['checker_repair_version'] = version
+                    extraction['checker_repair_version'] = repair_key
 
             if (user_text or clarifications) and 'repair_review' in extraction:
                 review = None
@@ -260,8 +313,8 @@ class PlanStages:
         request_sha = json_fingerprint(request)
         if extraction.get('error'):
             review['errors'].append('Text extraction: ' + extraction['error'] + '. Use /text to revise, retry, or clear.')
-        if checker_record and request_sha == state.get('request_sha256'):
-            review['errors'].extend(checker_record.get('errors') or [])
+        if checker_record and request_sha == checked_sha:
+            review['errors'].extend(checker_errors)
         review['text'] = user_text
         corrections = [item['answer'] for item in clarifications if item.get('topic', '').startswith('card_review_')]
         if corrections:
@@ -364,20 +417,69 @@ class PlanStages:
             observed['nonzero_parameters'] = nonzero[:40]
         return context
 
+    @staticmethod
+    def _parse_user_disposition(topic: str, raw: str) -> dict | None:
+        """Parse an explicit operator disposition command; never silently accept free text."""
+        text = raw.strip()
+        action, _, body = text.partition(' ')
+        cmd = action.lower()
+        reason = body.strip()
+        if cmd in ('/accept', 'accept'):
+            return {'topic': topic, 'disposition': 'accepted',
+                    'reason': reason or 'accepted by user', 'evidence': [], 'decided_by': 'user'}
+        if cmd in ('/repair', '/reject', '/recard', '/revise', 'repair', 'reject'):
+            return {'topic': topic, 'disposition': 'repaired',
+                    'reason': reason or text, 'evidence': [], 'decided_by': 'user'}
+        if cmd in ('/abort', '/fail', 'abort', 'fail'):
+            return {'topic': topic, 'disposition': 'aborted',
+                    'reason': reason or text, 'evidence': [], 'decided_by': 'user'}
+        if cmd in ('/defer', '/back', 'defer'):
+            return {'topic': topic, 'disposition': 'deferred',
+                    'reason': reason or 'deferred by user', 'evidence': [], 'decided_by': 'user'}
+        return None
+
     def node_dispositions(self, state: TaskState) -> dict:
         """Record review dispositions; accepted advances, repaired rechecks, deferred pauses."""
         record = state.get('pending_review') or {}
         wanted = top_level_topics(record)
         if not wanted:
             raise StageError('needs_review returned no named review topics')
-        user_decisions = {topic: text for topic, text in (state.get('user_decisions') or {}).items()
-                          if isinstance(text, str) and text.strip()}
+        raw_decisions = {topic: text for topic, text in (state.get('user_decisions') or {}).items()
+                         if isinstance(text, str) and text.strip()}
+        record_sha = record.get('sha256') or ''
+        consumed = dict(state.get('consumed_user_decisions') or {})
+        user_decisions, used_keys, bare_topics = resolve_review_decisions(raw_decisions, wanted, record_sha, consumed)
+        remaining_decisions = {k: v for k, v in raw_decisions.items() if k not in used_keys}
         if set(wanted) <= user_decisions.keys():
+            parsed = [self._parse_user_disposition(topic, user_decisions[topic]) for topic in wanted]
+            if any(item is None for item in parsed):
+                questions = [
+                    {
+                        'topic': topic,
+                        'reason': (
+                            f'Ambiguous operator response {user_decisions[topic]!r} was not auto-accepted. '
+                            'Reply with an explicit action: /accept <reason>, /repair <instruction>, '
+                            '/reject <reason>, or /abort <reason>.'
+                        ),
+                        'evidence': [],
+                        'check_path': record.get('path'),
+                        'check_sha256': record.get('sha256'),
+                    }
+                    for topic, item in zip(wanted, parsed) if item is None
+                ]
+                return {
+                    'pending_review': record,
+                    'user_decisions': remaining_decisions,
+                    'user_questions': questions,
+                    'status': 'awaiting_user',
+                    'stage': 'awaiting_user',
+                    'message': 'awaiting explicit operator action (/accept, /repair, /reject, or /abort) for: '
+                               + ', '.join(question['topic'] for question in questions),
+                }
+            for topic in bare_topics:
+                consumed[topic] = {'decision': user_decisions[topic], 'check_sha256': record_sha}
             finished = {
-                'dispositions': [
-                    {'topic': topic, 'disposition': 'accepted', 'reason': user_decisions[topic],
-                     'evidence': [], 'decided_by': 'user'}
-                    for topic in wanted],
+                'dispositions': parsed,
                 'summary': 'Recorded the user decision for: ' + ', '.join(sorted(wanted)),
             }
         else:
@@ -397,9 +499,16 @@ class PlanStages:
                             'recorded_at': utc_now()})
         deferred = [item for item in dispositions if item.get('disposition') == 'deferred']
         repaired = [item for item in dispositions if item.get('disposition') == 'repaired']
+        aborted = [item for item in dispositions if item.get('disposition') == 'aborted']
         base = {'dispositions': history,
+                'user_decisions': remaining_decisions,
+                'consumed_user_decisions': consumed,
                 'message': str(finished.get('summary') or '')}
         base.update(self._record_experience_stage({**state, **base}, 'dispositions', finished))
+        if aborted:
+            reasons = '; '.join(f"{item.get('topic')}: {item.get('reason')}" for item in aborted)
+            return {**base, 'pending_review': None, 'pending_reviews': [], 'user_questions': [],
+                    **self._fail('operator aborted review: ' + reasons)}
         if deferred:
             questions = [{'topic': item.get('topic'), 'reason': item.get('reason'),
                           'evidence': item.get('evidence') or [],
@@ -421,12 +530,27 @@ class PlanStages:
         if repaired:
             repairs = int(state.get('repairs') or 0) + 1
             if self.max_repairs is not None and repairs > self.max_repairs:
-                return {**base, **self._fail('disposition repaired an artifact but the repair budget '
+                return {**base, 'pending_reviews': [], **self._fail('disposition repaired an artifact but the repair budget '
                                              'is exhausted')}
-            return {**base,
+            owner = self._owner_stage(record.get('number'))
+            repair_record = dict(record)
+            reasons = [f"{item.get('topic')}: {item.get('reason')}" for item in repaired if item.get('reason')]
+            if reasons:
+                repair_record['repair_reasons'] = reasons
+            extra = {'parameter_confirmation': None} if owner == 'plan_resolve' else {}
+            return {**base, **extra,
+                    'pending_reviews': [],
                     'repairs': repairs,
-                    'repair_feedback': {'check': record.get('number'), 'record': record},
-                    'stage': self._owner_stage(record.get('number')),
+                    'repair_feedback': {'check': record.get('number'), 'record': repair_record},
+                    'stage': owner,
                     'message': 'artifact repaired in disposition; re-running the owning stage and check'}
+        remaining = list(state.get('pending_reviews') or [])
+        if remaining:
+            return {**base,
+                    'pending_review': remaining[0],
+                    'pending_reviews': remaining[1:],
+                    'stage': 'dispositions',
+                    'message': 'continuing to the next pending review record'}
+        base['pending_reviews'] = []
         base['stage'] = state.get('disposition_return') or 'done'
         return base

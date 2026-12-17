@@ -163,18 +163,24 @@ def test_pinned_hepmc_scale_variations():
         assert particle_analysis.nominal_weight(event) == event.weights[index]
 
 
-@pytest.mark.parametrize(('decay', 'conditional'), [
-    ('25:onMode = off', True), ('24:onIfAny = 11 13', True), ('25:onIfAll = 22', True),
-    ('25:onIfMatch = 22 22', True), ('25:oneChannel = 1 1 0 22 22', True),
-    ('23:onMode = on', False), ('15:mayDecay = on', False),
+@pytest.mark.parametrize(('decays', 'conditional'), [
+    (['25:onMode = off'], True),
+    (['24:onMode = off', '24:onIfAny = 11 13'], True),
+    (['25:onMode = off', '25:onIfAll = 22'], True),
+    (['25:onMode = off', '25:onIfMatch = 22 22'], True),
+    (['24:onPosIfMatch = -11 12'], True),
+    (['25:oneChannel = 1 1 0 22 22'], True),
+    (['23:onIfMatch = 11 -11'], False),
+    (['23:onMode = on'], False),
+    (['15:mayDecay = on'], False),
 ])
-def test_particle_rate_label_preserves_bin_values(tmp_path, monkeypatch, decay, conditional):
+def test_particle_rate_label_preserves_bin_values(tmp_path, monkeypatch, decays, conditional):
     from matplotlib.figure import Figure
     selector = tmp_path / 'selector.py'
     selector.write_text("OBSERVABLE='pT'\nSELECTION='inclusive'\n")
     config = tmp_path / 'analysis_config.json'
     config.write_text(json.dumps({'spectrum': {'edges': [0, 1], 'units': 'GeV', 'counters': []},
-                                  'shower_decays': [decay], 'event_file': '', 'case_id': 'test',
+                                  'shower_decays': decays, 'event_file': '', 'case_id': 'test',
                                   'sample_label': 'Higgs', 'hard_event_file': ''}))
     sums = dict(edges=[0, 1], sumw=[-1.], sumw2=[5.], total_sumw=4., total_events=3, selected_events=2)
     monkeypatch.setattr(particle_analysis, 'histogram', lambda *args, **kwargs: sums.copy())
@@ -369,7 +375,7 @@ def test_transverse_or_transformed_mass_uses_custom_analysis(name):
 
 
 @pytest.mark.parametrize('name', ['m_ll', 'm_ee', 'm_mumu', 'm(e+e-)', 'm(pair)', 'invariant mass',
-                                  'mtautau', 'Dressed pair invariant mass'])
+                                  'mtautau'])
 def test_plain_pair_masses_keep_the_template(name):
     assert analysis.standard_plot({'observable': name, 'pair_pdg_ids': [11, -11]})
 

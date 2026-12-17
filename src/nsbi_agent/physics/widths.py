@@ -135,3 +135,129 @@ def check_decay_chain_widths(report, process_value, actual: dict, *,
                 f'Override {name} via simulation.sm_inputs with width_policy="explicit_overrides", '
                 f'or use width_policy="auto" (DECAY {pdg} Auto) so MG5 computes self-consistent widths.',
             )
+
+
+_VALID_DECAY_SETTINGS = frozenset({
+    'onmode', 'maydecay',
+    'onifmatch', 'onifall', 'onifany',
+    'onposifmatch', 'onposifall', 'onposifany',
+    'onnegifmatch', 'onnegifall', 'onnegifany',
+    'offifmatch', 'offifall', 'offifany',
+    'onechannel', 'addchannel', 'delchannel', 'rescalebr',
+})
+
+
+def analyze_forced_shower_decays(shower_commands) -> dict | None:
+    """Summarize Pythia per-particle decay commands and flag conditional or ambiguous decay tables."""
+    states: dict[int, dict] = {}
+    order: list[int] = []
+    for cmd in shower_commands or ():
+        if not isinstance(cmd, str) or '=' not in cmd or ':' not in cmd:
+            continue
+        key, arg = (part.strip() for part in cmd.split('=', 1))
+        ns, setting = (part.strip() for part in key.split(':', 1))
+        if not ns.isdigit() or int(ns) <= 0:
+            continue
+        set_low, arg_low = setting.lower(), arg.lower()
+        if set_low not in _VALID_DECAY_SETTINGS:
+            continue
+        pdg = int(ns)
+        if pdg not in states:
+            order.append(pdg)
+            states[pdg] = {
+                'pos': 'default_open', 'neg': 'default_open', 'may_decay': True,
+                'table_modified': False, 'ambiguous': False, 'toggled_off': False,
+                'selectors': [], 'commands': [],
+            }
+        st = states[pdg]
+        st['commands'].append(cmd.strip())
+        if set_low == 'maydecay':
+            if arg_low in ('off', '0'):
+                st['may_decay'] = False
+            elif arg_low in ('on', '1'):
+                st['may_decay'] = True
+            else:
+                st['ambiguous'] = True
+                st['selectors'].append(f'mayDecay {arg}')
+        elif set_low == 'onmode':
+            if arg_low in ('off', '0', 'on', '1'):
+                mode = 'all_off' if arg_low in ('off', '0') else 'default_open'
+                st['pos'] = st['neg'] = mode
+                st['toggled_off'] = False
+                st['ambiguous'] = st['table_modified']
+                st['selectors'].clear()
+            else:
+                st['pos'] = 'default_open' if arg_low == '2' else ('all_off' if arg_low == '3' else 'restricted')
+                st['neg'] = 'all_off' if arg_low == '2' else ('default_open' if arg_low == '3' else 'restricted')
+                st['ambiguous'] = True
+                st['selectors'].append(f'onMode {arg}')
+        elif set_low.startswith(('onif', 'onposif', 'onnegif', 'offif')):
+            if set_low.startswith('offif'):
+                st['toggled_off'] = st['ambiguous'] = True
+                for side in ('pos', 'neg'):
+                    if st[side] != 'all_off':
+                        st[side] = 'restricted'
+                st['selectors'].append(f'{setting} {arg}')
+            elif set_low.startswith('onposif'):
+                if st['pos'] in ('all_off', 'restricted'):
+                    st['pos'] = 'restricted'
+                if st['neg'] == 'default_open':
+                    st['neg'] = 'restricted'
+                st['selectors'].append(f'{setting} {arg}')
+            elif set_low.startswith('onnegif'):
+                if st['neg'] in ('all_off', 'restricted'):
+                    st['neg'] = 'restricted'
+                if st['pos'] == 'default_open':
+                    st['pos'] = 'restricted'
+                st['selectors'].append(f'{setting} {arg}')
+            else:
+                # Standalone onIf* on a default-open table is an inclusive no-op; after offIf* flag as ambiguous.
+                if st['toggled_off']:
+                    st['ambiguous'] = True
+                changed = False
+                for side in ('pos', 'neg'):
+                    if st[side] in ('all_off', 'restricted'):
+                        st[side] = 'restricted'
+                        changed = True
+                if changed:
+                    st['selectors'].append(f'{setting} {arg}')
+        else:
+            st['pos'] = st['neg'] = 'restricted'
+            st['table_modified'] = st['ambiguous'] = True
+            st['selectors'].append(f'{setting} {arg}')
+
+    forced_parents, ambiguous_parents, modes = [], [], {}
+    for pdg in order:
+        st = states[pdg]
+        all_off = (not st['may_decay']) or (st['pos'] == 'all_off' and st['neg'] == 'all_off')
+        if not (st['table_modified'] or all_off or st['pos'] != 'default_open'
+                or st['neg'] != 'default_open' or st['ambiguous']):
+            continue
+        forced_parents.append(pdg)
+        if st['ambiguous'] or all_off:
+            ambiguous_parents.append(pdg)
+        status = ('modified_table' if st['table_modified'] else
+                  'all_channels_off' if all_off else
+                  'ambiguous' if st['ambiguous'] else 'forced_or_restricted')
+        modes[str(pdg)] = {'status': status, 'selectors': list(st['selectors']), 'commands': list(st['commands'])}
+    if not forced_parents:
+        return None
+    if set(forced_parents) <= set(ambiguous_parents):
+        notice = (
+            f'Ambiguous or modified Pythia shower decay settings detected for parent PDGs {forced_parents}; '
+            'verify the effective open decay channels and branching-ratio normalization before rescaling rates.'
+        )
+    else:
+        notice = (
+            f'Forced or restricted Pythia shower decays (parent PDGs {forced_parents}) yield a conditional '
+            'production cross section; shower-level decay branching ratios and parent-multiplicity factors '
+            'are not applied. Multiply by the appropriate SM or EFT decay branching-ratio factors downstream '
+            'when computing absolute rates or global EFT fits.'
+        )
+    return {
+        'cross_section_kind': 'conditional_on_forced_shower_decay',
+        'forced_parent_pdgs': forced_parents,
+        'forced_decay_modes': modes,
+        'ambiguous_parents': ambiguous_parents,
+        'conditional_decay_notice': notice,
+    }

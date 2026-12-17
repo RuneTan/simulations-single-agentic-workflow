@@ -63,6 +63,7 @@ class CardStages:
                 if self.gates_enabled and self._can_repair(state):
                     record = {'number': 2, 'version': state.get('spec_version', 0) + 1, 'status': 'failed',
                               'bindings': {'request_sha256': state['request_sha256']},
+                              'errors': [f'native_process: {error}'],
                               'failed_checks': [['native_process', 'at least one amplitude for the confirmed channel', str(error)]]}
                     self.store.event('confirmed_process_rejected', diagnostic=str(error))
                     return {'stage': 'plan_resolve', 'attempts': attempt, 'parameter_confirmation': None,
@@ -288,9 +289,17 @@ class CardStages:
                         'proposed_job': {**proposed, 'process_card_sha256': exported or sha256_file(Path(live['process_card']))},
                         'question_return': 'card_review', 'card_review': review, 'card_approval': None,
                         'user_questions': [], 'message': 'Review the native cards and approve with /run before starting event generation.'}
+        expected_outputs = proposed.get('expected_outputs') or []
+        preexisting_lhes = {
+            str(p.resolve()): [p.stat().st_mtime_ns, p.stat().st_size]
+            for root in [cwd, *(Path(item) for item in expected_outputs)]
+            for p in ([root] if root.is_file() else (root.rglob('*') if root.is_dir() else ()))
+            if p.is_file() and (p.suffix.lower() == '.lhe' or p.name.lower().endswith('.lhe.gz'))
+        }
         job = self.jobs.start(name='generate_' + state['task_id'], command='bash ' + _quote(str(script)),
-                              cwd=str(cwd), expected_outputs=proposed.get('expected_outputs') or [],
-                              timeout_seconds=self.job_timeout, cores=(state.get('runtime') or {}).get('cores'))
+                              cwd=str(cwd), expected_outputs=expected_outputs,
+                              timeout_seconds=self.job_timeout, cores=(state.get('runtime') or {}).get('cores'),
+                              preexisting_lhes=preexisting_lhes)
         self.store.event('job_launched', job_id=job['job_id'], launch_number=int(state.get('job_launches') or 0) + 1,
                          checked_cards_frozen=bool(snapshot))
         return {'job': job, 'card_approval': None, 'card_review': None, 'cold_launch_signature': signature, 'job_launches': int(state.get('job_launches') or 0) + 1,

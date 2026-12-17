@@ -1,6 +1,6 @@
 import pytest
 
-from nsbi_agent.checkers.gate2_spec import validate_spec
+from nsbi_agent.checkers.gate2_spec import BUILTIN_PDF_SET_IDS, validate_spec
 from nsbi_agent.checkers.contracts import IntentRequest
 from nsbi_agent.workflow.parameters import build_review
 
@@ -11,7 +11,7 @@ def check(process, beams, pdf='nn23lo1'):
         'model': {'collection': 'official', 'flavour_scheme': 'U35'},
         'generation': {
             'beam_types': beams,
-            'pdf': {'label': pdf, 'set_id': 247000} if pdf else None,
+            'pdf': {'label': pdf, 'set_id': BUILTIN_PDF_SET_IDS.get(pdf, 247000)} if pdf else None,
         },
     }))
 

@@ -38,6 +38,12 @@ BUILTIN_PDF_PDGS = {
     'cteq6_m': CTEQ6_PDGS, 'cteq6_l': CTEQ6_PDGS, 'cteq6l1': CTEQ6_PDGS,
     'nn23lo': NNPDF23_PDGS, 'nn23lo1': NNPDF23_PDGS, 'nn23nlo': NNPDF23_PDGS,
 }
+# Built-in MG5 2.9.27 PDFSUP IDs from madgraph/various/banner.py:get_pdf_id.
+# MG5 ignores run_card.dat lhaid unless pdlabel == 'lhapdf'.
+BUILTIN_PDF_SET_IDS = {
+    'cteq6_m': 10000, 'cteq6_l': 10041, 'cteq6l1': 10042,
+    'nn23lo': 246800, 'nn23lo1': 247000, 'nn23nlo': 244800,
+}
 PARTON_CUTS = {'dijet_mass': 'GeV', 'hard_parton_pt': 'GeV', 'abs_hard_parton_rapidity': 'dimensionless',
                'hard_parton_pair_delta_r': 'dimensionless',
                'hard_parton_lepton_delta_r': 'dimensionless'}
@@ -332,22 +338,9 @@ def check_single_leg_frame(report, token, aliases, model, sm):
 
 
 def validate_shower_options(decays, seed):
-    """Validate supported shower decay and seed settings before native preparation."""
+    """Validate supported shower physics, decay, and seed settings before native preparation."""
     from nsbi_agent.workflow.shower import validate_options
     validate_options(decays, seed)
-    for command in decays:
-        key, argument = (part.strip().lower() for part in command.split('='))
-        if key == 'spaceshower:dipolerecoil':
-            continue
-        particle, setting = key.split(':')
-        if setting == 'onmode':
-            valid = argument in ('on', 'off', '0', '1', '2', '3')
-        elif setting == 'maydecay':
-            valid = argument in ('on', 'off', '0', '1')
-        else:
-            valid = all(re.fullmatch(r'-?\d+', pid) and int(pid) != 0 for pid in argument.split())
-        if int(particle) == 0 or not valid:
-            raise ValueError(f'Invalid Pythia decay setting: {command}')
 
 
 def _check_channel(report, supplied_process, sim, known, model, aliases, explicit_aliases=frozenset()):
@@ -376,17 +369,24 @@ def _check_channel(report, supplied_process, sim, known, model, aliases, explici
         if chain and legs and len(legs[0]) == 2 and sim.get('stage', 'parton') in ('parton', 'particle'):
             head, decays = chain
             decays = all_decays(decays)
+            clauses = (head, *decays)
             incoming = set(legs[0])
             particles = {split_polarization(p)[0] for p in (*head.final_state, *legs[1])}
+            used_tokens = (
+                particles
+                | incoming
+                | {split_polarization(p)[0] for clause in clauses for p in (*clause.initial_state, *clause.final_state)}
+                | {tok for clause in clauses for tok in clause.qualifiers.split() if tok not in {'/', '$', '$$'}}
+            )
             proton_beams = len(beams) == 2 and all(b in (-1, 1) for b in beams)
             allowed_in = known | ({'p'} if proton_beams else set()) | set(explicit_aliases)
             allowed_out = known | {'j', 'vl', 'vl~'} | set(explicit_aliases)
             if (incoming <= allowed_in and particles <= allowed_out
                     and all(len(d.final_state) == 2 for d in decays)
                     and all(k.removesuffix('^2') in {'QED', 'QCD', 'NP', 'NPprop', 'SMHLOOP'}
-                            for clause in (head, *decays) for k in clause.selectors)):
+                            for clause in clauses for k in clause.selectors)):
                 data['external_process'] = {'initial_state': list(legs[0]), 'final_state': list(legs[1]),
-                                            'multiparticles': {n: aliases[n] for n in (particles | incoming) & aliases.keys()}}
+                                            'multiparticles': {n: aliases[n] for n in used_tokens & aliases.keys()}}
         if 'external_process' not in data:
             report.unknown('process.syntax', supplied_process, 'Review unresolved process syntax or particle bindings')
     else:
@@ -415,6 +415,57 @@ def _check_channel(report, supplied_process, sim, known, model, aliases, explici
         check_direct_decays(report, supplied_process, process, model, known)
         check_lepton_number(report, legs, (process or {}).get('multiparticles', {}), model)
     return data
+
+
+_MG5_DEFAULT_MULTIPARTICLES = {
+    'p': ['g', 'u', 'c', 'd', 's', 'u~', 'c~', 'd~', 's~'],
+    'j': ['g', 'u', 'c', 'd', 's', 'u~', 'c~', 'd~', 's~'],
+    'l+': ['e+', 'mu+'],
+    'l-': ['e-', 'mu-'],
+    'vl': ['ve', 'vm', 'vt'],
+    'vl~': ['ve~', 'vm~', 'vt~'],
+}
+
+
+def dilepton_pt_slot_check(final_names, aliases):
+    """Verify native MG5 ptllmin/ptllmax binds cleanly to one SFOS e/mu pair across every subprocess."""
+    neutrinos = {'ve', 've~', 'vm', 'vm~', 'vt', 'vt~'}
+    charged = {'e-', 'e+', 'mu-', 'mu+', 'ta-', 'ta+'}
+    merged_aliases = {k: list(v) for k, v in _MG5_DEFAULT_MULTIPARTICLES.items()}
+    try:
+        from nsbi_agent.physics.boson_cuts import native_aliases
+        merged_aliases.update(native_aliases())
+    except OSError:
+        pass
+    for key, members in (aliases or {}).items():
+        merged_aliases[str(key).lower()] = [str(m).lower() for m in members]
+
+    def expand(name, seen=()):
+        key = str(name).lower()
+        if key in merged_aliases and key not in seen:
+            out = set()
+            for member in merged_aliases[key]:
+                out.update(expand(member, (*seen, key)))
+            return out
+        return {key}
+
+    slots = [expand(split_polarization(leg)[0]) for leg in final_names]
+    if not slots:
+        return False, {'slots': []}
+    has_nu = any(bool(slot & neutrinos) for slot in slots)
+    mixed = any(bool(slot & charged) and bool(slot - charged) for slot in slots)
+    charged_slots = [slot for slot in slots if slot <= charged]
+    exact_single = all(len(slot) == 1 for slot in charged_slots)
+    singles = [next(iter(slot)) for slot in charged_slots if len(slot) == 1]
+    sfos_pairs = singles.count('e-') * singles.count('e+') + singles.count('mu-') * singles.count('mu+')
+    ok = (not has_nu and not mixed and exact_single
+          and len(charged_slots) == 2 and sfos_pairs == 1)
+    return ok, {
+        'slots': [sorted(slot) for slot in slots],
+        'sfos_pairs': sfos_pairs,
+        'has_neutrinos': has_nu,
+        'mixed_lepton_slots': mixed,
+    }
 
 
 def validate_spec(request: IntentRequest):
@@ -580,6 +631,20 @@ def validate_spec(request: IntentRequest):
             if isinstance(contribution, str) and contribution in CONTRIBUTIONS:
                 report.check(label + '.contribution', contribution != 'sm' or not any(values.values()),
                              'SM means zero Wilson coefficients', contribution)
+                if contribution in ('sm', 'interference', 'dim6_squared') and obj.get('propagator_corrections') == 'linearized':
+                    report.check(
+                        label + '.propagator_corrections',
+                        False,
+                        'excluded (linearized propagator corrections conflict with NPprop=0; run contribution="propagator_interference" separately)',
+                        obj.get('propagator_corrections'),
+                    )
+                if contribution == 'propagator_interference' and obj.get('propagator_corrections') == 'excluded':
+                    report.check(
+                        label + '.propagator_corrections',
+                        False,
+                        'linearized (or omitted; contribution="propagator_interference" requires linearized propagator corrections)',
+                        obj.get('propagator_corrections'),
+                    )
             else:
                 report.unknown(label + '.contribution', contribution)
         if prediction is not None and (not isinstance(prediction, str) or prediction not in PREDICTIONS):
@@ -628,10 +693,23 @@ def validate_spec(request: IntentRequest):
         if report.check('generation.pdf', isinstance(pdf, dict), 'PDF object', pdf):
             report.fields(pdf, {'label', 'set_id'}, 'generation.pdf')
             label = pdf.get('label')
-            if report.check('generation.pdf.label', isinstance(label, str) and bool(label.strip()), 'nonempty PDF label string', label):
-                if label != 'lhapdf' and label not in BUILTIN_PDF_PDGS:
-                    report.unknown('generation.pdf.label_coverage', label, 'PDF label not verified against the current LO backend')
-            report.check('generation.pdf.set_id', type(pdf.get('set_id')) is int and pdf['set_id'] >= 0, 'nonnegative integer', pdf.get('set_id'))
+            label_ok = report.check('generation.pdf.label', isinstance(label, str) and bool(label.strip()), 'nonempty PDF label string', label)
+            set_id = pdf.get('set_id')
+            if label_ok and label != 'lhapdf' and label not in BUILTIN_PDF_PDGS:
+                report.unknown('generation.pdf.label_coverage', label, 'PDF label not verified against the current LO backend')
+            if label_ok and label in BUILTIN_PDF_SET_IDS:
+                expected_id = BUILTIN_PDF_SET_IDS[label]
+                valid_id = set_id is None or (type(set_id) is int and set_id == expected_id)
+                report.check(
+                    'generation.pdf.set_id',
+                    valid_id,
+                    f"{expected_id} (or omitted/null for built-in {label}; use label='lhapdf' for an external LHAPDF set)",
+                    set_id,
+                )
+            elif label_ok and label == 'lhapdf':
+                report.check('generation.pdf.set_id', type(set_id) is int and set_id > 0, 'positive integer LHAPDF set ID', set_id)
+            else:
+                report.check('generation.pdf.set_id', type(set_id) is int and set_id >= 0, 'nonnegative integer', set_id)
     if 'cuts' in generation:
         cuts, seen = generation['cuts'], set()
         if report.check('generation.cuts', isinstance(cuts, list), 'list', cuts):
@@ -668,6 +746,20 @@ def validate_spec(request: IntentRequest):
                 else:
                     data['boson_pt_targets'] = targets
                     report.check('cuts.boson_pt_target', True, 'resolved native external momenta', targets)
+            if any(obs == 'dilepton_pt' for obs, _ in seen):
+                for binding in bindings:
+                    proc = binding.get('process') or binding.get('external_process') or {}
+                    proc_aliases = proc.get('multiparticles') or {}
+                    final_names = list(proc.get('final_state', []))
+                    if not final_names:
+                        continue
+                    ok, detail = dilepton_pt_slot_check(final_names, proc_aliases)
+                    report.check(
+                        'cuts.dilepton_pt_pairing',
+                        ok,
+                        'single explicit SFOS e/mu pair with no external neutrinos or mixed lepton/parton aliases (native MG5 ptllmin/ptllmax also cuts l-nu and nu-nu pairs and skips opposite-flavor or pure-jet subprocesses)',
+                        detail,
+                    )
             for binding in bindings:
                 check_parton_flavour_coverage(report, cuts, binding.get('process') or binding.get('external_process'),
                                               request.production.get('maxjetflavor'))

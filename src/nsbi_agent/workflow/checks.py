@@ -7,6 +7,7 @@ checked, and returns a compact record for routing and model context.
 """
 from __future__ import annotations
 
+import re
 import time
 from pathlib import Path
 
@@ -20,6 +21,7 @@ from nsbi_agent.checkers.gate1_environment import inspect_environment
 from nsbi_agent.checkers.gate2_spec import validate_spec
 from nsbi_agent.checkers.gate3_cards import validate_cards
 from nsbi_agent.checkers.gate4_sample import check_sample
+from nsbi_agent.physics.decay_chain import is_standalone_decay
 from nsbi_agent.workflow.state import TaskStore, json_fingerprint, sha256_file, utc_now
 
 # Check number -> stable file prefix; one file per version is never overwritten.
@@ -96,6 +98,20 @@ def run_card_check(store: TaskStore, state: dict, version: int, phase: str = 'co
     return record
 
 
+def eft_validity_cutoff_GeV(simulation: dict, *, default_cutoff: float | int | None = None) -> float | int | None:
+    """Return the active EFT cutoff scale when baseline or reweight points have nonzero Wilson coefficients."""
+    eft = simulation.get('eft') or {}
+    has_nonzero_eft = (
+        any(bool(v) for v in (eft.get('coefficients') or {}).values())
+        or any(bool(v) for pt in (simulation.get('reweighting') or [])
+               for v in (pt.get('coefficients') or {}).values())
+    )
+    if not has_nonzero_eft:
+        return None
+    cutoff = eft.get('cutoff_GeV')
+    return cutoff if cutoff is not None else default_cutoff
+
+
 def run_sample_check(store: TaskStore, state: dict, version: int, *, required_weight_ids: list[str] | None = None) -> dict:
     """Check generated events against the request, including any required weight IDs."""
     job = state.get('job') or {}
@@ -106,13 +122,26 @@ def run_sample_check(store: TaskStore, state: dict, version: int, *, required_we
     generation = simulation.get('generation', {})
     if required_weight_ids is None:
         required_weight_ids = [point['weight_id'] for point in simulation.get('reweighting', [])]
-    eft = simulation.get('eft') or {}
-    has_nonzero_eft = any(bool(v) for v in (eft.get('coefficients') or {}).values())
-    eft_cutoff = eft.get('cutoff_GeV') if has_nonzero_eft else None
+    spec_record = (state.get('checks') or {}).get('spec') or {}
+    default_cutoff = None
+    if spec_record.get('path'):
+        try:
+            from nsbi_agent.workflow.state import read_json
+            default_cutoff = (read_json(spec_record['path']).get('data') or {}).get('cutoff_GeV')
+        except (OSError, ValueError):
+            default_cutoff = None
+    eft_cutoff = eft_validity_cutoff_GeV(simulation, default_cutoff=default_cutoff)
+    eft_weight_ids = [
+        pt['weight_id'] for pt in (simulation.get('reweighting') or [])
+        if pt.get('weight_id') and any(bool(v) for v in (pt.get('coefficients') or {}).values())
+    ]
+    standalone = is_standalone_decay(simulation.get('process'))
     request = SampleRequest(
         event_file=str(Path(event_file).resolve()),
         expected_events=generation.get('nevents'),
         required_weight_ids=required_weight_ids,
+        eft_weight_ids=eft_weight_ids,
+        standalone_decay=standalone,
         run_exit_code=job.get('exit_code'),
         log_file=find_job_log(job),
         eft_cutoff_GeV=eft_cutoff,
@@ -134,19 +163,100 @@ def run_experience_check(store: TaskStore, payload: dict, version: int) -> dict:
     return _retain(store, 5, version, result, {'payload_sha256': json_fingerprint(payload)}, started)
 
 
+_DECAYED_RUN_RE = re.compile(r'^(?P<base>.+)_decayed_(?P<index>\d+)$')
+
+
+def _is_lhe_file(path: Path) -> bool:
+    return path.is_file() and (path.suffix.lower() == '.lhe' or path.name.lower().endswith('.lhe.gz'))
+
+
+def _is_stale_lhe(path: Path, preexisting_lhes: dict[str, list[int]] | None,
+                  preexisting_runs: set[str] | None = None) -> bool:
+    """Return True when path is an unchanged LHE from before this job started."""
+    if preexisting_lhes is not None:
+        prev = preexisting_lhes.get(str(path.resolve()))
+        if prev is None:
+            return False
+        try:
+            st = path.stat()
+            return [st.st_mtime_ns, st.st_size] == list(prev)
+        except OSError:
+            return True
+    return bool(preexisting_runs and path.parent.name in preexisting_runs)
+
+
+def _select_lhe(root: Path, preexisting_lhes: dict[str, list[int]] | None = None,
+                preexisting_runs: set[str] | None = None) -> str | None:
+    """Resolve the unique final LHE under root, preferring MadSpin decayed runs over pre-decay parents."""
+    if not root.is_dir():
+        return None
+    all_candidates = sorted(p for p in root.rglob('*') if _is_lhe_file(p))
+    if not all_candidates:
+        return None
+    candidates = [p for p in all_candidates if not _is_stale_lhe(p, preexisting_lhes, preexisting_runs)]
+    if not candidates:
+        raise ValueError(f'No newly generated LHE found under {root} (only preexisting LHE files exist)')
+    # Group files by top-level run directory when under an Events directory (or nested subdirs).
+    events_root = root if root.name == 'Events' else (root / 'Events' if (root / 'Events').is_dir() else None)
+    if events_root is not None:
+        scoped = [p for p in candidates if p.is_relative_to(events_root)]
+        if scoped:
+            by_run: dict[str, list[Path]] = {}
+            for path in scoped:
+                rel = path.relative_to(events_root)
+                run_name = rel.parts[0] if len(rel.parts) > 1 else ''
+                by_run.setdefault(run_name, []).append(path)
+            # Collapse MadSpin decay chains: <base>_decayed_<k> supersedes <base> and lower <k>.
+            best_decayed: dict[str, tuple[int, str]] = {}
+            for run_name in by_run:
+                match = _DECAYED_RUN_RE.fullmatch(run_name)
+                if match:
+                    base, idx = match.group('base'), int(match.group('index'))
+                    prev = best_decayed.get(base)
+                    if prev is None or idx > prev[0]:
+                        best_decayed[base] = (idx, run_name)
+            active_runs = {}
+            for run_name, files in by_run.items():
+                match = _DECAYED_RUN_RE.fullmatch(run_name)
+                if match:
+                    base = match.group('base')
+                    if best_decayed[base][1] == run_name:
+                        active_runs[run_name] = files
+                elif run_name not in best_decayed:
+                    active_runs[run_name] = files
+            if len(active_runs) > 1:
+                raise ValueError(
+                    f'Ambiguous LHE run directories under {events_root}: {sorted(active_runs)}'
+                )
+            only_files = next(iter(active_runs.values()))
+            if len(only_files) > 1:
+                raise ValueError(
+                    f'Ambiguous LHE files in run directory under {events_root}: {[str(p) for p in only_files]}'
+                )
+            return str(only_files[0])
+    if len(candidates) > 1:
+        raise ValueError(f'Ambiguous LHE event files under {root}: {[str(p) for p in candidates]}')
+    return str(candidates[0])
+
+
 def find_event_file(job: dict) -> str | None:
-    """Locate the LHE/LHE.gz produced by a finished job (expected outputs first)."""
+    """Locate the final LHE/LHE.gz produced by a finished job (expected outputs first)."""
+    pre_runs = set(job.get('preexisting_runs') or ())
+    raw_pre_lhes = job.get('preexisting_lhes')
+    pre_lhes = dict(raw_pre_lhes) if isinstance(raw_pre_lhes, dict) else None
     for expected in job.get('expected_outputs') or []:
         path = Path(expected)
-        if path.is_file() and path.suffix.lower() in {'.lhe', '.gz'}:
+        if _is_lhe_file(path):
+            if _is_stale_lhe(path, pre_lhes, pre_runs):
+                raise ValueError(f'Expected LHE file {path} was not updated by this job')
             return str(path)
         if path.is_dir():
-            found = _first_lhe(path)
+            found = _select_lhe(path, pre_lhes, pre_runs)
             if found:
                 return found
     cwd = Path(job.get('cwd') or '.')
     if cwd.is_dir():
-        return _first_lhe(cwd / 'Events') or _first_lhe(cwd)
+        return _select_lhe(cwd / 'Events', pre_lhes, pre_runs) or _select_lhe(cwd, pre_lhes, pre_runs)
     return None
 
 
@@ -165,31 +275,56 @@ def find_job_log(job: dict) -> str | None:
     return None
 
 
-def find_banner(job: dict) -> str | None:
-    """Locate the MadGraph run banner written next to the sample."""
-    roots = [Path(job.get('cwd') or '.')]
+def find_banner(job: dict, event_file: str | None = None) -> str | None:
+    """Locate the MadGraph run banner paired with the selected event sample."""
+    resolved_event = event_file
+    if resolved_event is None:
+        try:
+            resolved_event = find_event_file(job)
+        except ValueError:
+            resolved_event = None
+    if resolved_event:
+        event_path = Path(resolved_event)
+        run_dir = event_path.parent
+        local = sorted(run_dir.glob('*_banner.txt')) if run_dir.is_dir() else []
+        if not local:
+            return None
+        tag_match = re.search(r'(tag_\d+)', event_path.name)
+        if tag_match:
+            candidates = [p for p in local if p.name.endswith(f'_{tag_match.group(1)}_banner.txt')]
+            if len(candidates) == 1:
+                return str(candidates[0])
+            raise ValueError(f'No unique banner matching {tag_match.group(1)} in {run_dir}: {[p.name for p in local]}')
+        if len(local) == 1:
+            return str(local[0])
+        preferred = [p for p in local if p.name.startswith(run_dir.name + '_')]
+        if len(preferred) == 1:
+            return str(preferred[0])
+        raise ValueError(f'Ambiguous run banners in {run_dir}: {[p.name for p in local]}')
+    roots = []
     for expected in job.get('expected_outputs') or []:
         path = Path(expected)
         if path.is_dir():
             roots.append(path)
         elif path.is_file():
             roots.append(path.parent)
+    roots.append(Path(job.get('cwd') or '.'))
+    preexisting = set(job.get('preexisting_runs') or ())
     for root in roots:
         if not root.is_dir():
             continue
-        matches = sorted(root.rglob('*_banner.txt'))
-        if matches:
+        matches = sorted(
+            p for p in root.rglob('*_banner.txt')
+            if not (preexisting and p.parent.name in preexisting)
+        )
+        if len(matches) == 1:
             return str(matches[0])
     return None
 
 
 def _first_lhe(root: Path) -> str | None:
-    """Return the first sorted LHE or compressed LHE path under the given directory."""
-    if not root.is_dir():
-        return None
-    candidates = sorted([p for p in root.rglob('*') if p.is_file() and
-                         (p.suffix.lower() == '.lhe' or p.name.lower().endswith('.lhe.gz'))])
-    return str(candidates[0]) if candidates else None
+    """Compatibility helper delegating to deterministic final-LHE resolution."""
+    return _select_lhe(root)
 
 
 def _retain(store: TaskStore, number: int, version: int, result, bindings: dict,

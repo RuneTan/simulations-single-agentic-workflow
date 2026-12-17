@@ -80,11 +80,13 @@ class DeliveryStages:
             sample_stored = {}
         sample_data = sample_stored.get('data') or {}
         if sample_data:
+            decay = is_standalone_decay(simulation.get('process'))
             sample_reading = {'events': sample_data.get('events'),
                               'nominal': sample_data.get('nominal'),
-                              ('init_partial_width_GeV' if is_standalone_decay(simulation.get('process'))
+                              ('init_partial_width_GeV' if decay
                                else 'init_cross_section_pb'): [
-                                  row.get('reported_cross_section_pb')
+                                  row.get('reported_partial_width_GeV' if decay else 'reported_cross_section_pb',
+                                          row.get('reported_cross_section_pb'))
                                   for row in (sample_data.get('init') or {}).get('processes') or []]}
             if sample_data.get('eft_validity'):
                 sample_reading['eft_validity'] = sample_data['eft_validity']
@@ -104,6 +106,8 @@ class DeliveryStages:
                                    'me_frame': 'external leg indices defining the polarization frame'},
             'recorded_param_card': recorded_params,
             'sample_reading': sample_reading,
+            **({'flavour_scheme_notice': data['flavour_scheme_notice']}
+               if data.get('flavour_scheme_notice') else {}),
             'scope_note': 'Use recorded card values and their units for actual settings; generation.cuts describes the request.',
         }
 
@@ -160,7 +164,9 @@ class DeliveryStages:
             config['spectrum'] = spectrum
         config_path = self.store.write_json('analysis/analysis_config.json', config)
         directory = config_path.parent
-        native = not particle and standard_plot(request.get('analysis') or {})
+        analysis_req = request.get('analysis') or {}
+        native = not particle and standard_plot(analysis_req)
+        lhe_only = not particle and not analysis_req
         particle_analysis_enabled = bool(spectrum or (self.task.get('runtime') or {}).get('particle_analysis'))
         hepmc_only = particle and not particle_analysis_enabled
         if hepmc_only:
@@ -176,7 +182,10 @@ class DeliveryStages:
                 'observable': 'hepmc_delivery_summary',
                 'observable_unit': '',
                 'selection': 'unfiltered LHE + Pythia 8 HepMC2 (custom particle analysis skipped by default)',
-                'normalization': 'generator LHE cross sections (pb) and event counts',
+                'normalization': (
+                    'generator LHE partial widths (GeV) and event counts'
+                    if config['standalone_decay'] else 'generator LHE cross sections (pb) and event counts'
+                ),
                 'hard_events': record.get('hard_events'),
                 'tried_events': record.get('tried'),
                 'selected_events': record.get('selected'),
@@ -190,18 +199,14 @@ class DeliveryStages:
                 'hepmc_sha256': digest,
                 'init_processes': processes,
             }
-            eft_cfg = request['simulation'].get('eft') or {}
-            has_nonzero_eft = any(bool(v) for v in (eft_cfg.get('coefficients') or {}).values())
-            has_forced_decay = any(
-                ':onMode' in cmd or ':onIfMatch' in cmd or ':onIfAny' in cmd or ':onIfAll' in cmd
-                for cmd in (config.get('shower_decays') or [])
-            )
-            if has_nonzero_eft and has_forced_decay:
-                table['conditional_decay_notice'] = (
-                    'Forced Pythia shower decays yield a conditional cross section and do not include '
-                    'EFT modifications to the decay branching ratio (e.g. tree-level dim-6 contributions to H -> gamma gamma); '
-                    'apply EFT branching-ratio corrections downstream when performing global EFT fits.'
-                )
+            from nsbi_agent.physics.widths import analyze_forced_shower_decays
+            forced_info = analyze_forced_shower_decays(config.get('shower_decays') or [])
+            if forced_info is not None:
+                table['forced_decays'] = True
+                table['cross_section_kind'] = forced_info['cross_section_kind']
+                table['forced_decay_parents'] = forced_info['forced_parent_pdgs']
+                table['forced_decay_modes'] = forced_info['forced_decay_modes']
+                table['conditional_decay_notice'] = forced_info['conditional_decay_notice']
             if configuration.get('sample_reading', {}).get('eft_validity'):
                 table['eft_validity'] = configuration['sample_reading']['eft_validity']
             check_analysis_table(table)
@@ -228,6 +233,45 @@ class DeliveryStages:
                     'or NSBI_PARTICLE_ANALYSIS=1 to enable).'
                 ),
             }
+        elif lhe_only:
+            self.store.event('plot_selected', mode='lhe_only')
+            processes = read_init(event_file, decay=config['standalone_decay'])
+            sample_reading = configuration.get('sample_reading') or {}
+            actual_events = sample_reading.get('events')
+            if actual_events is None:
+                actual_events = _count_lhe_events(event_file)
+            table = {
+                'task_id': state['task_id'],
+                'sample_label': config['sample_label'],
+                'observable': 'lhe_delivery_summary',
+                'observable_unit': '',
+                'selection': 'unfiltered LHE (no plot or spectrum requested)',
+                'normalization': (
+                    'generator LHE partial widths (GeV) and event counts'
+                    if config['standalone_decay'] else 'generator LHE cross sections (pb) and event counts'
+                ),
+                'events': actual_events,
+                'init_processes': processes,
+            }
+            if sample_reading.get('eft_validity'):
+                table['eft_validity'] = sample_reading['eft_validity']
+            check_analysis_table(table)
+            table_path = self.store.write_json('analysis/analysis.json', table)
+            summary = directory / 'summary.md'
+            write_readout(summary, table, config, processes)
+            quantity = 'partial widths' if config['standalone_decay'] else 'cross sections'
+            delivery = {
+                'plot_mode': 'lhe_only',
+                'analysis_config': str(config_path),
+                'analysis_config_sha256': sha256_file(config_path),
+                'table': str(table_path),
+                'table_sha256': sha256_file(table_path),
+                'summary': str(summary),
+                'summary_sha256': sha256_file(summary),
+                'init_processes': processes,
+                'events': event_file,
+                'analysis_summary': f'Verified LHE sample and generator {quantity} are ready (no plot requested).',
+            }
         else:
             from nsbi_agent.optional.analysis_delivery import deliver_plots
 
@@ -244,7 +288,7 @@ class DeliveryStages:
         updates = {'delivery': delivery,
                    'stage': 'experience' if policy.get('draft') and self.gates_enabled else 'done',
                    'message': delivery['analysis_summary']}
-        if not native and not hepmc_only:
+        if not native and not hepmc_only and not lhe_only:
             updates.update(self._record_experience_stage({**state, **updates}, 'analyze_deliver', finished))
         return updates
 
@@ -315,6 +359,22 @@ class DeliveryStages:
                 'message': state.get('message') or 'task failed'}
 
 
+def _count_lhe_events(event_file: str) -> int | None:
+    """Count actual <event> records in a plain or gzip-compressed LHE file."""
+    import gzip
+    import re
+    path = Path(event_file)
+    if not path.is_file():
+        return None
+    pattern = re.compile(rb'<event(?:\s|>)')
+    try:
+        opener = gzip.open if path.suffix.lower() == '.gz' else open
+        with opener(path, 'rb') as stream:
+            return sum(len(pattern.findall(line)) for line in stream)
+    except OSError:
+        return None
+
+
 def analysis_config(task_id, request, event_file):
     """Return the analysis configuration for the request."""
     simulation = request.get('simulation') or {}
@@ -380,15 +440,11 @@ def write_readout(path, table, config, processes):
                      f"{row[value]:.9g} ± {row[error]:.9g} {unit} (generator integration error)")
     if table.get('eft_validity'):
         ev = table['eft_validity']
-        t_extra = (
-            f"; t-channel max sqrt(-t) = {ev['max_sqrt_neg_t_GeV']:.6g} GeV "
-            f"({ev['above_cutoff_t_abs_weight_fraction']:.2%} |weight| > Lambda)"
-            if 'max_sqrt_neg_t_GeV' in ev else ''
-        )
         lines.append(
             f"EFT validity monitor (Lambda = {ev['cutoff_GeV']:.6g} GeV): "
-            f"{ev['above_cutoff_events']} events ({ev['above_cutoff_fraction']:.2%}) have partonic sqrt(s_hat) > Lambda "
-            f"(max {ev['max_sqrt_shat_GeV']:.6g} GeV{t_extra}; {ev['note']})"
+            f"{ev['above_cutoff_events']} events ({ev['above_cutoff_fraction']:.2%}; "
+            f"{ev['above_cutoff_abs_weight_fraction']:.2%} |weight|) have partonic sqrt(s_hat) > Lambda "
+            f"(max {ev['max_sqrt_shat_GeV']:.6g} GeV; {ev['note']})"
         )
     if table.get('conditional_decay_notice'):
         lines.append(f"Physics notice: {table['conditional_decay_notice']}")

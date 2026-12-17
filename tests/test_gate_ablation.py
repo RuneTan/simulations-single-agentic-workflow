@@ -58,7 +58,7 @@ def test_no_gate_graph_runs_without_checker_feedback(tmp_path, monkeypatch):
     result=controller.start(runner.initial_state(task))
     assert result['status']=='completed' and result['checks']=={} and result['check_history']==[]
     assert seen==['plan_resolve','prepare_cards']
-    assert result['delivery']['plot_mode'] == 'template'
+    assert result['delivery']['plot_mode'] == 'lhe_only'
     assert '2.5 ± 0.1 pb' in Path(result['delivery']['summary']).read_text()
     assert result['delivery']['requested_configuration']['recorded_run_card']['me_frame'] == [3, 4]
     assert 'requested_configuration' in result['delivery'] and 'verified_configuration' not in result['delivery']
@@ -112,7 +112,7 @@ def test_disabling_native_card_preparation_uses_general_card_agent(tmp_path, mon
                               'model': {'collection': 'builtin', 'model_id': 'sm', 'restriction': 'default'},
                               'generation': {'nevents': 10, 'seed': 1, 'beam_types': [1, 1],
                                              'beam_energies_GeV': [6500, 6500], 'cuts': [],
-                                             'pdf': {'label': 'nn23lo1', 'set_id': 230000}}},
+                                             'pdf': {'label': 'nn23lo1', 'set_id': 247000}}},
                'production': {'qcd_order': 0, 'qed_order': 2}}
     task = {'task_id': 't', 'task_file': 't.json', 'workspace': str(store.workspace), 'user_request': 'test',
             'fixtures': [], 'experience': {}, 'analysis': {},

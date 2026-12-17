@@ -163,17 +163,21 @@ def initial_state(task: dict) -> dict:
 
 
 def run_task(task_path: str) -> dict:
-    """Load a new task and execute it from initial state."""
+    """Load a new task and execute it from initial state under the workspace lock."""
     try:
         task = load_task_file(task_path)
         store = TaskStore(task['workspace'])
-        if store.exists():
-            raise TaskFileError('workspace already has state; use `./run.sh resume %s`'
-                                % task['task_file'], EXIT_FAILED)
-        store.create()
+        store.workspace.mkdir(parents=True, exist_ok=True)
+        from fcntl import LOCK_EX, flock
+        with (store.workspace / '.resume.lock').open('a') as lock:
+            flock(lock, LOCK_EX)
+            if store.exists():
+                raise TaskFileError('workspace already has state; use `./run.sh resume %s`'
+                                    % task['task_file'], EXIT_FAILED)
+            store.create()
+            return _execute(task, store, initial_state(task))
     except TaskFileError as error:
         return _error_summary(task_path, str(error), error.exit_code)
-    return _execute(task, store, initial_state(task))
 
 
 def run_resume(task_path: str) -> dict:
@@ -260,9 +264,9 @@ def _resume_locked(task: dict, store: TaskStore) -> dict:
         decided = {topic: answer for topic, answer in (task.get('user_decisions') or {}).items()
                    if answer.strip()}
         wanted = {item.get('topic') for item in state.get('user_questions') or []}
-        if wanted and wanted <= set(decided):
-            state['human_interventions'] = int(state.get('human_interventions') or 0) + len(wanted)
-            if state.get('question_return') == 'plan_resolve':
+        if state.get('question_return') == 'plan_resolve':
+            if wanted and wanted <= set(decided):
+                state['human_interventions'] = int(state.get('human_interventions') or 0) + len(wanted)
                 answers = [{'topic': question['topic'], 'question': question['question'],
                             'answer': decided[question['topic']]}
                            for question in state['user_questions']]
@@ -272,14 +276,30 @@ def _resume_locked(task: dict, store: TaskStore) -> dict:
                 state['stage'] = 'plan_resolve'
                 state['user_questions'] = []
                 state['question_return'] = None
+                state['status'] = 'running'
+                state['exit_code'] = None
+                state['message'] = 'user answer received; continuing the task'
             else:
-                state['user_decisions'] = {topic: decided[topic] for topic in wanted}
-                state['stage'] = 'dispositions'
-            state['status'] = 'running'
-            state['exit_code'] = None
-            state['message'] = 'user answer received; continuing the task'
+                return _finalise(store, dict(state), None, 0.0)
         else:
-            return _finalise(store, dict(state), None, 0.0)
+            from nsbi_agent.workflow.stages_plan import resolve_review_decisions
+
+            pending_sha = (state.get('pending_review') or {}).get('sha256') or ''
+            matched, used_keys, _ = resolve_review_decisions(
+                decided, wanted, pending_sha, state.get('consumed_user_decisions') or {}
+            )
+            if wanted and wanted <= set(matched):
+                merged = {k: v for k, v in (state.get('user_decisions') or {}).items()
+                          if isinstance(v, str) and v.strip() and '@' in k}
+                merged.update({k: v for k, v in decided.items() if '@' in k or k in used_keys})
+                state['human_interventions'] = int(state.get('human_interventions') or 0) + len(wanted)
+                state['user_decisions'] = merged
+                state['stage'] = 'dispositions'
+                state['status'] = 'running'
+                state['exit_code'] = None
+                state['message'] = 'user answer received; continuing the task'
+            else:
+                return _finalise(store, dict(state), None, 0.0)
     return _execute(task, store, state)
 
 
@@ -309,6 +329,11 @@ def _execute(task: dict, store: TaskStore, state: dict) -> dict:
                      message='%s: %s' % (type(error).__name__, error))
         store.save_state(final)
     final['usage'] = _merge_usage(final.get('usage'), client.usage.summary())
+    merged_models = list(final.get('response_models') or [])
+    for resp_model in getattr(client, 'response_models', ()):
+        if resp_model not in merged_models:
+            merged_models.append(resp_model)
+    final['response_models'] = merged_models
     store.save_state(final)
     elapsed = round(time.time() - started, 2)
     return _finalise(store, final, client, elapsed)
@@ -334,6 +359,7 @@ def _finalise(store: TaskStore, state: dict, client: ModelClient | None,
         'exit_code': exit_code,
         'message': state.get('message'),
         'model': state.get('model'),
+        'response_models': list(state.get('response_models') or []),
         'runtime': state.get('runtime'),
         'checks': {key: {'status': value.get('status'), 'path': value.get('path'),
                          'sha256': value.get('sha256'), 'summary': value.get('summary'),

@@ -45,16 +45,70 @@ def shower_commands(options):
     return commands
 
 
+_FORBIDDEN_PYTHIA_NAMESPACES = frozenset({
+    'hepmcoutput', 'lhefinputs', 'random', 'main', 'init', 'next', 'stat', 'tune',
+    'jetmatching', 'merging',
+})
+_FORBIDDEN_PYTHIA_KEYS = frozenset({
+    'beams:lhef', 'beams:frametype', 'beams:ida', 'beams:idb',
+    'check:eptolerr', 'check:event',
+})
+_FORBIDDEN_KEY_SUFFIXES = ('file', 'path', 'dir', 'library', 'script', 'xml', 'cmnd')
+
+
 def validate_options(commands, seed):
-    """Check the seed and restrict user commands to allowed single-line settings."""
+    """Check the seed and validate safe single-line Pythia physics and decay settings."""
     if type(seed) is not int or not 1 <= seed <= 900000000:
         raise ValueError("Invalid Pythia random seed")
-    if not isinstance(commands, (list, tuple)) or not all(
-        isinstance(command, str) and re.fullmatch(
-            r"SpaceShower:dipoleRecoil *= *(?:on|off)|[0-9]+:(?:onMode|onIfAny|onIfAll|onIfMatch|mayDecay) *=[ ]*(?:on|off|[-0-9]+(?: +[-0-9]+)*)",
-            command, re.I) for command in commands
-    ):
-        raise ValueError("Expected a list of single-line Pythia decay or dipole recoil commands")
+    if not isinstance(commands, (list, tuple)):
+        raise ValueError("Expected a list of single-line Pythia physics or decay commands")
+    for command in commands:
+        if not isinstance(command, str) or "\n" in command or "\r" in command or "\x00" in command:
+            raise ValueError("Expected single-line Pythia commands without control characters")
+        stripped = command.strip()
+        if "=" not in stripped:
+            raise ValueError(f"Invalid Pythia command syntax: {command!r}")
+        raw_key, raw_arg = (part.strip() for part in stripped.split("=", 1))
+        if ":" not in raw_key or not raw_arg:
+            raise ValueError(f"Invalid Pythia command syntax: {command!r}")
+        namespace, setting = (part.strip() for part in raw_key.split(":", 1))
+        ns_low, set_low = namespace.lower(), setting.lower()
+        key_low = f"{ns_low}:{set_low}"
+        arg_low = raw_arg.lower()
+        if ns_low in _FORBIDDEN_PYTHIA_NAMESPACES or key_low in _FORBIDDEN_PYTHIA_KEYS:
+            raise ValueError(
+                f"Driver-managed Pythia control setting is not overridable: {command!r} "
+                "(the Pythia driver already applies the built-in standalone ATLAS A14 NNPDF23LO tune and "
+                "Check:epTolErr = 1e-4; omit built-in tune/control lines from simulation.shower.decays when "
+                "matching defaults, or call search_manual('pythia tune', 'workflow') for the exact built-in list)"
+            )
+        if set_low.endswith(_FORBIDDEN_KEY_SUFFIXES) or "/" in raw_arg or "\\" in raw_arg:
+            raise ValueError(f"File or path Pythia setting is not allowed in user commands: {command!r}")
+        if re.fullmatch(r"\d+", namespace):
+            if int(namespace) <= 0:
+                raise ValueError(f"Invalid PDG code in Pythia decay command: {command!r}")
+            if set_low == "onmode":
+                valid = arg_low in ("on", "off", "0", "1", "2", "3")
+            elif set_low == "maydecay":
+                valid = arg_low in ("on", "off", "0", "1")
+            elif set_low in ("onifany", "onifall", "onifmatch", "offifany", "offifall", "offifmatch"):
+                valid = all(re.fullmatch(r"-?\d+", tok) and int(tok) != 0 for tok in raw_arg.split())
+            elif re.fullmatch(r"[A-Za-z][A-Za-z0-9_]*", setting):
+                valid = bool(re.fullmatch(r"[A-Za-z0-9_.+-]+(?: +[A-Za-z0-9_.+-]+)*", raw_arg))
+            else:
+                valid = False
+            if not valid:
+                raise ValueError(f"Invalid Pythia particle decay setting: {command!r}")
+            continue
+        if not (re.fullmatch(r"[A-Za-z][A-Za-z0-9_]*", namespace)
+                and re.fullmatch(r"[A-Za-z][A-Za-z0-9_]*", setting)):
+            raise ValueError(f"Invalid Pythia module:setting identifier: {command!r}")
+        if key_low == "spaceshower:dipolerecoil":
+            if arg_low not in ("on", "off"):
+                raise ValueError(f"Invalid SpaceShower:dipoleRecoil flag: {command!r}")
+            continue
+        if not re.fullmatch(r"[A-Za-z0-9_.+,>{}~-]+(?: +[A-Za-z0-9_.+,>{}~-]+)*", raw_arg):
+            raise ValueError(f"Invalid Pythia setting argument: {command!r}")
 
 
 def read_text(path):
@@ -64,7 +118,7 @@ def read_text(path):
     return path.open()
 
 
-def settings(commands, seed, events):
+def settings(commands, seed, events, *, ep_tol_err="1e-4"):
     """Build the Pythia command list for the given seed, event count, and overrides."""
     return [
         *TUNE, "PartonLevel:ISR = on", "PartonLevel:FSR = on",
@@ -72,13 +126,13 @@ def settings(commands, seed, events):
         "HadronLevel:Decay = on", "JetMatching:merge = off", "JetMatching:setMad = off",
         "SysCalc:fullCutVariation = off", "Random:setSeed = on", f"Random:seed = {seed}",
         f"Main:numberOfEvents = {events}", "HEPMCoutput:file = events.hepmc",
-        "HEPMCoutput:scaling = 1.e9", "Beams:frameType = 4", "Check:epTolErr = 1e-4",
+        "HEPMCoutput:scaling = 1.e9", "Beams:frameType = 4", f"Check:epTolErr = {ep_tol_err}",
         *commands, "LHEFInputs:nSubruns = 1", "Main:subrun = 0",
         "Beams:LHEF = input.lhe.gz",
     ]
 
 
-def run(case_id, commands, lhe, output, events, seed=DEFAULT_SEED):
+def run(case_id, commands, lhe, output, events, seed=DEFAULT_SEED, *, ep_tol_err="1e-4"):
     """Shower the supplied LHE into a validated, digest-bound HepMC bundle or reuse a matching bundle."""
     validate_options(commands, seed)
     if type(events) is not int or events <= 0:
@@ -88,7 +142,7 @@ def run(case_id, commands, lhe, output, events, seed=DEFAULT_SEED):
     output.parent.mkdir(parents=True, exist_ok=True)
     if output.exists():
         record = json.loads((output / "run.json").read_text())
-        expected = settings(commands, seed, events)
+        expected = settings(commands, seed, events, ep_tol_err=ep_tol_err)
         if (record["case_id"] == case_id and record["accepted"] == events
                 and record["lhe_sha256"] == sha(lhe)
                 and (output / "shower.cmd").read_text().splitlines() == expected
@@ -115,7 +169,7 @@ def run(case_id, commands, lhe, output, events, seed=DEFAULT_SEED):
             with lhe.open("rb") as src, gzip.open(work / "input.lhe.gz", "wb") as dst:
                 shutil.copyfileobj(src, dst)
         card = work / "shower.cmd"
-        card.write_text("\n".join(settings(commands, seed, events)) + "\n")
+        card.write_text("\n".join(settings(commands, seed, events, ep_tol_err=ep_tol_err)) + "\n")
         env = dict(os.environ)
         env["LD_LIBRARY_PATH"] = str(tools / "lib") + (":" + env["LD_LIBRARY_PATH"] if env.get("LD_LIBRARY_PATH") else "")
         with (work / "shower.log").open("wb") as log:

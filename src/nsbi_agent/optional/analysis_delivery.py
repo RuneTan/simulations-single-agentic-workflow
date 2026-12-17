@@ -145,8 +145,16 @@ def deliver_plots(controller, state, configuration, config_path, event_file, hep
     table = read_json(Path(delivery['table']))
     check_analysis_table(table)
     processes = table['init_processes'] if native else read_init(event_file, decay=config['standalone_decay'])
+    readout_table = dict(table)
+    if hepmc is not None and not readout_table.get('conditional_decay_notice'):
+        from nsbi_agent.physics.widths import analyze_forced_shower_decays
+        forced_info = analyze_forced_shower_decays(config.get('shower_decays') or [])
+        if forced_info is not None:
+            readout_table['conditional_decay_notice'] = forced_info['conditional_decay_notice']
+    if not readout_table.get('eft_validity') and configuration.get('sample_reading', {}).get('eft_validity'):
+        readout_table['eft_validity'] = configuration['sample_reading']['eft_validity']
     summary = directory / 'summary.md'
-    write_readout(summary, table, config, processes)
+    write_readout(summary, readout_table, config, processes)
     delivery.update(summary=str(summary), summary_sha256=sha256_file(summary), init_processes=processes)
     plot = controller._analysis_artifact(artifacts.get('plot'), directory, root=controller.store.workspace, optional=True)
     if plot:

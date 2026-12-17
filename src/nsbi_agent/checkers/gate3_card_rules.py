@@ -8,7 +8,7 @@ from nsbi_agent.physics.boson_cuts import BOSON_PT, leg_pdgs, selected_particles
 from nsbi_agent.backend import backend_info
 from nsbi_agent.physics.readers import read_file, significant_lines, source_digest
 from nsbi_agent.physics.decay_chain import ORDER_SELECTOR, all_decays, channel_key, external_legs, has_squared_decay_order, parse_decay_chain, process_channels
-from nsbi_agent.checkers.gate2_spec import CUTS, NATIVE_JET_QUARKS, check_parton_flavour_coverage, flat_process
+from nsbi_agent.checkers.gate2_spec import CUTS, NATIVE_JET_QUARKS, check_parton_flavour_coverage, dilepton_pt_slot_check, flat_process
 from nsbi_agent.physics.orders import (REFERENCE_SELECTORS, check_combined_np_orders, check_eft_orders,
                                      allowed_pairs, check_excluded_propagator_orders, normalize_production_order)
 from nsbi_agent.physics.polarization import production_head, split_polarization, tagged_particles
@@ -50,51 +50,64 @@ _PDG_NAMES = {
 }
 
 
-def _canonical_members(members, aliases):
-    out, seen, stack = set(), set(), list(members)
-    while stack:
-        raw = stack.pop()
-        token = _PDG_NAMES.get(raw, raw)
-        if token in aliases and token not in seen:
-            seen.add(token)
-            stack.extend(aliases[token])
-        else:
-            out.add(token)
-    return out
+_NATIVE_4F_MULTIPARTICLES = {
+    'p': ['g', 'u', 'c', 'd', 's', 'u~', 'c~', 'd~', 's~'],
+    'j': ['g', 'u', 'c', 'd', 's', 'u~', 'c~', 'd~', 's~'],
+    'l+': ['e+', 'mu+'],
+    'l-': ['e-', 'mu-'],
+    'vl': ['ve', 'vm', 'vt'],
+    'vl~': ['ve~', 'vm~', 'vt~'],
+}
+
+
+def _parse_process_card(text):
+    """Extract native model imports, channels, explicit aliases, effective aliases, and other commands."""
+    imports, processes, aliases, others = [], [], {}, []
+    effective_aliases: dict[str, list[str]] = {k: list(v) for k, v in _NATIVE_4F_MULTIPARTICLES.items()}
+    # MadGraph can wrap recorded commands in the middle of a particle token.
+    for line in significant_lines(re.sub(r'\\\r?\n', '', text)):
+        if line.startswith('import model '):
+            tokens = shlex.split(line)[2:]
+            imports.append(tokens)
+            target = next((tok for tok in tokens if not tok.startswith('-')), '').lower()
+            massless_b = any(tag in target for tag in ('no_b_mass', 'no_masses', 'zeromass_ckm'))
+            for k, v in _NATIVE_4F_MULTIPARTICLES.items():
+                if k not in aliases:
+                    effective_aliases[k] = list(v) + (['b', 'b~'] if massless_b and k in ('p', 'j') else [])
+        elif line.startswith('define '):
+            key, sep, rhs = line.removeprefix('define ').partition('=')
+            key = key.strip().lower()
+            tokens = rhs.replace('/', ' / ').lower().split()
+            if not sep or not key or not tokens or (key in effective_aliases and processes) or tokens.count('/') > 1:
+                raise ValueError('Ambiguous multiparticle definition: ' + line)
+            if '/' in tokens:
+                slash = tokens.index('/')
+                inc_tokens, exc_tokens = tokens[:slash], tokens[slash + 1:]
+                if not inc_tokens or not exc_tokens:
+                    raise ValueError('Ambiguous multiparticle definition: ' + line)
+            else:
+                inc_tokens, exc_tokens = tokens, []
+            if key in inc_tokens + exc_tokens and key not in effective_aliases:
+                raise ValueError('Ambiguous multiparticle definition: ' + line)
+            expand = lambda ts: list(dict.fromkeys(
+                item for t in ts for item in effective_aliases.get(t, [t])
+            ))
+            excluded = {_PDG_NAMES.get(item, item) for item in expand(exc_tokens)}
+            expanded = [item for item in expand(inc_tokens) if _PDG_NAMES.get(item, item) not in excluded]
+            if not expanded:
+                raise ValueError('Ambiguous multiparticle definition: ' + line)
+            aliases[key] = expanded
+            effective_aliases[key] = list(expanded)
+        elif line.startswith(('generate ', 'add process ')):
+            processes.append(line.removeprefix('generate ').removeprefix('add process '))
+        elif not line.startswith('output '):
+            others.append(line)
+    return imports, processes, aliases, effective_aliases, others
 
 
 def process_records(text):
     """Extract native model imports, executed channels, and alias definitions from the process card."""
-    imports, processes, aliases, others = [], [], {}, []
-    stale = set()
-    # MadGraph can wrap recorded commands in the middle of a particle token.
-    for line in significant_lines(re.sub(r'\\\r?\n', '', text)):
-        if line.startswith('import model '):
-            imports.append(shlex.split(line)[2:])
-        elif line.startswith('define '):
-            key, sep, members = line.removeprefix('define ').partition('=')
-            key, members = key.strip().lower(), members.lower().split()
-            # A native export prints the model's default aliases first (e.g.
-            # sm-no_b_mass writes ``define p = 21 2 ... 5 -5`` then ``define j = p``).
-            # Replacing an alias before generation is unambiguous if either its
-            # canonical member set is unchanged or every dependent alias is also
-            # updated before the first generate/add process line.
-            if not sep or not key or not members or key in members or (key in aliases and processes):
-                raise ValueError('Ambiguous multiparticle definition: ' + line)
-            if key in aliases and _canonical_members(members, aliases) != _canonical_members(aliases[key], aliases):
-                for other, other_members in aliases.items():
-                    if other != key and key in other_members:
-                        stale.add(other)
-            aliases[key] = members
-            stale.discard(key)
-        elif line.startswith(('generate ', 'add process ')):
-            if stale:
-                raise ValueError('Ambiguous multiparticle definition: ' + ', '.join(sorted(stale)))
-            processes.append(line.removeprefix('generate ').removeprefix('add process '))
-        elif not line.startswith('output '):
-            others.append(line)
-    if stale:
-        raise ValueError('Ambiguous multiparticle definition: ' + ', '.join(sorted(stale)))
+    imports, processes, aliases, _, others = _parse_process_card(text)
     return imports, processes, aliases, others
 
 
@@ -175,13 +188,17 @@ def check_decay_process(report, requested, processes, prepared, production):
                         wanted_topology, found_topology, 'DECAY_CARD_MISMATCH'):
         return
     excluded = {}
+    eft_decay_review = False
     if prepared.get('model', {}).get('collection') != 'builtin':
         term = prepared['baseline']['contribution']
         if isinstance(term, str):
             excluded = {k: v for k, v in REFERENCE_SELECTORS.get(term, {}).items() if v[0] == 0}
         eft = prepared['original_request']['simulation'].get('eft', {})
-        if eft.get('prediction') == 'sm_plus_linear_and_dim6_squared':
-            excluded['NP'] = (0, 'cap')
+        if eft.get('prediction') is not None:
+            if all(d.selectors.get('NP') in {(0, 'cap'), (0, 'exact')} for d in all_decays(wanted_decays)):
+                excluded['NP'] = (0, 'cap')
+            else:
+                eft_decay_review = True
         if eft.get('propagator_corrections') == 'excluded':
             excluded['NPprop'] = (0, 'cap')
         if eft.get('sm_higgs_loop_vertices', 'excluded') == 'excluded':
@@ -198,6 +215,12 @@ def check_decay_process(report, requested, processes, prepared, production):
             report.unknown(scope, legs, 'Identify the selectors on repeated identical decay clauses')
             continue
         for orders in found[legs]:
+            if eft_decay_review and 'NP' not in clauses[0] and 'NP^2' not in clauses[0]:
+                report.unknown(
+                    f'{scope}.order.NP',
+                    orders.get('NP', 'implicit order'),
+                    'Confirm EFT insertion placement in this decay clause',
+                )
             check_clause_orders(report, scope, clauses[0], orders)
 
     external = external_legs(requested)
@@ -212,7 +235,7 @@ def check_decay_process(report, requested, processes, prepared, production):
 
 def check_process(report, text, prepared, production):
     """Verify the executed process against the prepared request."""
-    imports, processes, aliases, others = process_records(text)
+    imports, processes, aliases, effective_aliases, others = _parse_process_card(text)
     if tuple(others) != NATIVE_LO_PREAMBLE:
         for line in others:
             report.unknown('process_card.command', line, 'Review this additional command')
@@ -241,25 +264,41 @@ def check_process(report, text, prepared, production):
             if not report.check('process_card.reversed_channel', bool(same), 'exact beam-reversed channel', subset):
                 return imports
             subset = subset[:1]
-        check_channel(report, channel, subset, aliases, {**prepared, **binding, 'channel': channel}, production)
+        check_channel(report, channel, subset, aliases, {**prepared, **binding, 'channel': channel}, production,
+                      effective_aliases=effective_aliases)
         offset += count
     if len(channels) > 1:
         report.check('process_card.count', len(processes) == offset, offset, len(processes))
     return imports
 
 
-def check_channel(report, supplied, processes, aliases, prepared, production):
+def check_channel(report, supplied, processes, aliases, prepared, production, effective_aliases=None):
     requested = prepared.get('process')
     if len(processes) == 1:
         check_polarizations(report, requested if requested is not None else supplied, processes[0])
-    if isinstance(supplied, str):
-        external = requested or prepared.get('external_process') or {}
-        for name, members in external.get('multiparticles', {}).items():
-            if name in aliases:
-                particles = selected_particles(prepared['model'])
-                wanted = {particles[p][0] for p in members}
-                found = leg_pdgs(name, aliases, particles)
-                report.check('process_card.alias.' + name, wanted == found, sorted(wanted), sorted(found))
+    active_aliases = effective_aliases if effective_aliases is not None else {**_NATIVE_4F_MULTIPARTICLES, **aliases}
+    if requested is not None:
+        used_legs = {split_polarization(leg)[0] for leg in requested['initial_state'] + requested['final_state']}
+        expected_aliases = {name: members for name, members in requested['multiparticles'].items() if name in used_legs}
+    else:
+        expected_aliases = (prepared.get('external_process') or {}).get('multiparticles', {})
+    if expected_aliases:
+        particles = selected_particles(prepared['model'])
+        for name, members in expected_aliases.items():
+            wanted = {pdg for p in members for pdg in leg_pdgs(p, {}, particles)}
+            if name in active_aliases:
+                try:
+                    found = leg_pdgs(name, active_aliases, particles)
+                except ValueError:
+                    found = None
+            else:
+                found = None
+            report.check(
+                'process_card.alias.' + name,
+                found is not None and wanted == found,
+                sorted(wanted),
+                sorted(found) if found is not None else None,
+            )
     if requested is None:
         check_decay_process(report, supplied, processes, prepared, production)
         return
@@ -293,11 +332,7 @@ def check_channel(report, supplied, processes, aliases, prepared, production):
         report.check('process_card.' + field, legs[field] == requested[field], requested[field], legs[field])
     particle_names = {split_polarization(leg)[0] for leg in legs['initial_state'] + legs['final_state']}
     for name in particle_names:
-        if name in requested['multiparticles']:
-            if isinstance(supplied, str):
-                continue
-            report.check('process_card.alias.' + name, aliases.get(name) == requested['multiparticles'][name], requested['multiparticles'][name], aliases.get(name))
-        elif name in aliases:
+        if name not in requested['multiparticles'] and name in aliases:
             report.check('process_card.shadow.' + name, False, 'selected particle cannot be shadowed by a card alias', aliases[name])
     check_production_orders(report, selectors, prepared, production)
 
@@ -308,8 +343,18 @@ def check_production_orders(report, selectors, prepared, production):
     term = baseline['contribution']
     simple_term = isinstance(term, str) and term in REFERENCE_SELECTORS
     collection = prepared.get('model', {}).get('collection')
+    supplied = prepared.get('channel', prepared['original_request']['simulation']['process'])
+    requested_sq = (
+        {
+            name: (int(val), 'exact' if op == '==' else 'cap')
+            for name, op, val in ORDER_SELECTOR.findall(supplied)
+            if name in {'QCD^2', 'QED^2'}
+        }
+        if isinstance(supplied, str) else {}
+    )
     if collection == 'builtin':
-        report.check('process_card.native_orders', set(selectors) <= {'QCD','QED'}, 'SM coupling orders', selectors)
+        report.check('process_card.native_orders', set(selectors) <= {'QCD', 'QED', 'QCD^2', 'QED^2'},
+                     'SM coupling orders (QCD/QED amplitude or squared orders)', selectors)
     elif baseline['prediction'] is not None or not simple_term:
         known_prediction = check_combined_np_orders(report, selectors, baseline['prediction'])
         eft = prepared['original_request']['simulation'].get('eft', {})
@@ -318,13 +363,32 @@ def check_production_orders(report, selectors, prepared, production):
         else:
             report.unknown('process_card.contribution', baseline, 'Check the combined/custom contribution definition')
     else:
+        eft = prepared['original_request']['simulation'].get('eft', {})
+        if term in ('sm', 'interference', 'dim6_squared') and eft.get('propagator_corrections') == 'linearized':
+            report.check(
+                'process_card.propagator_corrections',
+                False,
+                'excluded (linearized propagator corrections conflict with NPprop=0; run propagator_interference separately)',
+                eft.get('propagator_corrections'),
+                'CONTRIBUTION_ORDER_CONFLICT',
+            )
+        if term == 'propagator_interference' and eft.get('propagator_corrections') == 'excluded':
+            report.check(
+                'process_card.propagator_corrections',
+                False,
+                'linearized (or omitted; contribution="propagator_interference" requires linearized propagator corrections)',
+                eft.get('propagator_corrections'),
+                'CONTRIBUTION_ORDER_CONFLICT',
+            )
         check_eft_orders(report, selectors, term)
+    for sq_name in {'QCD^2', 'QED^2'} & (requested_sq.keys() | selectors.keys()):
+        report.check('process_card.order.' + sq_name, selectors.get(sq_name) == requested_sq.get(sq_name),
+                     requested_sq.get(sq_name), selectors.get(sq_name))
     for name in ('qcd', 'qed'):
         order = normalize_production_order(production.get(name + '_order'))
         if (order is None and name + '_order' in production
                 and collection in ('builtin', 'official')):
             axis = selectors.get(name.upper())
-            supplied = prepared.get('channel', prepared['original_request']['simulation']['process'])
             head = production_head(supplied)
             chain = parse_decay_chain(supplied, nested=True)
             if chain:
@@ -334,15 +398,17 @@ def check_production_orders(report, selectors, prepared, production):
             if collection == 'builtin' and head:
                 max_order = min(99, len(head['initial_state']) + len(head['final_state']) - 2)
             # With another explicit order, MG5 leaves the absent axis at the model limit.
+            sq_key = name.upper() + '^2'
+            sq_ok = (sq_key not in selectors) or (selectors.get(sq_key) == requested_sq.get(sq_key))
             unrestricted = (bool(selectors) or head is not None and len(head['initial_state']) == 1) and (
-                axis is None or axis[1] == 'cap' and axis[0] >= max_order)
+                axis is None or axis[1] == 'cap' and axis[0] >= max_order) and sq_ok
             report.check('process_card.order.' + name.upper(), unrestricted, 'unrestricted SM amplitude order', selectors)
         if order is not None:
             expected = (order['value'], 'exact' if order['mode'] == 'exact' else 'cap')
             actual = selectors.get(name.upper())
             equivalent_zero = expected[0] == 0 and actual in {(0, 'cap'), (0, 'exact')}
             report.check('process_card.order.' + name.upper(), actual == expected or equivalent_zero, expected, actual)
-    for name in set(selectors) - {'NP', 'NP^2', 'NPprop', 'NPprop^2', 'QCD', 'QED', 'SMHLOOP'}:
+    for name in set(selectors) - {'NP', 'NP^2', 'NPprop', 'NPprop^2', 'QCD', 'QED', 'QCD^2', 'QED^2', 'SMHLOOP'}:
         report.unknown('process_card.order.' + name, selectors[name])
     # The effective SM Higgs loop-vertex order is independent of the NP pair checks.
     if prepared.get('model', {}).get('collection') != 'builtin' and selectors.get('SMHLOOP') not in {(0, 'cap'), (0, 'exact')}:
@@ -419,7 +485,9 @@ def check_run(report, actual, prepared):
             wanted.update(zip(targets, generation[source]))
     pdf = generation.get('pdf')
     if pdf is not None:
-        wanted.update(pdlabel=pdf.get('label'), lhaid=pdf.get('set_id'))
+        wanted['pdlabel'] = pdf.get('label')
+        if pdf.get('label') == 'lhapdf':
+            wanted['lhaid'] = pdf.get('set_id')
     for source, target in (('bwcutoff', 'bwcutoff'), ('maxjetflavor', 'maxjetflavor')):
         if source in production:
             wanted[target] = production[source]
@@ -499,6 +567,14 @@ def check_cuts(report, actual, prepared, actual_parameters):
         pairs = final.count('e-') * final.count('e+') + final.count('mu-') * final.count('mu+')
         if pairs != 1:
             report.unknown('cuts.dilepton_pairing', pairs, 'one explicit same-flavour opposite-sign pair is currently interpreted')
+    if 'dilepton_pt' in observables:
+        ok, detail = dilepton_pt_slot_check(final_names, aliases)
+        report.check(
+            'cuts.dilepton_pt_pairing',
+            ok,
+            'single explicit SFOS e/mu pair with no external neutrinos or mixed lepton/parton aliases (MG5 ptllmin/ptllmax also cuts l-nu and nu-nu pairs and skips opposite-flavor or pure-jet subprocesses)',
+            detail,
+        )
     requested = {obs for obs in observables if isinstance(obs, str)}
     if requested & BOTTOM_CUT_FIELDS.keys():
         # In setcuts.f flavours above maxjetflavor through five receive the b cuts.

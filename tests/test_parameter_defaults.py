@@ -100,7 +100,7 @@ def test_repeated_helicity_on_a_decay_parent_is_returned_before_confirmation():
 
 
 @pytest.mark.parametrize('name,supported', [('pT(Z)', False), ('MET', False), ('m(pair)', True),
-                                           ('mll', True), ('mtautau', True), ('Dressed pair invariant mass', True)])
+                                           ('mll', True), ('mtautau', True), ('Dressed pair invariant mass', False)])
 def test_pair_mass_template_checks_the_observable_before_confirmation(name, supported):
     entered = {**DILEPTON_FORM, 'analysis.observable': name}
     review = build_review(entered, {}, {}, 1, check_physics=False)

@@ -25,7 +25,10 @@ class RunStages:
                     'timing': timing,
                     'message': 'job finished with exit code %s' % record.get('exit_code')}
             if not self.gates_enabled:
-                updates['banner'] = checks.find_banner(record)
+                try:
+                    updates['banner'] = checks.find_banner(record)
+                except ValueError:
+                    updates['banner'] = None
             return updates
         reason = 'job %s (exit code %s)' % (record['status'], record.get('exit_code'))
         timeout_info = {}
@@ -86,9 +89,19 @@ class RunStages:
                       'summary': {}, 'review_items': [],
                       'errors': [str(error)], 'failed_checks': []}
         updates = self._record_check(state, 'sample', record)
-        banner = checks.find_banner(state.get('job') or {})
+        banner_error = None
+        try:
+            banner = checks.find_banner(state.get('job') or {})
+        except ValueError as error:
+            banner = None
+            banner_error = str(error)
         banner_record = None
-        if banner:
+        if banner_error is not None:
+            banner_record = {'number': 3, 'status': 'failed', 'phase': 'run_record',
+                             'errors': [banner_error], 'path': None}
+            updates = {**updates, **self._record_check({**state, **updates}, 'cards_run_record',
+                                                      banner_record)}
+        elif self.gates_enabled or banner:
             banner_state = {**state, 'banner': banner}
             try:
                 banner_record = checks.run_card_check(self.store, banner_state, version, 'run_record')
@@ -97,7 +110,8 @@ class RunStages:
                                  'errors': [str(error)], 'path': None}
             updates = {**updates, **self._record_check({**state, **updates}, 'cards_run_record',
                                                       banner_record)}
-            updates['banner'] = banner
+            if banner:
+                updates['banner'] = banner
         status = record['status']
         banner_status = (banner_record or {}).get('status')
         # Audit F3: a failed run-record check is a configuration failure after the
@@ -119,6 +133,11 @@ class RunStages:
                     'version': state.get('spec_version', 0) + 1,
                     'status': 'failed',
                     'bindings': {'request_sha256': state.get('request_sha256')},
+                    'errors': [
+                        'phase_space.zero_cross_section: MadGraph reported zero cross section '
+                        '(check generation cut minimum/maximum bounds, cut_decays, and model/PDF settings). '
+                        + zero_diag.splitlines()[0]
+                    ],
                     'failed_checks': [[
                         'phase_space.zero_cross_section',
                         'positive LO cross section under the confirmed process, cuts and parameters',
@@ -134,6 +153,13 @@ class RunStages:
             else:
                 updates.update(self._fail('MadGraph reported zero cross section (cuts or phase space empty): '
                                           + zero_diag.splitlines()[0]))
+            return updates
+        if status == 'failed' and banner is None:
+            if self._can_repair(state):
+                updates.update(repairs=int(state.get('repairs') or 0) + 1, stage='prepare_cards',
+                               job={}, repair_feedback={'check': 4, 'record': record})
+            else:
+                updates.update(self._fail('checker 4 failed and the repair budget is exhausted'))
             return updates
         if banner_status == 'failed':
             if self._can_repair(state):
@@ -153,12 +179,14 @@ class RunStages:
             else:
                 updates.update(self._fail('checker 4 failed and the repair budget is exhausted'))
             return updates
+        unresolved = []
         if status == 'needs_review' and not self._review_resolved(state, record):
-            updates.update(stage='dispositions', pending_review=record,
-                           disposition_return='analyze_deliver')
-            return updates
+            unresolved.append(record)
         if banner_status == 'needs_review' and not self._review_resolved(state, banner_record):
-            updates.update(stage='dispositions', pending_review=banner_record,
+            unresolved.append(banner_record)
+        if unresolved:
+            updates.update(stage='dispositions', pending_review=unresolved[0],
+                           pending_reviews=unresolved[1:],
                            disposition_return='analyze_deliver')
             return updates
         updates['stage'] = 'analyze_deliver'
@@ -183,7 +211,7 @@ class RunStages:
             if (record.get('check_number') != 4 or not accepted
                     or (record.get('bindings') or {}).get('event_file_sha256') != digest):
                 return self._fail('Shower input does not match the LHE accepted by checker 4.')
-        signature = json_fingerprint([digest, events, seed, commands, list(shower.TUNE)])
+        signature = json_fingerprint([digest, shower.settings(commands, seed, events)])
         destination = self.store.workspace / 'shower' / signature
         record = shower.run(self.task.get('case_id') or state['task_id'], commands, lhe, destination, events, seed)
         return {'shower': {'directory': str(destination), **record}, 'stage': 'analyze_deliver'}

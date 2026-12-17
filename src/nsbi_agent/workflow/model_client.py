@@ -275,6 +275,7 @@ class ModelClient:
         """Initialize the client and its usage counters."""
         self.config = config
         self.usage = Usage()
+        self.response_models: list[str] = []
 
     def probe(self) -> dict:
         """Smallest possible connectivity call, used for the delivery record."""
@@ -303,6 +304,9 @@ class ModelClient:
             self.usage.add(result['usage'])
         except (AttributeError, TypeError, ValueError, OverflowError):
             raise ModelError('unexpected model usage') from None
+        resp_model = result.get('model')
+        if isinstance(resp_model, str) and resp_model.strip() and resp_model not in self.response_models:
+            self.response_models.append(resp_model)
         return {**result, 'latency_s': round(time.monotonic() - started, 3)}
 
     def _post(self, payload: dict) -> dict:

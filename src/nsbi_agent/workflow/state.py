@@ -129,9 +129,11 @@ class TaskState(TypedDict, total=False):
     timed_out_launch: dict | None
     dispositioned: list
     pending_review: dict
+    pending_reviews: list
     disposition_return: str
     user_questions: list
     user_decisions: dict
+    consumed_user_decisions: dict
     question_return: str | None
     clarifications: list
     human_interventions: int
@@ -161,6 +163,7 @@ class TaskState(TypedDict, total=False):
     prepared_request_sha256: str | None
     banner: str
     model: dict
+    response_models: list
     checks: dict         # check name -> latest retained evidence record
     check_history: list
     dispositions: list

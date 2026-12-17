@@ -160,7 +160,7 @@ def test_ttbar_accepts_only_proven_inactive_auxiliary_mass(card_case, mass, mt, 
         'initial_state': ['p', 'p'], 'final_state': final_state, 'multiparticles': {'p': proton},
     })
     simulation['sm_inputs'].update(MT=172.5, ymt=172.5)
-    simulation['generation'].update(beam_types=[1, 1], pdf={'label': 'nn23lo1', 'set_id': 230000})
+    simulation['generation'].update(beam_types=[1, 1], pdf={'label': 'nn23lo1', 'set_id': 247000})
     payload['request']['production'] = {'qcd_order': 2, 'qed_order': 0}
     proc = Path(paths['process_card'])
     process = 'p p > ' + ('b b~' if scope == 'wrong_channel' else ' '.join(final_state))

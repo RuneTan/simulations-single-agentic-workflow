@@ -212,10 +212,21 @@ def sample_label(process):
 
 def is_standalone_decay(process):
     """Recognize a process with a single incoming leg for decay-specific bookkeeping."""
-    if isinstance(process, dict):
-        incoming = process.get('initial_state') or []
-    elif isinstance(process, str) and '>' in process:
-        incoming = process.strip().removeprefix('generate ').split('>', 1)[0].split()
-    else:
+    channels = process_channels(process)
+    if not channels:
         return False
-    return len(incoming) == 1
+    for channel in channels:
+        if isinstance(channel, dict):
+            incoming = channel.get('initial_state') or []
+        elif isinstance(channel, str) and '>' in channel:
+            head = channel.strip()
+            for prefix in ('generate ', 'add process '):
+                if head.lower().startswith(prefix):
+                    head = head[len(prefix):]
+                    break
+            incoming = head.split('>', 1)[0].split()
+        else:
+            return False
+        if len(incoming) != 1:
+            return False
+    return True

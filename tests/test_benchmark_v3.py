@@ -17,7 +17,7 @@ from nsbi_agent.workflow.card_preparation import prepare_confirmed, process_comm
 
 def generation(cuts):
     return {'beam_types': [1, 1], 'beam_energies_GeV': [6500, 6500], 'nevents': 10, 'seed': 23,
-            'pdf': {'label': 'nn23lo1', 'set_id': 230000}, 'cuts': cuts}
+            'pdf': {'label': 'nn23lo1', 'set_id': 247000}, 'cuts': cuts}
 
 
 def cut(obs, bound, **fields):
@@ -31,9 +31,9 @@ def cut(obs, bound, **fields):
      'sm', 'default', None, [cut('dijet_mass', 300)]),
     ('sm-wz-trilepton', 'p p > w+{0} z{0} j QCD=1, w+ > mu+ vm, z > e+ e-',
      'sm', 'zeromass_ckm', None, [cut('boson_pt', 60, particle='z')]),
-    ('eft-zh-combined', 'u u~ > z h, z > e+ e-', 'U35', 'massless', 'cHW', [cut('dilepton_pt', 20)]),
+    ('eft-zh-combined', 'u u~ > z h, z > e+ e- NP=0', 'U35', 'massless', 'cHW', [cut('dilepton_pt', 20)]),
     ('eft-zh-combined', 'u u~ > z h', 'U35', 'massless', 'cHq3', []),
-    ('top-chromodipole', 'g g > t t~, (t > b w+, w+ > mu+ vm), t~ > b~ w-',
+    ('top-chromodipole', 'g g > t t~, (t > b w+ NP=0, w+ > mu+ vm NP=0), t~ > b~ w- NP=0',
      'top', 'massless', 'ctGRe', [cut('bottom_pt', 20), cut('abs_bottom_rapidity', 0, maximum=3, unit='dimensionless')]),
     ('wz-ow-interference', 'u d~ > w+ z', 'U35', 'massless', 'cW', []),
     ('w-charm-charge', ['s~ g > w+ c~, w+ > mu+ vm', 's g > w- c, w- > mu- vm~'],
@@ -125,6 +125,7 @@ def test_dynamic_scale_and_dipole_options():
                             'ParticleDecays:limitTau0 = on', 'ParticleDecays:tau0Max = 10.0',
                             'TimeShower:recoilStrategyRF = 1', 'StringFragmentation:stopMass = 1.0']
     assert 'Check:epTolErr = 1e-4' in lines
+    assert 'Check:epTolErr = 1e-2' in shower.settings([], 17, 1, ep_tol_err='1e-2')
 
 
 def test_local_qualifiers_large_orders_and_alias_overlap():
@@ -191,7 +192,7 @@ def test_five_flavour_native_preamble_and_partial_sm_orders():
         'eft': {'contribution': 'sm'},
         'stage': 'particle',
         'generation': {'beam_types': [1, 1], 'beam_energies_GeV': [6500, 6500], 'nevents': 5000, 'seed': 1,
-                       'pdf': {'label': 'nn23lo1', 'set_id': 230000}, 'cuts': []},
+                       'pdf': {'label': 'nn23lo1', 'set_id': 247000}, 'cuts': []},
     }
     res = validate_spec(IntentRequest(simulation=multi_sim, production={'qcd_order': 2, 'qed_order': 0}))
     assert res.status == 'succeeded' and not res.errors
@@ -217,7 +218,7 @@ def test_explicit_cut_decays_idempotent_reverse_beams_and_null_pair_pdg():
         'stage': 'particle',
         'generation': {
             'beam_types': [1, 1], 'beam_energies_GeV': [6500, 6500], 'nevents': 5000, 'seed': 7,
-            'pdf': {'label': 'nn23lo1', 'set_id': 230000}, 'cut_decays': False,
+            'pdf': {'label': 'nn23lo1', 'set_id': 247000}, 'cut_decays': False,
             'cuts': [{'observable': 'dijet_mass', 'minimum': 250, 'maximum': None, 'unit': 'GeV', 'parton_scope': 'native_jets'}],
         },
     }

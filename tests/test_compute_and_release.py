@@ -276,7 +276,7 @@ def test_native_boson_cut_is_rebuilt_on_relocation(tmp_path):
     request = {'simulation': {
         'model': model, 'process': 'u u~ > z a', 'stage': 'parton',
         'generation': {'seed': 42, 'nevents': 20, 'beam_types': [1, 1], 'beam_energies_GeV': [6500, 6500],
-                       'pdf': {'label': 'nn23lo1', 'set_id': 230000},
+                       'pdf': {'label': 'nn23lo1', 'set_id': 247000},
                        'cuts': [{'observable': 'boson_pt', 'particle': 'z', 'minimum': 60, 'unit': 'GeV'}]},
         'eft': {'contribution': 'sm', 'coefficients': {}, 'coefficient_policy': 'zero_then_set',
                 'width_policy': 'fixed_ufo_defaults', 'cutoff_GeV': 1000,

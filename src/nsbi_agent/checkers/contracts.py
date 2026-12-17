@@ -87,6 +87,8 @@ class SampleRequest(StrictModel):
     event_file: FilePath
     expected_events: int | None = Field(default=None, gt=0)
     required_weight_ids: list[Text] = Field(default_factory=list)
+    eft_weight_ids: list[Text] | None = None
+    standalone_decay: bool = False
     run_exit_code: int | None = None
     log_file: FilePath | None = None
     eft_cutoff_GeV: float | int | None = Field(default=None, gt=0)

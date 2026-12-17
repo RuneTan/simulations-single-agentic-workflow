@@ -17,7 +17,7 @@ from nsbi_agent.physics.orders import normalize_production_order
 from nsbi_agent.physics.readers import (
     DATA, UnsupportedSyntax, banner_sections, parse_lha, read_file, read_run_card,
 )
-from nsbi_agent.physics.widths import check_decay_chain_widths
+from nsbi_agent.physics.widths import check_decay_chain_widths, decayed_resonance_parameters
 
 
 # Official SMEFTsim 3.0.2 auxiliary particles (z1, w1+, t1, h1) that couple only via NPprop vertices.
@@ -157,6 +157,123 @@ def check_extra_parameter_rows(report, actual_lha, actual, parameters, restricti
             report.unknown('param_card.coordinate', coord)
 
 
+_QUARK_PDG_MASS_PARAM = {1: 'MD', 2: 'MU', 3: 'MS', 4: 'MC', 5: 'MB'}
+_BUILTIN_5FS_PDFS = frozenset({'nn23lo', 'nn23lo1', 'nn23nlo', 'cteq6_m', 'cteq6_l', 'cteq6l1'})
+
+
+def check_collinear_beam_and_flavour_scheme(report, data: dict, process_text: str, run: dict,
+                                            mass_inputs: dict, model: dict, *, stage: str | None) -> None:
+    """Check collinear hadron-beam parton masslessness for particle showering and record flavour-scheme notices."""
+    lpp1, lpp2 = run.get('lpp1', 0), run.get('lpp2', 0)
+    if abs(lpp1) != 1 and abs(lpp2) != 1:
+        return
+    try:
+        _, channels, proc_aliases, _ = process_records(process_text)
+        particles = selected_particles(model)
+    except Exception as exc:
+        unresolved = {'error': str(exc), 'stage': stage or 'parton'}
+        data['collinear_beam_check_unresolved'] = unresolved
+        report.unknown(
+            'param_card.collinear_beam_parton_mass',
+            unresolved,
+            f'Could not resolve proc_card channels or model particles to check collinear beam-parton kinetic '
+            f'masses and candidate incoming flavours: {exc}',
+        )
+        return
+    from nsbi_agent.physics.boson_cuts import leg_pdgs, native_aliases
+    from nsbi_agent.physics.polarization import split_polarization
+    mb_val = mass_inputs.get('MB', 0)
+    aliases = {**native_aliases(isinstance(mb_val, (int, float)) and not isinstance(mb_val, bool) and mb_val == 0),
+               **proc_aliases}
+    incoming_pdgs: set[int] = set()
+    unresolved_legs: list[dict] = []
+    had_beam_channel = False
+    for ch in channels:
+        lhs = ch.split('>', 1)[0].split()
+        if len(lhs) != 2:
+            continue
+        had_beam_channel = True
+        for beam_flag, tok in zip((lpp1, lpp2), lhs):
+            if abs(beam_flag) != 1:
+                continue
+            leg = split_polarization(tok)[0].lower()
+            try:
+                incoming_pdgs.update(abs(code) for code in leg_pdgs(leg, aliases, particles))
+            except Exception as exc:
+                unresolved_legs.append({'leg': leg, 'channel': ch, 'error': str(exc)})
+    if unresolved_legs:
+        data['collinear_beam_unresolved_legs'] = unresolved_legs
+        report.unknown(
+            'param_card.collinear_beam_parton_mass',
+            {'unresolved_incoming_legs': unresolved_legs, 'stage': stage or 'parton'},
+            'Could not resolve one or more incoming hadron-beam leg tokens from proc_card to verify '
+            'collinear beam-parton kinetic masslessness and candidate incoming flavours.',
+        )
+    elif not had_beam_channel and not report.errors:
+        unresolved = {'error': 'no 2-to-N hadron-beam channels found in proc_card', 'stage': stage or 'parton'}
+        data['collinear_beam_check_unresolved'] = unresolved
+        report.unknown(
+            'param_card.collinear_beam_parton_mass',
+            unresolved,
+            'No 2-to-N hadron-beam channels were parsed from proc_card to verify collinear beam-parton '
+            'kinetic masslessness and candidate incoming flavours.',
+        )
+    incoming_quarks = sorted(p for p in incoming_pdgs if 1 <= p <= 5)
+    massive_incoming = {}
+    for pdg in sorted(incoming_pdgs):
+        mname = _QUARK_PDG_MASS_PARAM.get(pdg)
+        mval = mass_inputs.get(mname) if mname else None
+        if isinstance(mval, (int, float)) and not isinstance(mval, bool) and float(mval) > 0.0:
+            massive_incoming[mname] = float(mval)
+    pdlabel = str(run.get('pdlabel', '')).strip().lower()
+    if massive_incoming:
+        notice = {
+            'massive_incoming_partons_GeV': massive_incoming,
+            'candidate_incoming_quark_pdgs': incoming_quarks,
+            'basis': 'proc_card_aliases',
+            'pdlabel': pdlabel,
+            'stage': stage or 'parton',
+        }
+        data['collinear_beam_mass_notice'] = notice
+        if stage == 'particle' and not report.errors:
+            report.unknown(
+                'param_card.collinear_beam_parton_mass',
+                notice,
+                f'Candidate incoming hadron-beam quarks from proc_card carry nonzero kinetic masses '
+                f'{massive_incoming} GeV in param_card with collinear PDF {pdlabel!r} and Pythia 8 showering '
+                f'(violating massless beam kinematics E = |pz|). Zero active incoming light-quark kinetic masses '
+                f'via simulation.sm_inputs for collinear beam kinematics; separately, confirm any unspecified '
+                f'physics-model baseline choices (such as zeroing light-fermion Yukawas or CKM parameters under '
+                f'SMEFTsim restriction="full") with the user.',
+            )
+    if (isinstance(mb_val, (int, float)) and not isinstance(mb_val, bool) and float(mb_val) > 0.0
+            and pdlabel in _BUILTIN_5FS_PDFS and had_beam_channel):
+        excludes_incoming_b = (not unresolved_legs) and (5 not in incoming_pdgs)
+        if excludes_incoming_b or run.get('maxjetflavor') == 4:
+            data['flavour_scheme_notice'] = {
+                'basis': 'proc_card_aliases',
+                'candidate_incoming_quark_pdgs': incoming_quarks,
+                'incoming_b_excluded_by_proc_card': excludes_incoming_b,
+                'mb_GeV': float(mb_val),
+                'maxjetflavor': run.get('maxjetflavor'),
+                'pdf_label': pdlabel,
+                'pdf_and_alphas_flavour_scheme': '5FS_builtin',
+                'summary': (
+                    f'Massive-bottom LO hard process (MB={float(mb_val):g} GeV, '
+                    f'candidate_incoming_quark_pdgs={incoming_quarks}, maxjetflavor={run.get("maxjetflavor")}) '
+                    f'paired with built-in 5FS PDF/alpha_s evolution ({pdlabel!r}). '
+                    + (
+                        'Incoming b is excluded by proc_card aliases, while PDF and alpha_s still evolve in 5FS; '
+                        'do not describe this standalone setup as a full 4FS calculation (strict 4FS production '
+                        'requires an nf4 LHAPDF set and matching shower setup).'
+                        if excludes_incoming_b else
+                        'Candidate incoming flavours from proc_card still include b (or could not be fully '
+                        'resolved) while MB > 0 and maxjetflavor = 4; this is NOT a b-excluded massive-b setup.'
+                    )
+                ),
+            }
+
+
 def validate_cards(request: CardValidationRequest):
     """Compare supplied native cards and evidence with the prepared request and report unresolved settings."""
     # Re-run Gate 2 on the supplied request first so card checks always compare against
@@ -205,9 +322,12 @@ def validate_cards(request: CardValidationRequest):
         eft = request.request.simulation.get('eft', {})
         expected = {**prepared.data['sm_inputs'], **prepared.data['baseline']['coefficients'],
                     **({'LambdaSMEFT': prepared.data['cutoff_GeV']} if 'LambdaSMEFT' in catalog['parameters'] else {})}
+        user_sm_inputs = request.request.simulation.get('sm_inputs') or {}
+        decayed_names = {
+            wname for wname, _ in decayed_resonance_parameters(request.request.simulation.get('process'))
+        }
         allow_auto_card = (
-            request.phase == 'configuration'
-            and (eft.get('width_policy') == 'auto' or any(v == 'Auto' for v in expected.values()))
+            eft.get('width_policy') == 'auto' or any(v == 'Auto' for v in expected.values())
         )
         actual_lha = parse_lha(texts['param_card'], allow_auto=allow_auto_card)
         check_native_slha_inventory(
@@ -225,25 +345,40 @@ def validate_cards(request: CardValidationRequest):
         auto_decay_coords = set()
         for name, value in expected.items():
             row = catalog['parameters'][name]
-            is_auto_expected = (row['block'] == 'DECAY' and (value == 'Auto' or eft.get('width_policy') == 'auto'))
+            coord = (row['block'], tuple(row['code']))
+            is_auto_required = (
+                row['block'] == 'DECAY'
+                and (
+                    value == 'Auto'
+                    or (eft.get('width_policy') == 'auto' and name not in user_sm_inputs and name in decayed_names)
+                )
+            )
+            is_auto_optional = (
+                row['block'] == 'DECAY'
+                and eft.get('width_policy') == 'auto'
+                and name not in user_sm_inputs
+                and not is_auto_required
+            )
             if name not in actual and model['collection'] in ('builtin', 'official') and source_verified and value in (0, 1):
-                if restriction_rows.get((row['block'], tuple(row['code']))) == value:
+                if restriction_rows.get(coord) == value:
                     fixed_inputs[name] = value
                     continue
             if name not in actual:
                 report.unknown('param_card.' + name, 'parameter absent', 'Read the evaluated restricted card')
-            elif is_auto_expected:
-                coord = (row['block'], tuple(row['code']))
+            elif is_auto_required:
                 auto_decay_coords.add(coord)
                 if request.phase == 'configuration':
-                    ok_auto = (actual[name] == 'Auto') if value == 'Auto' else (
-                        actual[name] == 'Auto' or (isinstance(actual[name], (int, float)) and actual[name] >= 0)
-                    )
-                    report.check('param_card.' + name, ok_auto, 'Auto (or nonnegative evaluated width)', actual[name])
+                    report.check('param_card.' + name, actual[name] == 'Auto', 'Auto', actual[name])
                 else:
-                    report.check('param_card.' + name,
-                                 isinstance(actual[name], (int, float)) and not isinstance(actual[name], bool) and actual[name] >= 0,
-                                 'finite evaluated decay width [GeV] from MG5 Auto computation', actual[name])
+                    ok_run = (
+                        actual[name] == 'Auto'
+                        or (isinstance(actual[name], (int, float)) and not isinstance(actual[name], bool) and actual[name] >= 0)
+                    )
+                    report.check('param_card.' + name, ok_run,
+                                 'Auto (evaluated in banner) or finite nonnegative decay width [GeV]', actual[name])
+            elif is_auto_optional and actual[name] == 'Auto':
+                auto_decay_coords.add(coord)
+                report.check('param_card.' + name, True, 'Auto (or exact UFO default width)', actual[name])
             else:
                 if not isinstance(actual[name], (int, float)) or isinstance(actual[name], bool):
                     report.check('param_card.' + name, False, value, actual[name])
@@ -293,12 +428,16 @@ def validate_cards(request: CardValidationRequest):
         run = read_run_card(texts['run_card'])
         check_run(report, run, prepared.data)
         cut_inputs = {**fixed_inputs, **actual}
-        for pdg, name in ((1, 'MD'), (2, 'MU'), (3, 'MS'), (13, 'MMU')):
+        for pdg, name in ((1, 'MD'), (2, 'MU'), (3, 'MS'), (4, 'MC'), (5, 'MB'), (13, 'MMU')):
             coord = 'MASS', (pdg,)
             if coord in actual_lha:
                 cut_inputs[name] = actual_lha[coord]
         for binding in prepared.data.get('channels', [{}]):
             check_cuts(report, run, {**prepared.data, **binding}, cut_inputs)
+        check_collinear_beam_and_flavour_scheme(
+            report, data, texts['process_card'], run, cut_inputs, model,
+            stage=request.request.simulation.get('stage'),
+        )
         targets = prepared.data.get('boson_pt_targets')
         if targets:
             _, channels, aliases, _ = process_records(texts['process_card'])

@@ -60,23 +60,31 @@ def is_prompt(particle):
     return not any(is_hadron(parent.pid) for parent in ancestors(particle))
 
 
-def nominal_weight(event):
-    """Select the unique nominal HepMC weight using run metadata when multiple weights are present."""
+def _select_nominal_weight(event):
+    """Select the unique nominal HepMC weight and report its scaling kind ('nominal', 'unnamed', or 'merging_prescaled')."""
     weights = event.weights
     if not len(weights):
         raise ValueError('Missing nominal HepMC weight')
     names = [name.strip().casefold() for name in event.run_info.weight_names] if event.run_info else []
     if len(weights) == 1 and names in ([], ['']):
-        return float(weights[0])
+        return float(weights[0]), 'unnamed'
     if len(names) != len(weights):
         raise ValueError('HepMC weight names and values differ in length')
     matches = [i for i, name in enumerate(names) if name in ('nominal', 'central', '0', 'weight')]
-    # MG5 can also store a separately scaled no-merging weight alongside Weight.
-    if not matches:
-        matches = [i for i, name in enumerate(names) if re.fullmatch(r'weight_merging=0(?:\.0+)?', name)]
+    if matches:
+        if len(matches) != 1:
+            raise ValueError('Cannot identify a unique nominal HepMC weight')
+        return float(weights[matches[0]]), 'nominal'
+    # MG5aMC_PY8_interface can also store a pre-scaled no-merging weight when raw Weight is absent.
+    matches = [i for i, name in enumerate(names) if re.fullmatch(r'weight_merging=0(?:\.0+)?', name)]
     if len(matches) != 1:
         raise ValueError('Cannot identify a unique nominal HepMC weight')
-    return float(weights[matches[0]])
+    return float(weights[matches[0]]), 'merging_prescaled'
+
+
+def nominal_weight(event):
+    """Select the unique nominal HepMC weight using run metadata when multiple weights are present."""
+    return _select_nominal_weight(event)[0]
 
 
 def histogram(path: Path, case_id, edges, select, *, units="GeV", counters=()):
@@ -90,14 +98,24 @@ def histogram(path: Path, case_id, edges, select, *, units="GeV", counters=()):
     cutflow = dict.fromkeys(counters, 0)
     total = 0
     total_w = total_w2 = 0.
+    positive_w = negative_w = 0.
+    weight_kind = None
     with pyhepmc.open(str(path)) as events:
         for event in events:
-            w = nominal_weight(event)
+            w, kind = _select_nominal_weight(event)
+            if weight_kind is None:
+                weight_kind = kind
+            elif weight_kind != kind:
+                raise ValueError('Inconsistent HepMC nominal weight kind across events')
             if not isfinite(w):
                 raise ValueError("Nonfinite nominal event weight")
             total += 1
             total_w += w
             total_w2 += w*w
+            if w >= 0.:
+                positive_w += w
+            else:
+                negative_w += w
             value, flags = select(event)
             if missing := cutflow.keys() - flags.keys():
                 raise ValueError(f"Missing requested counters: {sorted(missing)}")
@@ -113,10 +131,11 @@ def histogram(path: Path, case_id, edges, select, *, units="GeV", counters=()):
             weights[i] += w
             squares[i] += w*w
     return dict(case_id=case_id,edges=edges,units=units,total_events=total,selected_events=sum(counts),
-                total_sumw=total_w,total_sumw2=total_w2,selected_sumw=sum(weights),selected_sumw2=sum(squares),
+                total_sumw=total_w,total_sumw2=total_w2,positive_sumw=positive_w,negative_sumw=negative_w,
+                selected_sumw=sum(weights),selected_sumw2=sum(squares),
                 counts=counts[1:-1],sumw=weights[1:-1],sumw2=squares[1:-1],cutflow=cutflow,
                 underflow_count=counts[0],overflow_count=counts[-1],underflow=weights[0],overflow=weights[-1],
-                underflow_sumw2=squares[0],overflow_sumw2=squares[-1])
+                underflow_sumw2=squares[0],overflow_sumw2=squares[-1],weight_kind=weight_kind)
 
 
 class ParticleEvent:
@@ -169,13 +188,14 @@ class ParticleEvent:
 
         return [p for p in copies if from_hard_process(p)]
 
-    def last_open_hadrons(self, flavour):
+    def last_open_hadrons(self, flavour, *, min_pt=0.0):
         return [p for p in self.particles if has_open_heavy_flavour(p.pid, flavour)
-                and not any(has_open_heavy_flavour(c.pid, flavour) for c in p.children)]
+                and not any(has_open_heavy_flavour(c.pid, flavour) for c in p.children)
+                and (min_pt <= 0.0 or self.vector(p).pt() > min_pt)]
 
     @staticmethod
     def _direct_higgs_photon(particle):
-        """Return True when a photon originates directly from a Higgs decay (following photon copies)."""
+        """Return True when a photon originates directly from a neutral scalar Higgs decay (following photon copies)."""
         seen = {particle.id}
         stack = list(particle.parents)
         while stack:
@@ -183,16 +203,17 @@ class ParticleEvent:
             if parent.id in seen:
                 continue
             seen.add(parent.id)
-            if parent.pid == 25:
+            if parent.pid in (25, 35, 36):
                 return True
             if parent.pid == 22:
                 stack.extend(parent.parents)
         return False
 
-    def dressed(self, radius=0.1):
-        """Build dressed lepton four-vectors using nearby prompt non-Higgs photons."""
+    def _dressed_with_ids(self, radius=0.1):
+        """Build dressed lepton four-vectors and track excluded bare lepton + dressing photon IDs."""
         leptons = [p for p in self.stable if abs(p.pid) in (11,13) and self.prompt(p)]
         momenta = [self.vector(p) for p in leptons]
+        excluded_ids = {p.id for p in leptons}
         if leptons:
             for photon in self.stable:
                 if photon.pid != 22 or not self.prompt(photon) or self._direct_higgs_photon(photon):
@@ -202,7 +223,16 @@ class ParticleEvent:
                 i = min(range(len(distances)),key=distances.__getitem__)
                 if distances[i] < radius:
                     momenta[i] = momenta[i] + v
-        return list(zip(leptons,momenta))
+                    excluded_ids.add(photon.id)
+        return list(zip(leptons,momenta)), frozenset(excluded_ids)
+
+    def dressed(self, radius=0.1):
+        """Build dressed lepton four-vectors using nearby prompt non-Higgs photons."""
+        return self._dressed_with_ids(radius)[0]
+
+    def dressed_ew_ids(self, radius=0.1):
+        """Return IDs of prompt bare electrons/muons and their DeltaR < radius dressing photons."""
+        return self._dressed_with_ids(radius)[1]
 
     def dressed_pairs(self, first_pid, second_pid, *, first_from=None, second_from=None,
                       common_from=None):
@@ -224,28 +254,29 @@ class ParticleEvent:
         import math
         return math.hypot(a.eta()-b.eta(),math.remainder(a.phi()-b.phi(),2*math.pi))
 
-    def jets(self, radius, *, ghosts=(), min_pt=0., max_abs_y=None, exclude=(), exclude_prompt_ew=True):
+    def jets(self, radius, *, ghosts=(), ghost_min_pt=5.0, min_pt=0., max_abs_y=None, exclude=(), exclude_prompt_ew=True):
         """Return eligible (four-vector, tagged barcodes) pairs in descending transverse momentum.
 
-        By default (exclude_prompt_ew=True), excludes neutrinos and all prompt electrons, muons,
-        and photons before anti-kT clustering (wider than ATLAS AntiKt4TruthDressedWZJets, which
-        excludes only W/Z leptons and their DeltaR < 0.1 dressing photons).
+        By default (exclude_prompt_ew=True), follows ATLAS AntiKt4TruthDressedWZJets: excludes
+        neutrinos, prompt bare electrons and muons, and their DeltaR < 0.1 dressing photons while
+        retaining quark QED bremsstrahlung photons inside jets. Ghost-associated heavy-flavour
+        hadrons require pT > ghost_min_pt (default 5.0 GeV).
         """
         import fastjet
-        excluded = set(exclude)
+        prompt_ew = self.dressed_ew_ids() if exclude_prompt_ew else frozenset()
+        excluded = set(exclude) | prompt_ew
         inputs = []
         for p in self.stable:
             if p.id in excluded or abs(p.pid) in (12, 14, 16):
-                continue
-            if exclude_prompt_ew and abs(p.pid) in (11, 13, 22) and self.prompt(p):
                 continue
             if self.vector(p).pt() > 0:
                 v = fastjet.PseudoJet(self.vector(p))
                 v.set_user_index(0)
                 inputs.append(v)
+        min_ghost_pt = max(0.0, float(ghost_min_pt))
         for p in ghosts:
             source = self.vector(p)
-            if source.pt() <= 0:
+            if source.pt() <= min_ghost_pt:
                 continue
             v = source * (1.e-20 / source.pt())
             v.set_user_index(p.id)
@@ -262,7 +293,7 @@ def render_selector(config_path, program):
     """Execute a plotting agent's selection and render a weighted differential spectrum."""
     import json
     import runpy
-    from nsbi_agent.optional.analysis_template import read_init
+    from nsbi_agent.optional.analysis_template import read_init, read_init_strategy
     cfg = json.loads(Path(config_path).read_text())
     spec = cfg['spectrum']
     edges = spec['edges']
@@ -274,18 +305,48 @@ def render_selector(config_path, program):
     table = histogram(cfg['event_file'],cfg['case_id'],edges,
                       lambda event:code['select'](ParticleEvent(event)),counters=spec['counters'],units=spec['units'])
     sigma = sum(x['cross_section_pb'] for x in read_init(cfg['hard_event_file']))
-    if table['total_sumw'] == 0:
-        raise ValueError('Undefined normalization for zero total nominal weight')
-    # Normalize with all events to retain the selection efficiency. Bin errors scale with the factor's magnitude.
-    factor = sigma / table['total_sumw']
+    try:
+        strategy = read_init_strategy(cfg['hard_event_file'])
+    except Exception:
+        strategy = None
+    has_negative = table.get('negative_sumw', 0.0) < 0.0
+    weight_kind = table.get('weight_kind')
+    if weight_kind == 'merging_prescaled':
+        if table['total_events'] <= 0:
+            raise ValueError('Undefined normalization for empty event sample')
+        if not has_negative and table['total_sumw'] != 0:
+            # Rescale positive pre-scaled merging weights to the LHE cross section in pb
+            # (handles any HEPMCoutput:scaling without double-dividing by total_events).
+            factor = sigma / table['total_sumw']
+            norm_desc = 'hard cross section times bin sumw divided by all-event sumw (pre-scaled merging weight), in pb per bin'
+        else:
+            # Under IDWTUP = +-4 with HEPMCoutput:scaling = 1e9, Weight_MERGING=0 is already XWGTUP / total_events in pb.
+            factor = 1.0
+            norm_desc = 'pre-scaled merging weight sum per bin (already normalized by total_events), in pb per bin'
+    elif (strategy is not None and abs(strategy) == 4) or (strategy is None and (has_negative or table['total_sumw'] == 0)):
+        if table['total_events'] <= 0:
+            raise ValueError('Undefined normalization for empty event sample')
+        factor = 1.0 / table['total_events']
+        norm_desc = 'per-event average nominal weight (bin sumw divided by total_events), in pb per bin'
+    else:
+        if table['total_sumw'] == 0:
+            raise ValueError('Undefined normalization for zero total nominal weight')
+        # Normalize with all events to retain the selection efficiency. Bin errors scale with the factor's magnitude.
+        factor = sigma / table['total_sumw']
+        norm_desc = 'hard cross section times bin sumw divided by all-event sumw, in pb per bin'
     table.update(observable=label,observable_unit=spec['units'],selection=selection,
                  cross_section_per_bin_pb=[factor * weight for weight in table['sumw']],
                  bin_uncertainty_pb=[abs(factor) * sqrt(square) for square in table['sumw2']],
-                 normalization='hard cross section times bin sumw divided by all-event sumw, in pb per bin',
+                 normalization=norm_desc,
                  hard_cross_section_pb=sigma,bin_uncertainty='absolute normalization times sqrt(bin sumw2)')
-    if any(re.search(r':onMode\s*=\s*(?:off|[023])\b|:(?:onIfAny|onIfAll|onIfMatch|oneChannel)\s*=', cmd, re.I)
-           for cmd in cfg.get('shower_decays', [])):
+    from nsbi_agent.physics.widths import analyze_forced_shower_decays
+    forced_info = analyze_forced_shower_decays(cfg.get('shower_decays') or [])
+    if forced_info is not None:
         table['forced_decays'] = True
+        table['cross_section_kind'] = forced_info['cross_section_kind']
+        table['forced_decay_parents'] = forced_info['forced_parent_pdgs']
+        table['forced_decay_modes'] = forced_info['forced_decay_modes']
+        table['conditional_decay_notice'] = forced_info['conditional_decay_notice']
         table['normalization'] += ' (conditional on forced Pythia decays, branching ratio not applied)'
     dest=Path(config_path).parent
     (dest/'analysis.json').write_text(json.dumps(table,indent=2,allow_nan=False)+'\n')

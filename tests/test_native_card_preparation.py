@@ -16,7 +16,11 @@ def test_sm_eft_exclusions_follow_each_vertex_but_production_orders_keep_their_s
     assert head.selectors['QED'] == (4, 'cap')
     for decay in decays:
         assert decay.selectors == {'QED': (1, 'cap'), 'NP': (0,'cap'), 'NPprop': (0,'cap'), 'SMHLOOP': (0,'cap')}
+    # Combined EFT on an explicit decay chain must NOT silently force NP=0 on decays unless explicitly requested.
     sim['eft'] = {'prediction': 'sm_plus_linear_and_dim6_squared'}
+    with pytest.raises(UnsupportedCards, match='EFT insertion placement'):
+        process_commands(sim, {})
+    sim['process'] = 'u d > z w+ u d, (z > e+ e- QED=1 NP=0), (w+ > mu+ vm QED<=1 NP=0)'
     out, _ = process_commands(sim, {})
     head, decays = parse_decay_chain(out[0][9:])
     assert head.selectors['NP'] == (1, 'cap') and 'NP^2' not in head.selectors
@@ -41,7 +45,7 @@ def test_native_decay_chain_emits_the_equivalent_zero_amplitude_cap(axis):
 
 def test_decay_cut_switch_is_set_from_the_objects_of_the_native_cut():
     generation = {'beam_types':[1,1], 'beam_energies_GeV':[6500,6500], 'nevents':15, 'seed':91,
-                  'pdf': {'label':'nn23lo1', 'set_id':230000}, 'cuts':[]}
+                  'pdf': {'label':'nn23lo1', 'set_id':247000}, 'cuts':[]}
     _, decays = parse_decay_chain('u d > z u d, z > e+ e-')
     generation['cuts'] = [{'observable':'hard_parton_pt', 'minimum':15}]
     assert not read_run_card(run_card_text(generation, {}, decays))['cut_decays']
@@ -109,8 +113,9 @@ def test_model_default_alias_can_be_replaced_before_its_first_use():
     final = 'define p = g u u~ b b~\n'
     gen = 'generate p p > t t~\n'
     assert process_records(default + final + gen)[2]['p'] == ['g','u','u~','b','b~']
-    with pytest.raises(ValueError):
-        process_records(default + 'define initial = p\n' + final + gen)
+    # MG5 do_define expands aliases eagerly at definition time: initial keeps the earlier p.
+    expanded = process_records(default + 'define initial = p\n' + final + gen)[2]
+    assert expanded['initial'] == ['g', 'u', 'u~'] and expanded['p'] == ['g', 'u', 'u~', 'b', 'b~']
     with pytest.raises(ValueError):
         process_records(default + gen + final)
 

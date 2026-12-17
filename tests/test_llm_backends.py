@@ -27,7 +27,7 @@ HISTORY = [
     {'role': 'tool', 'tool_call_id': 'a', 'content': 'one'},
     {'role': 'tool', 'tool_call_id': 'b', 'content': 'two'},
 ]
-ANSWER = {'tool_calls': [{'name': 'lookup', 'arguments_json': '{"x": 1}'}], 'content': '测量'}
+ANSWER = {'tool_calls': [{'name': 'lookup', 'arguments_json': '{"x": 1}'}], 'content': 'σ_fid'}
 CACHED_USAGE = {'input_tokens': 3, 'output_tokens': 5, 'cache_read_input_tokens': 11,
                 'cache_creation_input_tokens': 7}
 
@@ -78,7 +78,7 @@ def test_local_tolerant_response(monkeypatch, tmp_path, param, usage):
 @pytest.mark.parametrize('base', ['https://host', 'https://host/v1/', 'https://host/v1/messages/'])
 def test_anthropic_wire(monkeypatch, tmp_path, base):
     response = {'model': 'reply-model', 'stop_reason': 'tool_use', 'usage': CACHED_USAGE, 'content': [
-        {'type': 'text', 'text': 'a'}, {'type': 'tool_use', 'id': 'id1', 'name': 'lookup', 'input': {'x': '值'}},
+        {'type': 'text', 'text': 'a'}, {'type': 'tool_use', 'id': 'id1', 'name': 'lookup', 'input': {'x': 'μm'}},
         {'type': 'text', 'text': 'b'}]}
     requests = mock_http(monkeypatch, response)
     (tmp_path / '.env.local').write_text('NSBI_MODEL_PROVIDER= Anthropic \nANTHROPIC_MODEL=chosen\n'
@@ -104,7 +104,7 @@ def test_anthropic_wire(monkeypatch, tmp_path, base):
                                {'type': 'tool_result', 'tool_use_id': 'b', 'content': 'two'}]}]}
     assert reply['content'] == 'ab' and reply['model'] == 'reply-model' and reply['finish_reason'] == 'tool_calls'
     assert reply['tool_calls'] == [{'id': 'id1', 'type': 'function',
-                                    'function': {'name': 'lookup', 'arguments': '{"x": "值"}'}}]
+                                    'function': {'name': 'lookup', 'arguments': '{"x": "μm"}'}}]
     assert client.usage.summary() == {'calls': 1, 'prompt_tokens': 21, 'completion_tokens': 5,
                                       'total_tokens': 26, 'prompt_cache_hit_tokens': 11}
     assert 'test-token' not in json.dumps(client.config.public())
@@ -283,7 +283,7 @@ def test_headless_tool_round_and_probe(fake_cli, monkeypatch, provider):
     assert public['reasoning_effort'] == 'high' and public['auth_required'] is False
     assert public['max_tokens_enforced'] is False
     reply = client.chat(HISTORY, TOOLS)
-    assert reply['content'] == '测量' and reply['finish_reason'] == 'tool_calls'
+    assert reply['content'] == 'σ_fid' and reply['finish_reason'] == 'tool_calls'
     assert reply['tool_calls'] == [{'id': 'cli_call_0', 'type': 'function',
                                     'function': {'name': 'lookup', 'arguments': '{"x": 1}'}}]
     probe_result = client.probe()
@@ -336,7 +336,7 @@ def test_headless_tool_round_and_probe(fake_cli, monkeypatch, provider):
 def test_cli_invalid_reply_retries(fake_cli, invalid):
     make, log = fake_cli
     client = make('gemini-cli', [invalid, {'response': ANSWER}], max_retries=2)
-    assert client.chat(HISTORY, TOOLS)['content'] == '测量'
+    assert client.chat(HISTORY, TOOLS)['content'] == 'σ_fid'
     assert len(json.loads(log.read_text())) == 2 and client.usage.calls == 1
 
 

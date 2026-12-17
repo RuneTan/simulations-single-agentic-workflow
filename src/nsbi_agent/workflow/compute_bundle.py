@@ -20,7 +20,7 @@ from nsbi_agent.checkers.gate3_cards import validate_cards
 from nsbi_agent.checkers.gate4_sample import check_sample
 from nsbi_agent.checkers.gate2_spec import validate_spec
 from nsbi_agent.checkers.contracts import CardValidationRequest, IntentRequest, SampleRequest
-from nsbi_agent.workflow import card_preparation, shower, state
+from nsbi_agent.workflow import card_preparation, checks as workflow_checks, shower, state
 
 CARDS = {'process_card': 'proc_card_mg5.dat', 'run_card': 'run_card.dat',
          'param_card': 'param_card.dat', 'reweight_card': 'reweight_card.dat'}
@@ -41,7 +41,10 @@ def _metadata(request):
         result = dict(stage=stage, model=model, seed=generation['seed'], nevents=generation['nevents'])
         if stage == 'particle':
             options = sim.get('shower', {})
-            result['shower'] = dict(decays=options.get('decays', []), seed=options.get('seed', shower.DEFAULT_SEED))
+            result['shower'] = dict(
+                decays=shower.shower_commands(options),
+                seed=options.get('seed', shower.DEFAULT_SEED),
+            )
         return result
     except (AttributeError, KeyError, TypeError) as error:
         raise ValueError('Incomplete simulation request') from error
@@ -385,9 +388,20 @@ def _compute(work, manifest, request, contents, intent, spec, cores):
     run_record = validate_cards(CardValidationRequest(request=intent, artifacts={**frozen_paths, 'banner': str(banner)},
                                                       phase='run_record', expected_intent_sha256=spec.data['intent_sha256']))
     _succeeded('cards_run_record', run_record)
+    eft_cutoff = workflow_checks.eft_validity_cutoff_GeV(
+        request['simulation'], default_cutoff=spec.data.get('cutoff_GeV'),
+    )
+    eft_weight_ids = [
+        pt['weight_id'] for pt in (request['simulation'].get('reweighting') or [])
+        if pt.get('weight_id') and any(bool(v) for v in (pt.get('coefficients') or {}).values())
+    ]
+    from nsbi_agent.physics.decay_chain import is_standalone_decay
     sample = check_sample(SampleRequest(event_file=str(lhe), expected_events=manifest['nevents'],
                                         required_weight_ids=[p['weight_id'] for p in spec.data['reweighting']],
-                                        run_exit_code=done.returncode, log_file=str(log)))
+                                        eft_weight_ids=eft_weight_ids,
+                                        standalone_decay=is_standalone_decay(request['simulation'].get('process')),
+                                        run_exit_code=done.returncode, log_file=str(log),
+                                        eft_cutoff_GeV=eft_cutoff))
     _succeeded('sample', sample)
     files = {'events.lhe.gz': lhe, 'logs/generate.log': log, 'logs/confirmed-export.log': work / 'confirmed-export.log'}
     files.update({f'cards/{name}': frozen / name for name in roles.values()})

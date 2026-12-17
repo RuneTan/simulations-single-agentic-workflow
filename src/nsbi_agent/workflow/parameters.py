@@ -6,8 +6,8 @@ from pathlib import Path
 
 from nsbi_agent.checkers.contracts import IntentRequest, number
 from nsbi_agent.checkers.gate2_spec import (
-    CONTRIBUTIONS, CUTS, PARTON_CUTS, PREDICTIONS, flat_process, flat_process_field_error,
-    reference_sm_inputs, validate_shower_options, validate_spec,
+    BUILTIN_PDF_SET_IDS, CONTRIBUTIONS, CUTS, PARTON_CUTS, PREDICTIONS, flat_process,
+    flat_process_field_error, reference_sm_inputs, validate_shower_options, validate_spec,
 )
 from nsbi_agent.models.catalog import coefficient_names, load_catalog, parameter_unit
 from nsbi_agent.models.selection import select_identity, simulation_model_query
@@ -36,7 +36,7 @@ FIELDS = {
     'production.qed_order': 'QED amplitude order: nonnegative integer upper bound (MadGraph QED=n or QED<=n), {"mode":"exact","value":n} only for explicit QED==n or exact-order requests, or null for unrestricted',
     'simulation.generation.beam_energies_GeV': 'Per-beam energies (GeV), e.g. [6500, 6500]',
     'simulation.generation.beam_types': 'Two MadGraph lpp integers, e.g. [1, 1] for pp',
-    'simulation.generation.pdf': 'PDF choice, e.g. {"label":"nn23lo1","set_id":230000}, or null without PDF',
+    'simulation.generation.pdf': 'PDF choice, e.g. {"label":"nn23lo1","set_id":247000} (or {"label":"lhapdf","set_id":<LHAPDF ID>}), or null without PDF',
     'simulation.generation.cuts': 'Generation cuts [{observable, minimum, maximum, unit}], or [] for neutral cuts. '
     'Use photon_pt and abs_photon_eta for photons; boson_pt uses particle to name a unique production boson. '
     'Supported observables and units: ' + ', '.join(f'{name} ({unit})' for name, unit in CUTS.items()),
@@ -61,10 +61,10 @@ FIELDS = {
     'simulation.stage': 'Delivery stage: parton or particle (Pythia 8 shower and hadronization)',
     'simulation.generation.reverse_beams': 'Also generate the beam-swapped hard channel (boolean)',
     'simulation.generation.cut_decays': 'Apply generation cuts to decay products (boolean; auto by default; set false when cuts such as mmjj apply only to production jets and not hadronic decays)',
-    'simulation.shower.dipole_recoil': 'Enable SpaceShower:dipoleRecoil for color-singlet t-channel / initial-final dipole showering (e.g. VBF, VBS, t-channel single top) or when explicitly requested (boolean, default false)',
+    'simulation.shower.dipole_recoil': 'Enable SpaceShower:dipoleRecoil (boolean, default false; planner/user guidance only, not auto-inferred or blocked by Gate 2/3): use for color-singlet t-channel exchange between light-quark initial-final dipoles (VBF/VBS) or when explicitly requested; keep false for 0-jet color-singlet dibosons, s-channel production, or massive-top t-channel production unless explicitly requested',
     'production.dynamical_scale_choice': 'Dynamical scale choice (integer -1, 1, 2, 3, or 4)',
     'simulation.shower.seed': 'Independent Pythia random seed in [1, 900000000]',
-    'simulation.shower.decays': 'Ordered Pythia decay or recoil commands (may include SpaceShower:dipoleRecoil); default empty list',
+    'simulation.shower.decays': 'Ordered single-line per-case Pythia physics or decay overrides appended after driver defaults (e.g. resonance onMode/onIfMatch, SpaceShower:dipoleRecoil, pTmaxMatch, TauDecays); default empty list. The Pythia driver already applies the built-in standalone ATLAS A14 NNPDF23LO tune (all 19 Tune/SpaceShower/TimeShower/SigmaProcess/BeamRemnants/MultipartonInteractions/PDF/ColourReconnection/ParticleDecays/StringFragmentation lines), ISR/FSR/MPI/Hadronize, JetMatching off, and Check:epTolErr = 1e-4; omit matching built-in lines when the request uses that A14 tune (query "pythia tune" in search_manual for the exact driver list).',
     'production.renormalization_scale_GeV': 'Fixed renormalization scale mu_R (GeV), or null for dynamical scale',
     'production.factorization_scale_GeV': 'Fixed factorization scale mu_F (GeV), or null for dynamical scale',
     'production.maxjetflavor': 'Maximum quark flavour included in native jets (nonnegative integer)',
@@ -444,7 +444,8 @@ def build_review(entered, extracted, kept, seed, *, check_physics=True, include_
         default(GENERATION + 'beam_types', [run['lpp1'], run['lpp2']], RUN_DEFAULT)
     if values.get(GENERATION + 'beam_types') == [1, 1]:
         default(GENERATION + 'beam_energies_GeV', [run['ebeam1'], run['ebeam2']], RUN_DEFAULT)
-        default(GENERATION + 'pdf', {'label': run['pdlabel'], 'set_id': run['lhaid']}, RUN_DEFAULT)
+        default_set_id = BUILTIN_PDF_SET_IDS.get(run['pdlabel'], run['lhaid'])
+        default(GENERATION + 'pdf', {'label': run['pdlabel'], 'set_id': default_set_id}, RUN_DEFAULT)
     elif values.get(GENERATION + 'beam_types') == [0, 0] or len(incoming) == 1:
         default(GENERATION + 'pdf', None, 'single-particle beam or decay, no PDF')
     default(GENERATION + 'nevents', run['nevents'], RUN_DEFAULT)
@@ -471,9 +472,10 @@ def build_review(entered, extracted, kept, seed, *, check_physics=True, include_
     required = ['simulation.process', MODEL + 'restriction', EFT + 'terms',
                 'production.qcd_order', 'production.qed_order']
     has_analysis = any(key.startswith('analysis.') for key in values)
-    if 'analysis.plot_request' not in values and (values.get('simulation.stage') != 'particle' or has_analysis):
+    is_dielectron = bool(process and sorted(process['final_state']) == ['e+', 'e-'])
+    if 'analysis.plot_request' not in values and has_analysis:
         required.extend(['analysis.pair_pdg_ids', 'analysis.range_GeV'])
-        if process and sorted(process['final_state']) == ['e+', 'e-']:
+        if is_dielectron:
             default('analysis.pair_pdg_ids', [11, -11], 'dielectron analysis template')
             pair = values['analysis.pair_pdg_ids']
             if pair in ([11, -11], [-11, 11]):
@@ -692,12 +694,24 @@ def _input_errors(values):
     pdf = values.get(GENERATION + 'pdf')
     if valid_types and any(abs(beam) == 1 for beam in beam_types) and pdf is None:
         errors.append('Specify a PDF when proton or antiproton beams are used.')
-    if pdf is not None and not (
-        isinstance(pdf, dict) and set(pdf) == {'label', 'set_id'}
-        and isinstance(pdf['label'], str) and pdf['label'].strip()
-        and type(pdf['set_id']) is int and pdf['set_id'] >= 0
-    ):
-        errors.append(FIELDS[GENERATION + 'pdf'])
+    if pdf is not None:
+        pdf_ok = (
+            isinstance(pdf, dict)
+            and set(pdf) <= {'label', 'set_id'}
+            and isinstance(pdf.get('label'), str)
+            and bool(pdf['label'].strip())
+        )
+        if pdf_ok:
+            label = pdf['label']
+            set_id = pdf.get('set_id')
+            if label in BUILTIN_PDF_SET_IDS:
+                pdf_ok = set_id is None or (type(set_id) is int and set_id == BUILTIN_PDF_SET_IDS[label])
+            elif label == 'lhapdf':
+                pdf_ok = type(set_id) is int and set_id > 0
+            else:
+                pdf_ok = 'set_id' in pdf and type(set_id) is int and set_id >= 0
+        if not pdf_ok:
+            errors.append(FIELDS[GENERATION + 'pdf'])
     for key in ORDER_FIELDS:
         try:
             normalize_production_order(values.get(key))
@@ -727,7 +741,7 @@ def _input_errors(values):
     if 'analysis.plot_request' in values:
         if not isinstance(values['analysis.plot_request'], str) or not values['analysis.plot_request'].strip():
             errors.append(FIELDS['analysis.plot_request'])
-    elif values.get('simulation.stage') != 'particle' or 'analysis.observable' in values:
+    elif 'analysis.observable' in values:
         if not mass_observable(values.get('analysis.observable')):
             errors.append(FIELDS['analysis.observable'])
     return errors
@@ -755,12 +769,12 @@ def _request(values):
 
 # The exported plot program also implements this convention so it can run standalone.
 def mass_observable(name):
-    """Accept a mass expression or a descriptive invariant-mass label."""
+    """Accept a mass expression or a descriptive bare invariant-mass label."""
     particle = r'(?:mu|tau|nu|gamma|[eℓlμτjbctudsγawzhg])(?:bar|[+~-])?'
     pair = rf'(?:pair|{particle}\s*{particle})'
     return isinstance(name, str) and bool(re.fullmatch(
         rf'm(?:ass|({particle})\1(?:bar)?|_{pair}|\s*\({pair}\)|_?\{{{pair}\}})?'
-        r'|(?:dressed[\s_-]+)?(?:(?:pair|dilepton|dijet)[\s_-]+)?(?:invariant[\s_-]+)?mass',
+        r'|(?:(?:pair|dilepton|dijet)[\s_-]+)?(?:invariant[\s_-]+)?mass',
         name.strip(), re.I))
 
 
@@ -768,7 +782,7 @@ def mass_settings(analysis):
     """Derive mass-observable settings from the request."""
     observable = analysis.get('observable')
     pair = analysis.get('pair_pdg_ids')
-    if pair is None and (observable is None or isinstance(observable, str) and observable.casefold() in ('m_ee', 'mee')):
+    if pair is None and isinstance(observable, str) and observable.casefold() in ('m_ee', 'mee'):
         pair = [11, -11]
     electrons = pair in ([11, -11], [-11, 11])
     return {'pair_pdg_ids': pair, 'observable': observable or ('m_ee' if electrons else 'm_pair'),
@@ -778,7 +792,7 @@ def mass_settings(analysis):
 
 def standard_plot(analysis):
     """Only dispatch to the template when it represents the entire requested analysis."""
-    if analysis.keys() - {'pair_pdg_ids', 'bins', 'range_GeV', 'observable'}:
+    if not analysis or analysis.keys() - {'pair_pdg_ids', 'bins', 'range_GeV', 'observable'}:
         return False
     settings = mass_settings(analysis)
     pair, bins, bounds = (settings[key] for key in ('pair_pdg_ids', 'bins', 'range_GeV'))

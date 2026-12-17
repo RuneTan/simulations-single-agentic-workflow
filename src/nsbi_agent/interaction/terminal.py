@@ -262,6 +262,8 @@ def _continue_task(path, result, read, show, resume, sleep):
                 return result
             for question in questions:
                 show('\nAgent: ' + str(question.get('question') or question.get('reason') or question['topic']))
+                if question.get('check_sha256'):
+                    show('  Actions: /accept <reason>, /repair <instruction>, /reject <reason>, /abort <reason>')
                 choices = question.get('choices') or []
                 for index, choice in enumerate(choices, 1):
                     show(f'  {index}. {choice}')
@@ -274,7 +276,9 @@ def _continue_task(path, result, read, show, resume, sleep):
                     show('Enter an answer or /quit to resume later.')
                 if answer.isdecimal() and 1 <= int(answer) <= len(choices):
                     answer = choices[int(answer) - 1]
-                save_answer(path, question['topic'], answer)
+                key = (f"{question['topic']}@{question['check_sha256'][:12]}"
+                       if question.get('check_sha256') else question['topic'])
+                save_answer(path, key, answer)
             show('Answer saved; resuming task.')
             waiting_notice = False
         result = resume(str(path))

@@ -11,8 +11,9 @@ from nsbi_agent.physics.readers import parse_lha, read_run_card
 from nsbi_agent.physics.boson_cuts import BOSON_PT, install_boson_pt_hook
 from nsbi_agent.checkers.gate3_card_rules import CUT_FIELDS, decay_cut_required
 from nsbi_agent.models.catalog import coefficient_names, load_catalog
-from nsbi_agent.checkers.gate2_spec import reference_sm_inputs, restriction_rows
-from nsbi_agent.physics.decay_chain import DECAY_ORDER_ERROR, ORDER_SELECTOR, all_decays, channel_key, clause_key, has_squared_decay_order, parse_decay_chain, process_aliases, process_channels
+from nsbi_agent.checkers.gate2_spec import BUILTIN_PDF_SET_IDS, dilepton_pt_slot_check, reference_sm_inputs, restriction_rows
+from nsbi_agent.physics.decay_chain import DECAY_ORDER_ERROR, ORDER_SELECTOR, all_decays, channel_key, clause_key, external_legs, has_squared_decay_order, parse_decay_chain, process_aliases, process_channels
+from nsbi_agent.physics.polarization import split_polarization
 from nsbi_agent.models.selection import select_identity, simulation_model_query
 from nsbi_agent.models.store import inspect_local_model
 from nsbi_agent.physics.orders import COMBINED_NP_CAPS, REFERENCE_SELECTORS, normalize_production_order
@@ -65,6 +66,16 @@ def _channel_commands(sim, production, process, command, existing=frozenset()):
     if term is None and prediction is None and not any((eft.get('coefficients') or {}).values()):
         term = 'sm'
     if term in REFERENCE_SELECTORS and not prediction:
+        if term in ('sm', 'interference', 'dim6_squared') and eft.get('propagator_corrections') == 'linearized':
+            raise UnsupportedCards(
+                f'contribution="{term}" forces NPprop=0 and cannot be combined with '
+                'propagator_corrections="linearized"; run propagator_interference separately'
+            )
+        if term == 'propagator_interference' and eft.get('propagator_corrections') == 'excluded':
+            raise UnsupportedCards(
+                'contribution="propagator_interference" requires linearized propagator corrections and '
+                'cannot be combined with propagator_corrections="excluded"'
+            )
         orders = REFERENCE_SELECTORS[term].copy()
     elif prediction in COMBINED_NP_CAPS and not term:
         if eft.get('propagator_corrections') == 'linearized':
@@ -72,19 +83,27 @@ def _channel_commands(sim, production, process, command, existing=frozenset()):
         orders = {'NP': (1, 'cap'), 'NP^2': (COMBINED_NP_CAPS[prediction], 'cap')}
     else:
         raise UnsupportedCards('EFT contribution uses extended order semantics')
+    collection = simulation_model_query(sim.get('model', {})).collection
     shared = {k: v for k, v in orders.items() if k in ('NP', 'NPprop') and v[0] == 0}
     if eft.get('propagator_corrections') == 'excluded':
         shared['NPprop'] = (0, 'cap')
     if eft.get('sm_higgs_loop_vertices') == 'excluded' or decays and term == 'sm':
         shared['SMHLOOP'] = (0, 'cap')
-    if decays and prediction == 'sm_plus_linear_and_dim6_squared':
-        del orders['NP^2']
-        shared.update(NPprop=(0, 'cap'), SMHLOOP=(0, 'cap'))
-    elif decays and term != 'sm':
-        raise UnsupportedCards('EFT insertion placement in an explicit decay chain')
-    collection = simulation_model_query(sim.get('model', {})).collection
     if collection == 'builtin':
         orders, shared = {}, {}
+    elif decays and prediction == 'sm_plus_linear_and_dim6_squared':
+        if not all(d.selectors.get('NP') in {(0, 'cap'), (0, 'exact')} for d in all_decays(decays)):
+            raise UnsupportedCards(
+                'EFT insertion placement in an explicit decay chain is unspecified; '
+                'write NP=0 explicitly on each SM-only decay clause or defer to the general Card Agent'
+            )
+        del orders['NP^2']
+        if eft.get('propagator_corrections') in (None, 'excluded'):
+            shared['NPprop'] = (0, 'cap')
+        if eft.get('sm_higgs_loop_vertices', 'excluded') == 'excluded':
+            shared['SMHLOOP'] = (0, 'cap')
+    elif decays and term != 'sm':
+        raise UnsupportedCards('EFT insertion placement in an explicit decay chain')
     for name in ('qcd', 'qed'):
         order = normalize_production_order(production.get(name + '_order'))
         if order is not None:
@@ -95,7 +114,7 @@ def _channel_commands(sim, production, process, command, existing=frozenset()):
         if order is None and collection in ('builtin', 'official') and name + '_order' in production:
             max_order = len(head.initial_state) + len(head.final_state) - 2 if collection == 'builtin' else 99
             explicit = head.selectors.get(name.upper())
-            if name.upper() + '^2' in head.selectors or explicit and (explicit[1] != 'cap' or explicit[0] < max_order):
+            if explicit and (explicit[1] != 'cap' or explicit[0] < max_order):
                 raise UnsupportedCards(f'Explicit {name.upper()} selector on an unrestricted order')
             if collection == 'builtin' and explicit is None and not has_explicit_order:
                 # In built-in SM, every tree vertex has order <= valence - 2, so no tree
@@ -135,7 +154,7 @@ def _channel_commands(sim, production, process, command, existing=frozenset()):
             text = '(' + ', '.join([text, *(render(child, required) for child in clause.children)]) + ')'
         return text
 
-    decay_orders = {**shared, 'NP': (0, 'cap')} if collection != 'builtin' else {}
+    decay_orders = dict(shared) if collection != 'builtin' else {}
     expression = ', '.join([render(head, {**orders, **shared}), *(render(d, decay_orders) for d in decays)])
     commands = [f"define {name} = {' '.join(members)}" for name, members in aliases.items()]
     commands.append(command + ' ' + expression)
@@ -157,10 +176,11 @@ def run_card_text(generation, production, decays):
     if production.keys() - {'qcd_order', 'qed_order', 'maxjetflavor', 'bwcutoff', 'me_frame',
                             'renormalization_scale_GeV', 'factorization_scale_GeV', 'dynamical_scale_choice'}:
         raise UnsupportedCards('Additional production settings')
+    lhaid = pdf.get('set_id') if pdf['label'] == 'lhapdf' else BUILTIN_PDF_SET_IDS.get(pdf['label'], pdf.get('set_id'))
     values = {'nevents': generation['nevents'], 'iseed': generation['seed'],
               'lpp1': generation['beam_types'][0], 'lpp2': generation['beam_types'][1],
               'ebeam1': generation['beam_energies_GeV'][0], 'ebeam2': generation['beam_energies_GeV'][1],
-              'pdlabel': pdf['label'], 'lhaid': pdf['set_id']}
+              'pdlabel': pdf['label'], **({'lhaid': lhaid} if lhaid is not None else {})}
     values.update({k: production[k] for k in ('bwcutoff', 'maxjetflavor', 'me_frame') if k in production})
     if 'renormalization_scale_GeV' in production:
         mu = production['renormalization_scale_GeV']
@@ -298,6 +318,18 @@ def prepare_confirmed(request, attempt, *, hard_survey=0):
     first = next(line for line in commands if line.startswith('generate '))[9:].split('>',1)[0].split()
     if len(first) != 2:
         raise UnsupportedCards('Standalone decay generation')
+    if any(cut.get('observable') == 'dilepton_pt' for cut in (sim.get('generation') or {}).get('cuts') or []):
+        aliases = process_aliases(sim['process'])
+        for ch in process_channels(sim['process']):
+            legs = external_legs(ch)
+            if legs is None:
+                raise UnsupportedCards('dilepton_pt requires unambiguous external legs for native ptll')
+            ok, _ = dilepton_pt_slot_check(legs[1], aliases)
+            if not ok:
+                raise UnsupportedCards(
+                    'Native ptllmin/ptllmax applies to l-nu and nu-nu pairs and skips opposite-flavor or '
+                    'pure-jet subprocesses; use a custom cut hook instead of native dilepton_pt for this process'
+                )
     run = run_card_text(sim['generation'], production, decays)
     if hard_survey:
         if hard_survey not in (1, 2):

@@ -7,7 +7,7 @@ from pathlib import Path
 from nsbi_agent.physics.readers import read_file, significant_lines
 from nsbi_agent.backend import backend_info
 from nsbi_agent.models.store import inspect_local_model
-from nsbi_agent.physics.decay_chain import parse_decay_chain, process_channels
+from nsbi_agent.physics.decay_chain import parse_decay_chain, process_aliases, process_channels
 from nsbi_agent.physics.polarization import split_polarization
 from nsbi_agent.models.catalog import declarations
 from nsbi_agent.checkers.contracts import number
@@ -110,8 +110,9 @@ def boson_pt_targets(cuts, process, particles, aliases=None):
         aliases = process.get('multiparticles', {})
     production, decays = _topology(process)
     external = [daughter for leg in production for daughter in decays.get(leg, [leg])]
-    if aliases is None:
-        aliases = native_aliases() if any(leg not in particles for leg in external) else {}
+    aliases = dict(aliases or {})
+    if any(leg not in particles and leg not in aliases for leg in external):
+        aliases = {**native_aliases(), **aliases}
     counts = Counter()
     for leg in external:
         counts.update(leg_pdgs(leg, aliases, particles))
@@ -230,7 +231,12 @@ def install_boson_pt_hook(request, cwd, model):
     simulation = request['simulation']
     cuts = simulation.get('generation', {}).get('cuts', [])
     particles = selected_particles(model)
-    targets = boson_pt_targets(cuts, simulation['process'], particles)
+    supplied = simulation['process']
+    if isinstance(supplied, dict):
+        request_aliases = supplied.get('multiparticles', {})
+    else:
+        request_aliases = process_aliases(supplied)
+    targets = boson_pt_targets(cuts, supplied, particles, request_aliases)
     from nsbi_agent.checkers.gate3_card_rules import process_records
     proc = cwd / 'Cards' / 'proc_card_mg5.dat'
     _, channels, aliases, _ = process_records(read_file(str(proc))[0])
