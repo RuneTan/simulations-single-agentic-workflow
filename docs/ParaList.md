@@ -78,7 +78,7 @@ EFT orders use ordered-pair comparison; fixed μF uses effective per-beam flags.
 | eft_cutoff_GeV | Optional positive EFT cutoff $\Lambda$ [GeV]; enables `eft_validity` reporting of events and $|w|$ fraction with partonic $\sqrt{\hat{s}} > \Lambda$ and $t$-channel $\sqrt{-t} > \Lambda$ |
 | eft_validity_max_abs_weight_fraction | Optional fraction in $[0,1]$ (default `0.01`, `null` disables alert); raises `needs_review` (`sample.eft_validity`) if the effective above-cutoff $|w|$ fraction exceeds this threshold |
 
-nominal is XWGTUP. weights follows wgt IDs or compact weights paired with initrwgt IDs. count/sumw/sumw2 are entries, weight sum and sum of squares; negative/zero count signs. Declared, observed and required IDs are checked for event coverage. Cross sections are separate init-reported values in pb; weight statistics follow stored conventions. events counts formal event records and event_groups counts groups; init includes pdf_group_ids/pdf_set_ids. Statistics and the raw-file hash share one read.
+nominal is XWGTUP. weights follows wgt IDs or compact weights paired with initrwgt IDs. count/sumw/sumw2 are entries, weight sum and sum of squares; negative/zero count signs. Declared, observed and required IDs are checked for event coverage. Cross sections are separate init-reported values in pb (or `reported_partial_width_GeV` in GeV for standalone $1\to n$ decay tasks); weight statistics follow stored conventions. events counts formal event records and event_groups counts groups; init includes pdf_group_ids/pdf_set_ids. Statistics and the raw-file hash share one read.
 
 ## 5 Experience admission
 

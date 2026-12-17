@@ -76,9 +76,9 @@ Python 依赖由 `uv.lock` 锁定。Agent 使用 Python 3.12.12，MadGraph 2.9.2
 
 新装环境可从项目根目录启动 `./scripts/mg5.sh`，在 MadGraph 提示符执行 `install pythia8`。若需单独安装接口，执行 `install mg5amc_py8_interface`。本项目验证的组合是 Pythia 8.317 与 MG5aMC_PY8_interface 1.3。
 
-在参数表中将 `simulation.stage` 设为 `particle`。完成 MadGraph 硬事件检查后，工作流调用 Pythia 8.317 和 MG5aMC_PY8_interface 1.3。公共 shower 使用项目约定的 12 条调谐命令。可用 `simulation.shower.seed` 指定独立的随机种子，用 `simulation.shower.decays` 按执行顺序列出逐粒子衰变设置。
+在参数表中将 `simulation.stage` 设为 `particle`。完成 MadGraph 硬事件检查后，工作流调用 Pythia 8.317 和 MG5aMC_PY8_interface 1.3。公共 shower 使用项目锁定的 19 条 ATLAS A14 NNPDF23LO 调谐命令。可用 `simulation.shower.seed` 指定独立的随机种子，用 `simulation.shower.decays` 按执行顺序列出逐粒子衰变设置。
 
-任务工作区的 `shower/` 保存实际运行卡、日志、压缩 HepMC 和关联到原始 LHE 的 SHA-256 指纹。交付中的 `events` 为 LHE 路径，`hepmc` 为未过滤的 HepMC2 路径，并随样本提供确定性的事件计数、生成器截面等数值读数。
+任务工作区的 `shower/` 保存实际运行卡、日志、压缩 HepMC 和关联到原始 LHE 的 SHA-256 指纹。交付中的 `events` 为 LHE 路径，`hepmc` 为未过滤的 HepMC2 路径，并随样本提供确定性的事件计数、生成器截面（独立 $1\to n$ 衰变报告 GeV 分宽度）等数值读数。
 
 可通过 `runtime.particle_analysis=true` 启用自定义分析。对于带权单变量谱，也可在任务 JSON 中直接附上 `{"particle_spectrum":{"edges":[0,20,40,60],"units":"GeV","counters":[]}}`。分析 Agent 编写物理选择函数，工作流逐事件运行它、记录上下溢，并用硬截面和名义权重绘制带统计误差的每箱截面。可用项目 Python 重放：
 

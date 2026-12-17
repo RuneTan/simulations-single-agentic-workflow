@@ -2,7 +2,7 @@
 
 [English](README.md) · [仓库首页](../README.zh-CN.md)
 
-当前版本包含 30 个工作流测试模块和 1 个 Benchmark v3 集成测试模块。
+当前版本包含 31 个工作流测试模块和 1 个 Benchmark v3 集成测试模块。
 
 ## 文件清单
 
@@ -12,7 +12,7 @@
 | [`test_astra_review_physics.py`](test_astra_review_physics.py) · [`test_beam_pdf.py`](test_beam_pdf.py) · [`test_boson_cuts.py`](test_boson_cuts.py) · [`test_catalog.py`](test_catalog.py) · [`test_decay_vertices.py`](test_decay_vertices.py) · [`test_parameter_defaults.py`](test_parameter_defaults.py) · [`test_polarization.py`](test_polarization.py) | 物理与模型输入 |
 | [`test_banner_run_card.py`](test_banner_run_card.py) · [`test_card_review.py`](test_card_review.py) · [`test_native_card_preparation.py`](test_native_card_preparation.py) | 原生卡片与 banner |
 | [`test_astra_review_workflow.py`](test_astra_review_workflow.py) · [`test_budget.py`](test_budget.py) · [`test_interaction.py`](test_interaction.py) · [`test_llm_backends.py`](test_llm_backends.py) · [`test_task_workflow.py`](test_task_workflow.py) · [`test_trajectory.py`](test_trajectory.py) · [`test_workflow_repairs.py`](test_workflow_repairs.py) | 工作流、交互与模型后端 |
-| [`test_gate_ablation.py`](test_gate_ablation.py) · [`test_report_checker_fixes.py`](test_report_checker_fixes.py) · [`test_sample_evidence_fixes.py`](test_sample_evidence_fixes.py) · [`test_sample_experience.py`](test_sample_experience.py) · [`test_verification_architecture.py`](test_verification_architecture.py) | 检查架构与证据 |
+| [`test_audit_batch1_fixes.py`](test_audit_batch1_fixes.py) · [`test_gate_ablation.py`](test_gate_ablation.py) · [`test_report_checker_fixes.py`](test_report_checker_fixes.py) · [`test_sample_evidence_fixes.py`](test_sample_evidence_fixes.py) · [`test_sample_experience.py`](test_sample_experience.py) · [`test_verification_architecture.py`](test_verification_architecture.py) | 检查架构、审计回归与证据 |
 | [`test_independent_analysis.py`](test_independent_analysis.py) · [`test_particle_handoff.py`](test_particle_handoff.py) · [`test_plot_delivery.py`](test_plot_delivery.py) | 粒子级交接、分析与绘图 |
 | [`test_compute_and_release.py`](test_compute_and_release.py) | 计算包与发布 |
 | [`test_benchmark_v3.py`](test_benchmark_v3.py) | Benchmark v3 集成 |

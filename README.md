@@ -74,6 +74,6 @@ No project license is specified. Third-party notices apply to the named upstream
 
 ## Particle-level delivery
 
-Set `simulation.stage` to `particle` to shower checked hard events with Pythia 8.317 and MG5aMC_PY8_interface 1.3. The task may set `simulation.shower.seed` and ordered `simulation.shower.decays`. The workflow records the actual card, log, event counts and file hashes beside the compressed HepMC. The default delivery includes verified LHE, unfiltered HepMC2, and deterministic readouts of event counts and generator cross sections.
+Set `simulation.stage` to `particle` to shower checked hard events with Pythia 8.317 and MG5aMC_PY8_interface 1.3 using the pinned 19-command ATLAS A14 NNPDF23LO tune. The task may set `simulation.shower.seed` and ordered `simulation.shower.decays`. The workflow records the actual card, log, event counts and file hashes beside the compressed HepMC. The default delivery includes verified LHE, unfiltered HepMC2, and deterministic readouts of event counts and generator cross sections (or partial widths in GeV for standalone $1\to n$ decays).
 
 Set `runtime.particle_analysis=true` to enable custom analysis. For a one-dimensional measurement, supplying a `particle_spectrum` object with finite ordered `edges`, `units` and optional cutflow `counters` also enables analysis. The plotting agent writes the physics selection and the workflow renders the spectrum with statistical errors.

@@ -78,7 +78,7 @@ EFT 阶数组合按有序对核对；固定 μF 使用最终分束流开关。η
 | eft_cutoff_GeV | 可选正数 EFT 截断能标 $\Lambda$ [GeV]；启用 `eft_validity` 报告部分子 $\sqrt{\hat{s}} > \Lambda$ 与 $t$ 道 $\sqrt{-t} > \Lambda$ 的事例数及 $|w|$ 占比 |
 | eft_validity_max_abs_weight_fraction | 可选 $[0,1]$ 阈值（默认 `0.01`，设 `null` 关闭提醒）；当有效越界 $|w|$ 占比超限时触发 `needs_review`（`sample.eft_validity`） |
 
-nominal 是 XWGTUP；weights 按 wgt ID 或 initrwgt 对应的压缩权重排列。count、sumw、sumw2 分别是条数、权重和、权重平方和；negative／zero 为符号统计。所有声明、出现及必需 ID 均核对其事件覆盖。截面单列为 init 报告值（pb），权重统计沿用存储约定。events 为正式事件记录数，event_groups 为分组数；init 同时返回 pdf_group_ids／pdf_set_ids。统计与原文件字节指纹同步读取。
+nominal 是 XWGTUP；weights 按 wgt ID 或 initrwgt 对应的压缩权重排列。count、sumw、sumw2 分别是条数、权重和、权重平方和；negative／zero 为符号统计。所有声明、出现及必需 ID 均核对其事件覆盖。截面单列为 init 报告值（pb；独立 $1\to n$ 衰变任务以 `reported_partial_width_GeV` 报告 GeV 分宽度），权重统计沿用存储约定。events 为正式事件记录数，event_groups 为分组数；init 同时返回 pdf_group_ids／pdf_set_ids。统计与原文件字节指纹同步读取。
 
 ## 5 经验准入
 

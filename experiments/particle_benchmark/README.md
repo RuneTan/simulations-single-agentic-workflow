@@ -9,7 +9,7 @@ To quantify each architectural safeguard and benchmark against an external multi
 - **L1 — Structured `parameter_form`**: UFO catalog-guided parameter extraction, schema normalization, and pre-card validation (`stages_plan._plan_parameters`).
 - **L2 — Deterministic native card preparation**: Programmatic card export and SLHA/run-card filling via `prepare_confirmed` and `export_process` (`runtime.native_card_preparation`).
 - **L3 — Independent physics checkers (Gates 1–4)**: Environment, specification, native-card/banner (including SLHA/`QNUMBERS` inventory, SM LO decay-chain width consistency with `DECAY ... Auto` support, and inactive auxiliary-propagator checks), and LHE sample checkers (including partonic $\sqrt{\hat{s}}$ and $t$-channel $\sqrt{-t}$ EFT-validity monitoring with a 1% $|w|$ review alert) with bounded automatic repair (`runtime.gates_enabled`).
-- **External baseline — MadAgents v3** (`arXiv:2601.21015`): Isolated deployment (`opencode` + `deepseek-flash`, `pretrained-local-opencode` memory pack, 0 leakage cases) evaluated under the identical prompts, seeds, and particle-level grader.
+- **External baseline — MadAgents v3** (`arXiv:2601.21015, arXiv:2607.22813`, `MadGraphTeam/MadAgents@df24121`): Isolated deployment (`opencode v2.4.6` + `deepseek-flash` with `reasoningEffort="low"`, upstream `pretrained-local-opencode` memory pack, isolated MG5 2.9.27 + SMEFTsim 3.0.2 copy, 0 leakage cases) evaluated under the identical prompts, paired seeds, standardized external Pythia 8.317 shower (`delivery/pythia_commands.cmnd`), and particle-level grader.
 
 ## 5-Arm × 3-Replicate Summary (`mean ± 1 SD`, `ddof=1`, 360 trials)
 
@@ -21,7 +21,7 @@ To quantify each architectural safeguard and benchmark against an external multi
 | **`no_l2`** | On / Off / On | 18.67 ± 2.52 | 21, 16, 19 | 77.8 ± 10.5% | 0.67 ± 0.58 | 0.00 ± 0.00 | 4.67 ± 2.08 | 1,320.0 ± 84.8 | 28.93 ± 2.29M | **19.56 ± 12.87×** | 1,739 ± 78 | 12/24 · 24/24 |
 | **`madagents_v3`** | External | 14.00 ± 1.00 | 15, 14, 13 | 58.3 ± 4.2% | **9.67 ± 0.58** | 0.00 ± 0.00 | 0.33 ± 0.58 | 1,923.0 ± 234.0 | **157.12 ± 22.77M** | **210.0 ± 100.1×** (`57×` total) | 12,534 ± 1,174 | 7/24 · 22/24 |
 
-A silent physics failure is a delivery reported as complete by the system that fails independent physics grading. MadAgents v3 also averaged `2,332.3 ± 391.3` tool calls and `4.54 ± 1.00M` non-cached tokens per 24-case run (`0` leakage cases across 72 trials).
+A silent physics failure is a delivery reported as complete by the system that fails independent physics grading. MadAgents v3 also averaged `2,332.3 ± 391.3` tool calls and `4.54 ± 1.00M` non-cached tokens per 24-case run (`0` leakage cases across 72 trials); total tokens include API prompt-cache hits, and both figures are reported for fair comparison. Note that the upstream `pretrained-local-opencode` memories were authored for MG5 3.7.x while execution is pinned to MG5 2.9.27 for identical generator/seed pairing; per-trial failure attribution confirms substantive free-hand card defects dominate over version skew.
 
 ## Key Findings
 

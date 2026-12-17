@@ -9,7 +9,7 @@ Benchmark v3（`mg5-pythia8-24-v3`）包含 24 道盲测 LHC 粒子级物理任�
 - **L1 — 结构化 `parameter_form`**：由 UFO 目录引导的参数提取、Schema 规范化与制卡前检查（`stages_plan._plan_parameters`）。
 - **L2 — 确定性原生制卡**：通过 `prepare_confirmed` 与 `export_process` 用确定性代码导出原生卡片并填充 SLHA 与 `run_card`（`runtime.native_card_preparation`）。
 - **L3 — 独立确定性检查器（Gate 1–4）**：环境、规范、原生卡片/banner（含 SLHA/`QNUMBERS` 清单、衰变链 SM LO 宽度一致性审计与 `DECAY ... Auto` 支持、非活跃辅助传播子校验）及 LHE 样本检查（含部分子 $\sqrt{\hat{s}}$ 与 $t$ 道 $\sqrt{-t}$ 的 EFT 有效性监测及 1% $|w|$ 超限提醒）和有界自动修复（`runtime.gates_enabled`）。
-- **外部基线 — MadAgents v3**（`arXiv:2601.21015`）：隔离部署（`opencode` + `deepseek-flash`，`pretrained-local-opencode` 记忆包，0 泄露），使用完全相同的题面、种子和粒子级评分器评测。
+- **外部基线 — MadAgents v3**（`arXiv:2601.21015, arXiv:2607.22813`，`MadGraphTeam/MadAgents@df24121`）：隔离部署（`opencode v2.4.6` + 同模型 `deepseek-flash` `reasoningEffort="low"`，上游 `pretrained-local-opencode` 记忆包，独立 MG5 2.9.27 与 SMEFTsim 3.0.2 副本，0 泄露），在完全相同的题面、配对种子、外置统一 Pythia 8.317 簇射（`delivery/pythia_commands.cmnd`）与粒子级评分器下评测。
 
 ## 5 组 × 3 重复结果总览（`mean ± 1 SD`，`ddof=1`，共 360 次试验）
 
@@ -21,7 +21,7 @@ Benchmark v3（`mg5-pythia8-24-v3`）包含 24 道盲测 LHC 粒子级物理任�
 | **`no_l2`** | 开 / 关 / 开 | 18.67 ± 2.52 | 21, 16, 19 | 77.8 ± 10.5% | 0.67 ± 0.58 | 0.00 ± 0.00 | 4.67 ± 2.08 | 1,320.0 ± 84.8 | 28.93 ± 2.29M | **19.56 ± 12.87×** | 1,739 ± 78 | 12/24 · 24/24 |
 | **`madagents_v3`** | 外部基线 | 14.00 ± 1.00 | 15, 14, 13 | 58.3 ± 4.2% | **9.67 ± 0.58** | 0.00 ± 0.00 | 0.33 ± 0.58 | 1,923.0 ± 234.0 | **157.12 ± 22.77M** | **210.0 ± 100.1×**（总量 `57×`） | 12,534 ± 1,174 | 7/24 · 22/24 |
 
-静默物理失败指系统报告交付完成但未通过独立物理评分的样本。MadAgents v3 每轮平均还执行 `2,332.3 ± 391.3` 次工具调用、消耗 `4.54 ± 1.00M` 非缓存 token（72 次试验均无泄露）。
+静默物理失败指系统报告交付完成但未通过独立物理评分的样本。MadAgents v3 每轮平均还执行 `2,332.3 ± 391.3` 次工具调用、消耗 `4.54 ± 1.00M` 非缓存 token（72 次试验均无泄露）；总 token 含 API 提示词缓存命中，此处同时列出双口径以便公平对照。此外，上游 `pretrained-local-opencode` 记忆面向 MG5 3.7.x，而评测为保证生成器与随机种子严格一致固定运行 MG5 2.9.27；逐例归因表明其主要失分源自自由编卡缺乏确定性检查器，而非单纯版本偏移。
 
 ## 核心结论
 
