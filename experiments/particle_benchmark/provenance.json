@@ -41,6 +41,22 @@
     "results/v3_ablation_trials.csv": "31aad90d9df2be328b452fe70cf85f2d8b49ac1c6edbbdb260117b7d96a02e5d",
     "results/v3_ablation_summary.json": "3ebcb2bd5595e9090c3c5bea7afe1364894604317f0df552b9a74ebd49ccf158",
     "figures/v3_ablation_overview.png": "994c983e7de4a181105d958d3e9fb0520fdf7a37b287ee0d43923f57a8b8cf30",
-    "figures/v3_ablation_matrix.png": "4025f4ae573ae08ef1b65007f8b5ffabeb0e720f6bd2d687902bdd12edc4c7f2"
+    "figures/v3_ablation_matrix.png": "4025f4ae573ae08ef1b65007f8b5ffabeb0e720f6bd2d687902bdd12edc4c7f2",
+    "results/v41_low_control_summary.json": "24eb074432f322175c9da8bf39f7429ddb8a90709381f770712124e45d8607c3"
+  },
+  "low_thinking_control": {
+    "campaign": "v41_flash_1214_low_1rep_control_ablation_and_madagents_v3",
+    "date": "2026-12-19",
+    "model_version": "DeepSeek-V4.1-Flash (1214)",
+    "thinking": "low",
+    "replicates": 1,
+    "total_trials": 120,
+    "source_sha256": {
+      "v41_low_rep1_full/summary.json": "7b225a80c7675f0df720ef8892feaceffda82ebe5bd0db620e901c64071e3d6e",
+      "v41_low_rep1_no_l3/summary.json": "31d8192918b861e515aaf431f453d9fb50068230b3cab6b4d8901b08c743c101",
+      "v41_low_rep1_no_l1/summary.json": "daa433edfcb66f55358ed4b0f0c7a30aa8c8fba62b8a8ed2e514de9dae3c967c",
+      "v41_low_rep1_no_l2/summary.json": "51a40837a924061fd8b3c1acfd885a978e7d2bbbd46a3ba0eca84f77f2f72258",
+      "v41_low_rep1_madagents_v3/summary.json": "55b5579098436f63b1e2918b7288465f209152532d7193602386229f805d051d"
+    }
   }
 }

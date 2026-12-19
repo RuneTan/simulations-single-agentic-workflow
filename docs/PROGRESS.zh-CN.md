@@ -2,6 +2,9 @@
 
 [English](PROGRESS.md) · [README](../README.zh-CN.md) · [实验评述](REVIEW.zh-CN.md)
 
+2026-12-19 — 修复 `model_backends.py` / `model_client.py` HTTP 通道对 `reasoning_effort` 的透传（补充单测 `tests/test_llm_backends.py`，工作流单测 **1,164/1,164** 全过），并在 `DeepSeek-V4.1-Flash (1214)` 上完成 **1 轮（120 次试验）低思考强度（`thinking=enabled, reasoning_effort=low`）对照实验**：
+- 开启最小思考预算反而使 `full` 较 `thinking=off` 节省 **12.6×** 总 token（`12.96M → 1.03M`，非缓存 `0.43M`，仅 79 次调用），通过率升至 **22/24（91.7%，1 静默）**，领先 `no_l3`（**22/24**、`2.40M`）、`no_l1`（**20/24**、`7.51M`）、`no_l2`（**16/24**、`22.18M`、共同通过 `24.5×`）与 **MadAgents v3**（**13/24 [54.2%]**、**10 例静默失败**、**23.47M** 总 token / `1.45M` 非缓存 = `full` 的 `22.8×`），已发布至 `experiments/particle_benchmark/results/v41_low_control_summary.json`。
+
 2026-12-18 — 完成 **Batches 1–7 物理与工程审计清零**（工作流单测 **1,163/1,163** 全过，零遗留硬缺陷）并发布基于 **`DeepSeek-V4.1-Flash (1214)` 关闭思考模式（`thinking=off`）的全新 360 次 Benchmark v3 消融与 MadAgents v3 对照结果**：
 - **物理与检查器加固**：Gate 2 新增 MG5 原生 `dilepton_pt`（`ptllmin`）外腿槽位校验（存在外腿中微子或异味轻子对时明确拦截）并拒绝 `contribution="interference"` 与 `propagator_corrections="linearized"` 混用；Gate 3 将多粒子 `define` 核验升级为 PDG 集合一致性比对并覆盖嵌套衰变与限定符别名（`gate2_spec.py`、`gate3_card_rules.py`、`decay_chain.py`）；Gate 4 与交付读数新增独立 $1\to n$ 衰变分宽度显式报告（`reported_partial_width_GeV`，单位 GeV）。
 - **状态机稳健性与透明化瘦身**：修复 `parameter_form` 自动修复循环中的暂停态保持问题，新增多待审复核队列（`pending_reviews`）与严格显式复核指令确认（`/accept`、`/repair`、`/reject`、`/abort`、`/defer`），以 `.resume.lock` 防止并发续跑踩踏，将过度复杂的 Pythia 衰变覆写逻辑精简为清晰中性的审阅提示，并新增专项回归模块 `tests/test_audit_batch1_fixes.py`。

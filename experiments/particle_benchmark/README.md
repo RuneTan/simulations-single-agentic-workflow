@@ -30,11 +30,27 @@ A silent physics failure is a delivery reported as complete by the system that f
 3. **Without chain-of-thought, L1 and L2 become strictly load-bearing for physics correctness.** Disabling L1 (`no_l1`) drops pass rate by **26.4 percentage points** (`84.7%` → `58.3%`, 3-of-3 consistency `18/24` → `7/24`) and introduces **9/72 silent physics failures** (all `Wrong executed Pythia card` from dropped/corrupted shower overrides). Disabling L2 (`no_l2`) collapses pass rate completely to **0.0% (`0/72`)** because a non-thinking model cannot hand-author valid MG5 cards within 48 steps (`69/72` step-cap failures, `34.12M` tokens).
 4. **Unconstrained multi-agent execution (`MadAgents v3`) suffers catastrophic silent corruption without thinking.** Under identical model (`DeepSeek-V4.1-Flash 1214`, `thinking=off`), seeds, and grading, MadAgents v3 passed only **13.9%** (`3.33/24`, **0/24** 3-of-3 consistency) while producing **18.67 silent failures/run (`56/72` = 77.8% of all trials)** and burning **489.61M total tokens** (**37.8× total / 45.2× shared-pass**, `6.93M` non-cached = `4.6×` non-cached vs `full`). Failure attribution across its 62 non-passes is dominated by unzeroed MG5 default cuts (`37×` `pta=10`, `11×` `ptj=20`, `2×` `ptl=10`) plus active physics/card defects (`ptllmin=150`, `cut_decays=True`, duplicate `run_card` keys, wrong UFO restriction). Compared with the earlier `thinking=low` benchmark (`full` `95.8%` vs `madagents_v3` `58.3%`), disabling thinking degrades `full` gracefully (`-11.1 pp`, `0/72` silent) while collapsing `madagents_v3` (`-44.4 pp`, `77.8%` silent, `3.1×` higher token burn).
 
+## Thinking-Effort Control (`thinking=low`, 1 Replicate = 120 Trials, `2026-12-19`)
+
+To isolate the impact of minimal test-time reasoning on the exact same model (`DeepSeek-V4.1-Flash 1214`, wire payload `thinking={"type":"enabled"}, reasoning_effort="low"`) and post-audit codebase, we ran a paired **5-arm × 1-replicate (120 blind trials)** control (`0` API errors, `0` leaks, `116,442` MadAgents reasoning tokens verified):
+
+| Arm | Physics pass (/24) | Pass rate (%) | Silent failures | Paused / Failed | Calls / steps | Total tokens (non-cached) | Ratio vs `full` (total / shared) | Wall time (s) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| **`full`** | **22/24** | **91.7%** | **1** | 1 / 0 | **79** | **1.03M** (`0.43M`) | **1.00×** / **1.00×** | 1,219 |
+| **`no_l3`** | 22/24 | 91.7% | 0 | 1 / 1 | 123 | 2.40M (`0.42M`) | 2.33× / 1.07× | **1,141** |
+| **`no_l1`** | 20/24 | 83.3% | 1 | 0 / 3 | 450 | 7.51M (`1.13M`) | 7.29× / 2.76× | 3,282 |
+| **`no_l2`** | 16/24 | 66.7% | 2 | 3 / 3 | 940 | 22.18M (`3.12M`) | **21.5×** / **24.5×** | 1,305 |
+| **`madagents_v3`** | **13/24** | **54.2%** | **10** | 0 / 1 | 468 (`570` tools) | **23.47M** (`1.45M`) | **22.8×** / **22.7×** | 1,944 |
+
+Key takeaways comparing `thinking=off` vs. `thinking=low` on the identical `DeepSeek-V4.1-Flash (1214)` model:
+- **Minimal reasoning is paradoxically 12.6× cheaper AND +7.0 pp more accurate for `full`**: enabling `reasoning_effort=low` eliminates zero-CoT `search_manual` repetition loops (`1,001` calls / `12.96M` tokens → **`79` calls / `1.03M` tokens**, `0.43M` non-cached), lifting `full` to **22/24 (91.7%)** (the single pause was a legitimate `ask_user` scale-convention check on `sm-dilepton-cut`, and L3 again rescued `wz-mixed-helicity` where `no_l3` failed with `5,517/6,000` short LHE records).
+- **L1/L2/L3 cost-and-safety hierarchy holds across both reasoning regimes**: under `thinking=low`, removing L1 inflates tokens `7.3×` (`83.3%`), removing L2 inflates tokens `21.5×` (`24.5×` shared, `66.7%`), and external **MadAgents v3**—despite jumping from `13.9%` to `54.2%` and shrinking tokens `20.9×` vs `thinking=off`—still trails `full` by **37.5 pp** with **10/24 silent physics failures** (9× unzeroed `pta=10.0`, 1× `ptllmin=150.0`) and **22.8× total token cost** (`23.47M` vs `1.03M`).
+
 ## Public Data & Figures
 
-All 15 runs (**360 blind trials**) from the 2026-12-18 `DeepSeek-V4.1-Flash (1214), thinking=off` campaign are published below. Prompt tokens include cache hits (non-cached totals are in `v3_ablation_summary.json`); sample standard deviations use `ddof=1` across `n=3` replicates. Private answer cards, definitions, frozen reference samples, and per-run summaries stay local, fingerprinted in `provenance.json`.
+All 15 runs (**360 blind trials**) from the 2026-12-18 `DeepSeek-V4.1-Flash (1214), thinking=off` campaign plus the 2026-12-19 1-replicate (**120-trial**) `thinking=low` control are published below. Prompt tokens include cache hits (non-cached totals are in the summary JSONs); sample standard deviations use `ddof=1` across `n=3` replicates. Private answer cards, definitions, frozen reference samples, and per-run summaries stay local, fingerprinted in `provenance.json`.
 
-[Round CSV](results/v3_ablation_rounds.csv) · [Case CSV](results/v3_ablation_cases.csv) · [Trial CSV](results/v3_ablation_trials.csv) · [Summary JSON](results/v3_ablation_summary.json) · [Provenance](provenance.json)
+[Round CSV](results/v3_ablation_rounds.csv) · [Case CSV](results/v3_ablation_cases.csv) · [Trial CSV](results/v3_ablation_trials.csv) · [Summary JSON (`thinking=off`)](results/v3_ablation_summary.json) · [Control Summary JSON (`thinking=low`)](results/v41_low_control_summary.json) · [Provenance](provenance.json)
 
 ![3-replicate physics pass rate and log-scale API token usage across ablation arms and MadAgents v3](figures/v3_ablation_overview.png)
 
