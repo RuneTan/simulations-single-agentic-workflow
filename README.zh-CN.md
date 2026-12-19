@@ -68,7 +68,7 @@ chmod 600 .env.local
 
 Python 依赖由 `uv.lock` 锁定。Agent 使用 Python 3.12.12，MadGraph 2.9.27 使用单独的 Python 3.10.12。安装涵盖 SMEFTsim 3.0.2 的十个官方变体，以及维持现有过程默认值的固定参考模型。限定范围的导入兼容层在内存中转换旧 UFO 支持代码，保留模型源文件哈希。
 
-[实验索引](experiments/README.zh-CN.md)发布基于 `DeepSeek-V4.1-Flash (1214)` 关闭思考模式（`thinking=off`）的 360 次盲测 Benchmark v3（`mg5-pythia8-24-v3`）三重复防护层消融（L1/L2/L3）与外部多智能体基线 **MadAgents v3** 对比（**84.7%** 通过率、**0/72** 静默失败、**12.96M** tokens vs. **13.9%**、**18.7** 静默/轮 [`56/72`]、**489.61M** 总 token / **6.93M** 非缓存 token），以及全部十个官方 UFO 变体的运行验证。[进度](docs/PROGRESS.zh-CN.md)记录最新改动。
+[实验索引](experiments/README.zh-CN.md)发布基于 `DeepSeek-V4.1-Flash (1214)` 低思考强度（`reasoning_effort="low"`）的 360 次盲测 Benchmark v3（`mg5-pythia8-24-v3`）三重复防护层消融（L1/L2/L3）与外部多智能体基线 **MadAgents v3** 主结果（**94.4%** 通过率、**1/72** 静默失败、**1.49M** 总 token / **0.40M** 非缓存 vs. **63.9%**、**8.3** 静默/轮 [`25/72`]、**28.85M** 总 token / **1.56M** 非缓存），同时附带 `thinking=off` 敏感性对照及全部十个官方 UFO 变体的运行验证。[进度](docs/PROGRESS.zh-CN.md)记录最新改动。
 
 本项目未指定许可证。第三方声明只适用于列明的上游材料与依赖，见[来源说明](docs/THIRD_PARTY_NOTICES.zh-CN.md)。
 

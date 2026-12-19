@@ -1,62 +1,60 @@
 {
   "benchmark": "mg5-pythia8-24-v3",
-  "campaign": "v41_flash_1214_nothink_3rep_ablation_and_madagents_v3",
-  "date": "2026-12-18",
+  "campaign": "v41_flash_1214_low_3rep_ablation_and_madagents_v3",
+  "date": "2026-12-19",
   "model": "deepseek-flash",
   "model_version": "DeepSeek-V4.1-Flash (1214)",
-  "thinking": "off",
-  "workflow_commit": "8f52d99",
+  "thinking": "low",
+  "wire_params": {
+    "thinking": {
+      "type": "enabled"
+    },
+    "reasoning_effort": "low"
+  },
+  "workflow_commit": "35fea7c",
   "external_baseline": {
     "name": "MadAgents v3",
     "citation": "arXiv:2601.21015, arXiv:2607.22813",
     "upstream_commit": "df24121",
     "provider": "opencode",
     "opencode_version": "2.4.6",
+    "overlay": "opencode_deepseek_low.json",
     "memory_pack": "pretrained-local-opencode",
-    "thinking": "off",
+    "thinking": "low",
     "leak_cases": 0
+  },
+  "nothink_sensitivity_record": {
+    "campaign": "v41_flash_1214_nothink_3rep_ablation_and_madagents_v3",
+    "date": "2026-12-18",
+    "thinking": "off",
+    "summary_file": "results/v41_nothink_sensitivity_summary.json"
   },
   "source_sha256": {
     "benchmark_v3_index.json": "91b18ce85a84ed9ae9372b679adba29afddbd11533e81fb69ccc4cd89e3d171c",
     "benchmark_v3_protocol.json": "4eaa758228fdaecdc54c21e36ae988e4a209fe6873b9234215abd5fae56dd3cc",
-    "v41_nothink_rep1_full/summary.json": "3ac955c2e0c2c5e8ae2563e16073024e0d67e3c5be7376866600c7d96da0d8cb",
-    "v41_nothink_rep1_no_l3/summary.json": "e996258a4c0ec48cb6ffe5dc732d3996daf8e1f594bbfea4aeaf26ffcb2b34cc",
-    "v41_nothink_rep1_no_l1/summary.json": "eb4942f5a8b22f8b959ec626552175d8a1dc0870ecb83e30ef239dea4af57c2a",
-    "v41_nothink_rep1_no_l2/summary.json": "f4f0dde92a939eb520a6b977e3b660b56ca53124c50de3ad199834280653815d",
-    "v41_nothink_rep2_full/summary.json": "350b3d6320365350c8a0252b3c7ab9063ef4e87e7d7ee4830cba68818d5a7128",
-    "v41_nothink_rep2_no_l3/summary.json": "47f5357f34ef8e4cce84db41d76b0ab8bf9ce591d9bc5cdd0dac08b0cc65bd4a",
-    "v41_nothink_rep2_no_l1/summary.json": "7dd117deb27facc2583a7d84b770b248e2f48445b77425136cea6e54d6c48eb6",
-    "v41_nothink_rep2_no_l2/summary.json": "2744437643289bc8278dee20ff143f500e5be99df3a50baf19df3f8021f41914",
-    "v41_nothink_rep3_full/summary.json": "ed53ed243655e4dfafeb7c4f6887fb8f3818c639bb02a5060a0f882b64e06336",
-    "v41_nothink_rep3_no_l3/summary.json": "a63f3ab91e49b59e00f86d2ab5c42684fa46d087f7fa38331b51486e4d5a98f2",
-    "v41_nothink_rep3_no_l1/summary.json": "8f47e565f516f83aa37adf85fbe4080a58904faf2c33f5ba27e4ad83e2b6b3fe",
-    "v41_nothink_rep3_no_l2/summary.json": "37c9c9f9f53178f32e73a4f4d7940f881ce151ee70379d076ddf7939ac7b3be9",
-    "madagents_v3_rep1/summary.json": "4dd679ae108a5b17f323aa880457c8d101ee8b1ee8a5b5be0b470b962455392e",
-    "madagents_v3_rep2/summary.json": "100507b283674d0adcf5d130178b5e91e6d5a86664d2fd0028e834635b347def",
-    "madagents_v3_rep3/summary.json": "48b175e992837f76958b1392465b900f2be1f4405d0f8cf5f7d0dbbb29ffc3a2"
+    "v41_low_rep1_full/summary.json": "7b225a80c7675f0df720ef8892feaceffda82ebe5bd0db620e901c64071e3d6e",
+    "v41_low_rep1_no_l3/summary.json": "31d8192918b861e515aaf431f453d9fb50068230b3cab6b4d8901b08c743c101",
+    "v41_low_rep1_no_l1/summary.json": "daa433edfcb66f55358ed4b0f0c7a30aa8c8fba62b8a8ed2e514de9dae3c967c",
+    "v41_low_rep1_no_l2/summary.json": "51a40837a924061fd8b3c1acfd885a978e7d2bbbd46a3ba0eca84f77f2f72258",
+    "v41_low_rep2_full/summary.json": "6ad1c18543c3d55b101eac957890a7f83210bfe5127c01ca14ec0c8b9d7ea79c",
+    "v41_low_rep2_no_l3/summary.json": "0d2554c4950c3f8e3a89474097040cdae08c67a48276bc2682b253055d3108ea",
+    "v41_low_rep2_no_l1/summary.json": "54138938b5d5067b6a4fcbcc808d47800bc5df819515a0f35ef3970443f7207d",
+    "v41_low_rep2_no_l2/summary.json": "00ec7814138efedaac940624869ac1d12ac797cbc90e6c573cc1dcf881ee64f4",
+    "v41_low_rep3_full/summary.json": "6f4dafa1b2618ce5e2f077e04c82b81946728b3a86f9d58aee38c5d5782bd805",
+    "v41_low_rep3_no_l3/summary.json": "362e2594106e08b9b88ba58e0ad8d5d3640e01f3819426e9ad734e0f8477b180",
+    "v41_low_rep3_no_l1/summary.json": "4ae1f23da8b140bb6f00bd56804256e29cb9fa7d297761c4e36ecd6c39e9fdf6",
+    "v41_low_rep3_no_l2/summary.json": "9ac0a939b53e9f00857d2f6ac613a9b71a05f1e9d45f0ed6d5d76ff9eb2452aa",
+    "madagents_v3_rep1/summary.json": "55b5579098436f63b1e2918b7288465f209152532d7193602386229f805d051d",
+    "madagents_v3_rep2/summary.json": "9583cbeccba33f42affe55a9fd3fb78b43dffb7e0425a08e6c141e68a21a3803",
+    "madagents_v3_rep3/summary.json": "dba427548ca588c1976f885b12f764831936192a3d26276080f639fa4d7a774f"
   },
   "published_sha256": {
-    "results/v3_ablation_rounds.csv": "b94a227c11946b98d8c1767e2b7c54368119ccd1cd9fe0ac51b802d8d2c98ed9",
-    "results/v3_ablation_cases.csv": "ff145b173f9c6872f4f4de70b597e407a8f43fb3d13b9c944f245062bd1f69c9",
-    "results/v3_ablation_trials.csv": "31aad90d9df2be328b452fe70cf85f2d8b49ac1c6edbbdb260117b7d96a02e5d",
-    "results/v3_ablation_summary.json": "3ebcb2bd5595e9090c3c5bea7afe1364894604317f0df552b9a74ebd49ccf158",
-    "figures/v3_ablation_overview.png": "994c983e7de4a181105d958d3e9fb0520fdf7a37b287ee0d43923f57a8b8cf30",
-    "figures/v3_ablation_matrix.png": "4025f4ae573ae08ef1b65007f8b5ffabeb0e720f6bd2d687902bdd12edc4c7f2",
-    "results/v41_low_control_summary.json": "24eb074432f322175c9da8bf39f7429ddb8a90709381f770712124e45d8607c3"
-  },
-  "low_thinking_control": {
-    "campaign": "v41_flash_1214_low_1rep_control_ablation_and_madagents_v3",
-    "date": "2026-12-19",
-    "model_version": "DeepSeek-V4.1-Flash (1214)",
-    "thinking": "low",
-    "replicates": 1,
-    "total_trials": 120,
-    "source_sha256": {
-      "v41_low_rep1_full/summary.json": "7b225a80c7675f0df720ef8892feaceffda82ebe5bd0db620e901c64071e3d6e",
-      "v41_low_rep1_no_l3/summary.json": "31d8192918b861e515aaf431f453d9fb50068230b3cab6b4d8901b08c743c101",
-      "v41_low_rep1_no_l1/summary.json": "daa433edfcb66f55358ed4b0f0c7a30aa8c8fba62b8a8ed2e514de9dae3c967c",
-      "v41_low_rep1_no_l2/summary.json": "51a40837a924061fd8b3c1acfd885a978e7d2bbbd46a3ba0eca84f77f2f72258",
-      "v41_low_rep1_madagents_v3/summary.json": "55b5579098436f63b1e2918b7288465f209152532d7193602386229f805d051d"
-    }
+    "results/v3_ablation_rounds.csv": "9adcce173829ed94e047ef0ff7fd90f3dfd4d97a40650a46539f3342e6ea79e9",
+    "results/v3_ablation_cases.csv": "90715a2a0d1a1271f1e0046c22fecb91d1ea74a794b3a95ae538517b91f6d414",
+    "results/v3_ablation_trials.csv": "dd3500b13d8bbaca2572878a814a5a5c82aa46dfe5b7d1a9611929427043fbf1",
+    "results/v3_ablation_summary.json": "e9ea6ddc23628e33664ab21b97a18d2fb5eb30cc2441763e835884cdddcb9f4d",
+    "results/v41_nothink_sensitivity_summary.json": "119c073fb18e0b0041e85e868b46c16576ab885e8e8f9bc78b98630da7197706",
+    "figures/v3_ablation_overview.png": "e9a281f49fa0f7689f922a8873587bd4688ef74caf4067dbdc9a98fa610c05ae",
+    "figures/v3_ablation_matrix.png": "9a79d6de53681407e8d8a6e3446e76db550fb9d16ac69a1f887a65285edecf22"
   }
 }

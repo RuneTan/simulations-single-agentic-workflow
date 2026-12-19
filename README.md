@@ -68,7 +68,7 @@ Installation creates `.venv/`, `.tools/`, `models/` and `backends/`. Execution c
 
 Python dependencies are locked in `uv.lock`. Agent Python is 3.12.12; MadGraph 2.9.27 uses a separate Python 3.10.12. Ten official SMEFTsim 3.0.2 variants are installed, plus the pinned reference collection that preserves existing process-only defaults. A scoped import hook converts legacy UFO support syntax in memory while preserving model source hashes.
 
-The [experiment index](experiments/README.md) publishes the 360-trial Benchmark v3 (`mg5-pythia8-24-v3`) 3-replicate defense-layer ablation (L1/L2/L3) vs. the external **MadAgents v3** multi-agent baseline under `DeepSeek-V4.1-Flash (1214)` with thinking disabled (**84.7%** pass rate, **0/72** silent failures, **12.96M** tokens vs. **13.9%**, **18.7** silent/run [`56/72`], **489.61M** total / **6.93M** non-cached tokens), along with official 10-variant UFO runtime checks. [Progress](docs/PROGRESS.md) records the latest changes.
+The [experiment index](experiments/README.md) publishes the 360-trial Benchmark v3 (`mg5-pythia8-24-v3`) 3-replicate defense-layer ablation (L1/L2/L3) vs. the external **MadAgents v3** multi-agent baseline under `DeepSeek-V4.1-Flash (1214)` with low thinking effort (`reasoning_effort="low"`: **94.4%** pass rate, **1/72** silent failure, **1.49M** total / **0.40M** non-cached tokens vs. **63.9%**, **8.3** silent/run [`25/72`], **28.85M** total / **1.56M** non-cached tokens), plus a `thinking=off` sensitivity record and official 10-variant UFO runtime checks. [Progress](docs/PROGRESS.md) records the latest changes.
 
 No project license is specified. Third-party notices apply to the named upstream material and dependencies; see [attribution](docs/THIRD_PARTY_NOTICES.md).
 

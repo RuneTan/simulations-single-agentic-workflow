@@ -2,8 +2,8 @@
 
 [English](PROGRESS.md) · [README](../README.zh-CN.md) · [实验评述](REVIEW.zh-CN.md)
 
-2026-12-19 — 修复 `model_backends.py` / `model_client.py` HTTP 通道对 `reasoning_effort` 的透传（补充单测 `tests/test_llm_backends.py`，工作流单测 **1,164/1,164** 全过），并在 `DeepSeek-V4.1-Flash (1214)` 上完成 **1 轮（120 次试验）低思考强度（`thinking=enabled, reasoning_effort=low`）对照实验**：
-- 开启最小思考预算反而使 `full` 较 `thinking=off` 节省 **12.6×** 总 token（`12.96M → 1.03M`，非缓存 `0.43M`，仅 79 次调用），通过率升至 **22/24（91.7%，1 静默）**，领先 `no_l3`（**22/24**、`2.40M`）、`no_l1`（**20/24**、`7.51M`）、`no_l2`（**16/24**、`22.18M`、共同通过 `24.5×`）与 **MadAgents v3**（**13/24 [54.2%]**、**10 例静默失败**、**23.47M** 总 token / `1.45M` 非缓存 = `full` 的 `22.8×`），已发布至 `experiments/particle_benchmark/results/v41_low_control_summary.json`。
+2026-12-19 — 修复 `model_backends.py` / `model_client.py` HTTP 通道对 `reasoning_effort` 的透传（补充单测 `tests/test_llm_backends.py`，工作流单测 **1,164/1,164** 全过），并发布 **`DeepSeek-V4.1-Flash (1214)` 低思考强度（`thinking=low`）完整 3 重复（360 次盲测）主结果**：
+- **`full`（`L1+L2+L3`）** 达到 **22.67 ± 1.15/24（94.4 ± 4.8%）**（三轮 22、24、22；`24/24` 并集全覆盖，`1/72` 静默失败，`1.49M` 总 token / `0.40M` 非缓存），全面领先 `no_l3`（**93.1%**，`wz-mixed-helicity` 0/3、`1.41M`）、`no_l1`（**81.9%**、`3/72` 静默、`7.12M` = `4.8×`）、`no_l2`（**73.6%**、`4/72` 静默、`24.41M` = `16.4×` 总量 / `19.9×` 共同通过）与外部基线 **MadAgents v3**（`arXiv:2601.21015, arXiv:2607.22813`，`df24121`：**63.9%**、**25/72 静默失败**、**28.85M** 总 token / `1.56M` 非缓存 = `19.3×` 总量 / `21.4×` 共同通过）。已升格为 `experiments/particle_benchmark/` 正式主表与主图，并将 2026-12-18 `thinking=off` 360 次试验收纳为 `results/v41_nothink_sensitivity_summary.json` 敏感性对照（附无思考工具循环机制说明）。[Benchmark v3 报告](../experiments/particle_benchmark/README.zh-CN.md)
 
 2026-12-18 — 完成 **Batches 1–7 物理与工程审计清零**（工作流单测 **1,163/1,163** 全过，零遗留硬缺陷）并发布基于 **`DeepSeek-V4.1-Flash (1214)` 关闭思考模式（`thinking=off`）的全新 360 次 Benchmark v3 消融与 MadAgents v3 对照结果**：
 - **物理与检查器加固**：Gate 2 新增 MG5 原生 `dilepton_pt`（`ptllmin`）外腿槽位校验（存在外腿中微子或异味轻子对时明确拦截）并拒绝 `contribution="interference"` 与 `propagator_corrections="linearized"` 混用；Gate 3 将多粒子 `define` 核验升级为 PDG 集合一致性比对并覆盖嵌套衰变与限定符别名（`gate2_spec.py`、`gate3_card_rules.py`、`decay_chain.py`）；Gate 4 与交付读数新增独立 $1\to n$ 衰变分宽度显式报告（`reported_partial_width_GeV`，单位 GeV）。

@@ -1,0 +1,329 @@
+{
+  "benchmark": "mg5-pythia8-24-v3",
+  "campaign": "v41_flash_1214_nothink_3rep_ablation_and_madagents_v3",
+  "date": "2026-12-18",
+  "model": "deepseek-flash",
+  "model_version": "DeepSeek-V4.1-Flash (1214)",
+  "thinking": "off",
+  "replicates": 3,
+  "cases_per_run": 24,
+  "total_trials": 360,
+  "sd_convention": "sample SD (ddof=1)",
+  "arms": {
+    "full": {
+      "system": "nsbi_agent",
+      "l1": true,
+      "l2": true,
+      "l3": true,
+      "replicates_pass": [
+        19,
+        21,
+        21
+      ],
+      "physics_pass": {
+        "mean": 20.3333,
+        "sd": 1.1547
+      },
+      "pass_rate_pct": {
+        "mean": 84.72,
+        "sd": 4.81
+      },
+      "silent_physics_failures": {
+        "mean": 0,
+        "sd": 0.0
+      },
+      "paused": {
+        "mean": 1,
+        "sd": 1.0
+      },
+      "failed": {
+        "mean": 2.6667,
+        "sd": 0.5774
+      },
+      "calls_or_steps": {
+        "mean": 1001.3333,
+        "sd": 97.079
+      },
+      "tokens_millions": {
+        "mean": 12.9608,
+        "sd": 1.6164
+      },
+      "tokens_no_cache_millions": {
+        "mean": 1.5237,
+        "sd": 0.1833
+      },
+      "shared_pass_token_ratio_vs_full": {
+        "mean": 1.0,
+        "sd": 0.0
+      },
+      "total_token_ratio_vs_full": 1.0,
+      "wall_seconds": {
+        "mean": 2136.1467,
+        "sd": 1725.5175
+      },
+      "stage_repairs": {
+        "mean": 3,
+        "sd": 1.0
+      },
+      "check_records": {
+        "mean": 116.3333,
+        "sd": 4.7258
+      },
+      "cases_3_of_3": 18,
+      "cases_union": 22
+    },
+    "no_l3": {
+      "system": "nsbi_agent",
+      "l1": true,
+      "l2": true,
+      "l3": false,
+      "replicates_pass": [
+        23,
+        20,
+        20
+      ],
+      "physics_pass": {
+        "mean": 21,
+        "sd": 1.7321
+      },
+      "pass_rate_pct": {
+        "mean": 87.5,
+        "sd": 7.22
+      },
+      "silent_physics_failures": {
+        "mean": 0,
+        "sd": 0.0
+      },
+      "paused": {
+        "mean": 0.3333,
+        "sd": 0.5774
+      },
+      "failed": {
+        "mean": 2.6667,
+        "sd": 1.5275
+      },
+      "calls_or_steps": {
+        "mean": 852,
+        "sd": 83.5943
+      },
+      "tokens_millions": {
+        "mean": 10.645,
+        "sd": 1.5455
+      },
+      "tokens_no_cache_millions": {
+        "mean": 1.2874,
+        "sd": 0.1053
+      },
+      "shared_pass_token_ratio_vs_full": {
+        "mean": 0.9589,
+        "sd": 0.0213
+      },
+      "total_token_ratio_vs_full": 0.82,
+      "wall_seconds": {
+        "mean": 1131.0333,
+        "sd": 98.0625
+      },
+      "stage_repairs": {
+        "mean": 0,
+        "sd": 0.0
+      },
+      "check_records": {
+        "mean": 0,
+        "sd": 0.0
+      },
+      "cases_3_of_3": 18,
+      "cases_union": 23
+    },
+    "no_l1": {
+      "system": "nsbi_agent",
+      "l1": false,
+      "l2": true,
+      "l3": true,
+      "replicates_pass": [
+        14,
+        12,
+        16
+      ],
+      "physics_pass": {
+        "mean": 14,
+        "sd": 2.0
+      },
+      "pass_rate_pct": {
+        "mean": 58.33,
+        "sd": 8.33
+      },
+      "silent_physics_failures": {
+        "mean": 3,
+        "sd": 2.0
+      },
+      "paused": {
+        "mean": 0,
+        "sd": 0.0
+      },
+      "failed": {
+        "mean": 7,
+        "sd": 0.0
+      },
+      "calls_or_steps": {
+        "mean": 1016.6667,
+        "sd": 165.7418
+      },
+      "tokens_millions": {
+        "mean": 12.3477,
+        "sd": 2.4337
+      },
+      "tokens_no_cache_millions": {
+        "mean": 1.4208,
+        "sd": 0.1291
+      },
+      "shared_pass_token_ratio_vs_full": {
+        "mean": 0.892,
+        "sd": 0.0545
+      },
+      "total_token_ratio_vs_full": 0.95,
+      "wall_seconds": {
+        "mean": 2106.0133,
+        "sd": 2013.1202
+      },
+      "stage_repairs": {
+        "mean": 3,
+        "sd": 2.6458
+      },
+      "check_records": {
+        "mean": 100,
+        "sd": 4.0
+      },
+      "cases_3_of_3": 7,
+      "cases_union": 22
+    },
+    "no_l2": {
+      "system": "nsbi_agent",
+      "l1": true,
+      "l2": false,
+      "l3": true,
+      "replicates_pass": [
+        0,
+        0,
+        0
+      ],
+      "physics_pass": {
+        "mean": 0,
+        "sd": 0.0
+      },
+      "pass_rate_pct": {
+        "mean": 0.0,
+        "sd": 0.0
+      },
+      "silent_physics_failures": {
+        "mean": 0,
+        "sd": 0.0
+      },
+      "paused": {
+        "mean": 1,
+        "sd": 0.0
+      },
+      "failed": {
+        "mean": 23,
+        "sd": 0.0
+      },
+      "calls_or_steps": {
+        "mean": 1891,
+        "sd": 31.0
+      },
+      "tokens_millions": {
+        "mean": 34.1244,
+        "sd": 1.028
+      },
+      "tokens_no_cache_millions": {
+        "mean": 3.7702,
+        "sd": 0.0882
+      },
+      "shared_pass_token_ratio_vs_full": null,
+      "total_token_ratio_vs_full": 2.63,
+      "wall_seconds": {
+        "mean": 382.8667,
+        "sd": 37.4525
+      },
+      "stage_repairs": {
+        "mean": 0,
+        "sd": 0.0
+      },
+      "check_records": {
+        "mean": 47,
+        "sd": 0.0
+      },
+      "cases_3_of_3": 0,
+      "cases_union": 0
+    },
+    "madagents_v3": {
+      "system": "madagents_v3_external",
+      "l1": false,
+      "l2": false,
+      "l3": false,
+      "replicates_pass": [
+        4,
+        2,
+        4
+      ],
+      "physics_pass": {
+        "mean": 3.3333,
+        "sd": 1.1547
+      },
+      "pass_rate_pct": {
+        "mean": 13.89,
+        "sd": 4.81
+      },
+      "silent_physics_failures": {
+        "mean": 18.6667,
+        "sd": 1.5275
+      },
+      "paused": {
+        "mean": 0,
+        "sd": 0.0
+      },
+      "failed": {
+        "mean": 2,
+        "sd": 1.0
+      },
+      "calls_or_steps": {
+        "mean": 4778,
+        "sd": 549.8627
+      },
+      "tokens_millions": {
+        "mean": 489.6102,
+        "sd": 66.8206
+      },
+      "tokens_no_cache_millions": {
+        "mean": 6.9278,
+        "sd": 0.555
+      },
+      "shared_pass_token_ratio_vs_full": {
+        "mean": 45.1701,
+        "sd": 42.5479
+      },
+      "total_token_ratio_vs_full": 37.78,
+      "wall_seconds": {
+        "mean": 3895.3167,
+        "sd": 1125.8353
+      },
+      "stage_repairs": {
+        "mean": 0,
+        "sd": 0.0
+      },
+      "check_records": {
+        "mean": 0,
+        "sd": 0.0
+      },
+      "cases_3_of_3": 0,
+      "cases_union": 7,
+      "tool_calls": {
+        "mean": 5432.3333,
+        "sd": 561.6265
+      },
+      "leak_cases": 0,
+      "citation": "arXiv:2601.21015, arXiv:2607.22813"
+    }
+  },
+  "union_all_arms": 24,
+  "sensitivity_note": "Demoted from primary table to thinking-mode sensitivity record after completing the 3-replicate DeepSeek-V4.1-Flash (1214) thinking=low campaign. Under thinking=off, both independent harnesses exhibited severe tool-calling repetition loops (MadAgents v3: 300-905 steps/case, 489.61M tokens; workflow: amplified by agent.py's 3-entry search_manual eviction when the model issued 4 parallel lookups)."
+}
