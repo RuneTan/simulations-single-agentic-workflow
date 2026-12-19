@@ -189,6 +189,8 @@ class ModelConfig:
                 data['anthropic_version'] = self.anthropic_version
             else:
                 data['max_tokens_param'] = self.max_tokens_param
+                if self.reasoning_effort is not None:
+                    data['reasoning_effort'] = self.reasoning_effort
         key = self._credential()
         return {name: _redact(value, key) for name, value in data.items()}
 

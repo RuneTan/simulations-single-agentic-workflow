@@ -448,3 +448,26 @@ def test_resume_analysis_after_gemini_login_failure(fake_cli, tmp_path, monkeypa
     resumed = runner.run_resume(task)
     assert resumed['status'] == 'completed' and resumed['delivery']['events'] == str(event)
     assert event.read_bytes() == original and len(json.loads(log.read_text())) == 2
+
+
+def test_http_reasoning_effort_forwarding(monkeypatch, tmp_path):
+    requests = mock_http(
+        monkeypatch,
+        {'choices': [{'message': {'content': 'ok', 'reasoning_content': 'step'}}]},
+        {'choices': [{'message': {'content': 'ok'}}]},
+    )
+    monkeypatch.setenv('NSBI_MODEL_PROVIDER', 'deepseek')
+    monkeypatch.setenv('DEEPSEEK_API_KEY', 'test-key')
+    monkeypatch.setenv('NSBI_MODEL_THINKING', 'enabled')
+    monkeypatch.setenv('NSBI_MODEL_REASONING_EFFORT', 'low')
+    cfg_on = ModelConfig.from_environment(tmp_path)
+    assert cfg_on.public()['reasoning_effort'] == 'low'
+    ModelClient(cfg_on).chat([{'role': 'user', 'content': 'hi'}])
+    assert requests[0][1]['thinking'] == {'type': 'enabled'}
+    assert requests[0][1]['reasoning_effort'] == 'low'
+
+    monkeypatch.setenv('NSBI_MODEL_THINKING', 'disabled')
+    cfg_off = ModelConfig.from_environment(tmp_path)
+    ModelClient(cfg_off).chat([{'role': 'user', 'content': 'hi'}])
+    assert requests[1][1]['thinking'] == {'type': 'disabled'}
+    assert 'reasoning_effort' not in requests[1][1]

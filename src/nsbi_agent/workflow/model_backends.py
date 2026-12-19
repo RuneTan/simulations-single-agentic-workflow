@@ -89,6 +89,8 @@ def openai_chat(config, post, messages, tools, limit):
         payload['temperature'] = config.temperature
     if config.thinking != 'omit':
         payload['thinking'] = {'type': config.thinking}
+    if config.reasoning_effort and config.thinking != 'disabled':
+        payload['reasoning_effort'] = config.reasoning_effort
     limit = config.max_tokens if limit is None else limit
     if limit is not None and config.max_tokens_param != 'omit':
         payload[config.max_tokens_param] = limit
